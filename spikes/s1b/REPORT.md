@@ -46,14 +46,14 @@ start here. SPEC §3.1 allows this ("45.x, exact version pinned").
 | Key-up polling (`GetAsyncKeyState`, 30 ms) | Ctrl released before Space is detected, `released: ["CONTROL"]`, 8 / 21 / 4 ms after the release | `auto.keys.keyupDetected` | ✅ · ⏳ physical keys: step 2 |
 | Key-up with an elevated window focused | not run (needs UAC) | — | ⏳ step 3 |
 | Esc while holding Ctrl+Shift | `Control+Shift+Escape` **cannot be registered** (`false`); it belongs to Windows (Task Manager). `Escape` and `Control+Alt+Escape` register. | `auto.extra_register` | ✅ registration · ⏳ behaviour: step 4 |
-| SendInput Ctrl+V ×20, full SPEC §4.7 cycle (snapshot, opt-out write, sequence number, paste, restore if unchanged) | own Chromium textarea: **20/20 exact** in A and B. In C another (non-elevated) window came to the front after 2 pastes; the foreground check skipped the other 18 instead of pasting into it. | `auto.paste_result`, `paste` | ✅ · ⏳ Notepad, Chrome, Word, Terminal, elevated Notepad: step 5 |
+| SendInput Ctrl+V ×20, full SPEC §4.7 cycle (snapshot, opt-out write, sequence number, paste, restore if unchanged) | own Chromium textarea: **20/20 exact** in A and B. In C another (non-elevated) window came to the front after 2 pastes; the foreground check skipped the other 18 instead of pasting into it. The restore at the end of each paste cycle ran with an empty snapshot (`cleared`). | `auto.paste_result`, `paste` | ✅ · ⏳ Notepad, Chrome, Word, Terminal, elevated Notepad: step 5 |
 | Ctrl+V while Shift is held | Chromium textarea: text arrives (Ctrl+Shift+V = paste as plain text) | `auto.paste_variant shiftHeld` A/B | ✅ · ⏳ other apps: step 6 |
 | Shift+Insert | ⚠️ arrives **only** when Insert is sent with `KEYEVENTF_EXTENDEDKEY`; without it Windows treats it as numpad 0 and nothing is pasted | `auto.paste_variant shiftInsert` / `shiftInsertNoExt` A/B | ✅ |
 | `KEYEVENTF_UNICODE` "één ideeën café" | exact, 30 events (15 chars × down/up) | `auto.unicode_result.exact: true` A/B | ✅ · ⏳ other apps: step 7 |
 | Clipboard API in Electron 45 | the old sync calls (`readHTML`, `readRTF`, `readImage`, `writeBuffer`, `readBuffer`, `availableFormats`) **no longer exist**; the API is async: `read`, `write`, `has`, `readText`, `writeText`, `clear` with `ClipboardItem` | `env.legacyClipboardApi: []` | ✅ |
 | Atomic write with the three opt-out formats via `electron application/osclipboard;format="…"` | one `clipboard.write([new ClipboardItem({'text/plain': text, <3 raw formats>: Blob(DWORD 0)})])` puts all of them on the clipboard together; each opt-out format reads back as 4 bytes, value 0 | `clipboard.roundtrip.optOut`, `rawAfterWrite` | ✅ · ⏳ Win+V: step 9 |
 | Snapshot/restore: text, HTML, RTF, PNG, file list (CF_HDROP + Preferred DropEffect) | all five restore with **identical bytes** for every watched raw format, nothing missing, A/B/C. A file list reads back as `text/uri-list` + `electron application/osclipboard;format="Preferred DropEffect"`; writing those back recreates `CF_HDROP`. The restore also carries the opt-out formats. | `clipboard.roundtrip` (`missingAfterRestore: []`, `changedBytes: []`) | ✅ (seeded by the spike) · ⏳ real Word/Chrome/Explorer content, pending cut: step 8 |
-| Snapshot and write time | snapshot 1–3 ms, write 0–2 ms (small content) | `paste.snapshotMs`, `writeMs` | ✅ |
+| Snapshot and write time | snapshot 1–6 ms (12 once), write 1–6 ms, with an empty clipboard | `paste.snapshotMs`, `writeMs` | ✅ |
 | `GetClipboardSequenceNumber` | changes on every write; unchanged after a paste, so restore runs | `seqChangedByWrite: true`, `seqChangedAfterPaste: false` | ✅ |
 | Foreground window and elevation via koffi | `GetForegroundWindow` + `OpenProcess(QUERY_LIMITED)` + `OpenProcessToken` + `TokenElevation` work for non-elevated windows; the spike itself is not elevated | `paste.fgElevated: false`, `env.selfElevated: false` | ✅ · ⏳ elevated: steps 3, 5 |
 | Session lock detection | input desktop name readable (`Default` while unlocked); `powerMonitor` lock events wired | `env.inputDesktop`, `session.input_desktop` | ✅ unlocked · ⏳ locked: step 10 |
@@ -120,4 +120,6 @@ instead of after 100 ms (saves about 80 ms of delay; it does not recover the gap
 ## 6. Not verified by the builder
 
 Everything marked ⏳ above (CHECKLIST.md). Also: the microphone with speech (the builder's runs captured room sound
-only), whether 45.6.1 crashes in an interactive session, behaviour on battery power.
+only), whether 45.6.1 crashes in an interactive session, behaviour on battery power. In the paste cycle: restoring
+real content after a paste (every snapshot was empty, so the restore was `cleared`) and the changed-sequence branch
+(`skipped_changed`) were not exercised.
