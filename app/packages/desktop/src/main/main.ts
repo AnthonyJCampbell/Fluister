@@ -5,7 +5,14 @@ import { app, BrowserWindow, Menu, nativeImage, session, Tray } from 'electron';
 import { installAppProtocol, registerAppScheme } from './protocol';
 import { hardenWebContents, installSessionSecurity } from './security';
 import { isTestMode, PROBE_WINDOW, SHELL_HOOK_KEY, testPaths, type ShellTestHook } from './test-mode';
-import { createWindow, listWindowKinds, mayCaptureAudio, registerWindowKind, type WindowContext } from './windows';
+import {
+  appliedWebPreferences,
+  createWindow,
+  listWindowKinds,
+  mayCaptureAudio,
+  registerWindowKind,
+  type WindowContext,
+} from './windows';
 
 const APP_USER_MODEL_ID = 'com.fluister.desktop'; // SPEC §3.6: never change
 const TRAY_TOOLTIP = 'Fluister';
@@ -88,6 +95,10 @@ function exposeShellHook(ctx: WindowContext, menuTemplate: { label: string; clic
         win.webContents.once('did-finish-load', () => resolve({ id: win.webContents.id, url: win.webContents.getURL() }));
         win.webContents.once('did-fail-load', (_e, code) => reject(new Error(`window '${kind}' failed to load (${code})`)));
       }),
+    webPreferences: (contentsId) => {
+      const prefs = appliedWebPreferences(contentsId);
+      return prefs ? { ...prefs } : null;
+    },
     trayItems: () => menuTemplate.map((item) => item.label),
     clickTrayItem: (label) => menuTemplate.find((item) => item.label === label)?.click(),
   };

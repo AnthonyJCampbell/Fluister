@@ -46,6 +46,8 @@ export interface ShellTestHook {
   windowKinds(): string[];
   /** Creates a window of that kind and resolves once its page has loaded. */
   openWindow(kind: string): Promise<{ id: number; url: string }>;
+  /** The webPreferences the registry applied to that window (Electron cannot report devTools and spellcheck). */
+  webPreferences(contentsId: number): Record<string, unknown> | null;
   /** Labels of the tray menu items, in order. */
   trayItems(): string[];
   /** Clicks a tray menu item by label (e.g. Quit). */

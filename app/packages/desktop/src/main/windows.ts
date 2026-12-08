@@ -2,7 +2,12 @@
 // suite iterates the registry, so a new window is covered automatically.
 // A slice adds a window by calling registerWindowKind() from its own <kind>-window.ts; this file needs no edit.
 import path from 'node:path';
-import { BrowserWindow, type BrowserWindowConstructorOptions, type WebContents } from 'electron';
+import {
+  BrowserWindow,
+  type BrowserWindowConstructorOptions,
+  type WebContents,
+  type WebPreferences,
+} from 'electron';
 import { APP_ORIGIN, hardenWebContents, isAppUrl, secureWebPreferences } from './security';
 
 /** The one window kind that may capture audio (SPEC §3.7). */
@@ -37,6 +42,8 @@ export interface WindowContext {
 
 const registry = new Map<string, Readonly<WindowKindSpec>>();
 const kindByContentsId = new Map<number, string>();
+/** The webPreferences each window was created with (Electron cannot report devTools and spellcheck back). */
+const prefsByContentsId = new Map<number, Readonly<WebPreferences>>();
 
 export function registerWindowKind(spec: WindowKindSpec): void {
   if (!/^[a-z][a-z0-9-]*$/.test(spec.kind)) throw new Error(`window kind '${spec.kind}' is not a lower-case id`);
@@ -70,18 +77,19 @@ export function createWindow(kind: string, ctx: WindowContext): BrowserWindow {
   if (spec === undefined) throw new Error(`unknown window kind '${kind}'`);
   if (!isAvailable(spec, ctx)) throw new Error(`window kind '${kind}' is not available in this build`);
   const preload = spec.preload === undefined ? undefined : path.join(ctx.preloadDir, `${spec.preload}.cjs`);
-  const win = new BrowserWindow({
-    show: false,
-    ...spec.options,
-    webPreferences: secureWebPreferences({
-      isPackaged: ctx.isPackaged,
-      preload,
-      backgroundThrottling: spec.backgroundThrottling,
-    }),
+  const webPreferences = secureWebPreferences({
+    isPackaged: ctx.isPackaged,
+    preload,
+    backgroundThrottling: spec.backgroundThrottling,
   });
+  const win = new BrowserWindow({ show: false, ...spec.options, webPreferences });
   const id = win.webContents.id;
   kindByContentsId.set(id, kind);
-  win.webContents.once('destroyed', () => kindByContentsId.delete(id));
+  prefsByContentsId.set(id, Object.freeze({ ...webPreferences }));
+  win.webContents.once('destroyed', () => {
+    kindByContentsId.delete(id);
+    prefsByContentsId.delete(id);
+  });
   win.removeMenu();
   hardenWebContents(win.webContents);
   void win.loadURL(pageUrl(spec));
@@ -92,6 +100,11 @@ export function createWindow(kind: string, ctx: WindowContext): BrowserWindow {
 export function windowKindOf(contents: WebContents | null | undefined): string | null {
   if (!contents) return null;
   return kindByContentsId.get(contents.id) ?? null;
+}
+
+/** The webPreferences a window of ours was created with, or null. */
+export function appliedWebPreferences(contentsId: number): Readonly<WebPreferences> | null {
+  return prefsByContentsId.get(contentsId) ?? null;
 }
 
 /** Whether a webContents belongs to a window kind allowed to capture audio. */
@@ -112,4 +125,5 @@ export function isOurSender(sender: WebContents | null | undefined, frameUrl: st
 export function resetWindowRegistryForTests(): void {
   registry.clear();
   kindByContentsId.clear();
+  prefsByContentsId.clear();
 }

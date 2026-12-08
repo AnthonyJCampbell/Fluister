@@ -3,7 +3,8 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { _electron as electron, type ElectronApplication } from '@playwright/test';
+import { _electron as electron, expect, type ElectronApplication } from '@playwright/test';
+import { SHELL_HOOK_KEY } from '../packages/desktop/src/main/test-mode';
 import { DESKTOP_DIR } from './paths';
 
 export interface LaunchedApp {
@@ -20,6 +21,12 @@ export async function launchApp(opts: { env?: Record<string, string>; args?: str
     args: ['--use-fake-device-for-media-stream', ...(opts.args ?? []), DESKTOP_DIR],
     env: { ...process.env, FLUISTER_TEST: '1', FLUISTER_TEST_ROOT: root, ...opts.env } as Record<string, string>,
   });
+  // launch() resolves before the app's ready handler has run; wait for the shell hook it installs last.
+  await expect
+    .poll(() => app.evaluate((_e, key) => typeof (globalThis as Record<string, unknown>)[key], SHELL_HOOK_KEY), {
+      timeout: 20_000,
+    })
+    .toBe('object');
   return {
     app,
     root,
