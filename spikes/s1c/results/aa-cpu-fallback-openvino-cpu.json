@@ -1,0 +1,183 @@
+{
+  "candidate": "openvino-cpu",
+  "model": "base",
+  "modelFile": "ggml-base-q5_1.bin",
+  "runs": 5,
+  "host": {
+    "at": "2026-12-08T18:28:59.006Z",
+    "otherCpuPercent": 12,
+    "freeMemoryMb": 5237
+  },
+  "loadMs": 364,
+  "firstRequestMs": 1816,
+  "latency": {
+    "jfk-5s.wav": {
+      "medianMs": 2236,
+      "allMs": [
+        1916,
+        2023,
+        2356,
+        2307,
+        2236
+      ]
+    },
+    "jfk.wav": {
+      "medianMs": 2423,
+      "allMs": [
+        2432,
+        2434,
+        2401,
+        2423,
+        2380
+      ]
+    },
+    "jfk-28s.wav": {
+      "medianMs": 7093,
+      "allMs": [
+        6909,
+        7343,
+        7093,
+        7097,
+        7074
+      ]
+    }
+  },
+  "clips": [
+    {
+      "name": "jfk",
+      "lang": "en",
+      "ms": 2481,
+      "errors": 0,
+      "words": 22,
+      "text": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country."
+    },
+    {
+      "name": "en_us-0",
+      "lang": "en",
+      "ms": 2254,
+      "errors": 0,
+      "words": 15,
+      "text": "When you call someone who is thousands of miles away, you are using a satellite."
+    },
+    {
+      "name": "en_us-1",
+      "lang": "en",
+      "ms": 2872,
+      "errors": 6,
+      "words": 33,
+      "text": "Now, widely available throughout the Archipelago, Japanese cuisine features an array of simply\n seasoned dishes, the predominant flavorings, the Japanese favorite being peanut chili's\n sugar, especially Japanese coconut sugar and various aromatic spices."
+    },
+    {
+      "name": "en_us-2",
+      "lang": "en",
+      "ms": 2605,
+      "errors": 2,
+      "words": 21,
+      "text": "The UN also hopes to finalize a fund to help countries affected by global warming to cope with the impacts."
+    },
+    {
+      "name": "en_us-3",
+      "lang": "en",
+      "ms": 2209,
+      "errors": 8,
+      "words": 10,
+      "text": "then lock us in to delete and seeing the passions"
+    },
+    {
+      "name": "en_us-4",
+      "lang": "en",
+      "ms": 2209,
+      "errors": 0,
+      "words": 8,
+      "text": "The major religion in Moldova is Orthodox Christian."
+    },
+    {
+      "name": "nl_nl-0",
+      "lang": "nl",
+      "ms": 2753,
+      "errors": 4,
+      "words": 15,
+      "text": "Volgens Angle 2006 kunnen organisaties beter pristeren met een aanpak op basis van het continuen model."
+    },
+    {
+      "name": "nl_nl-1",
+      "lang": "nl",
+      "ms": 2331,
+      "errors": 9,
+      "words": 14,
+      "text": "Faak is draag dat ik tebij zeg en draag het via mullen over op mensen."
+    },
+    {
+      "name": "nl_nl-2",
+      "lang": "nl",
+      "ms": 2812,
+      "errors": 4,
+      "words": 24,
+      "text": "Bij een verkeersdroom wordt gekeken naar de bewegingen van individuele bestuurders en voortuigen tussen twee punten...\n ...en de interacties die plaatsvinden tussen de invitiewie doen."
+    },
+    {
+      "name": "nl_nl-3",
+      "lang": "nl",
+      "ms": 2727,
+      "errors": 9,
+      "words": 21,
+      "text": "Vanafboekjaar 2005 financiëert het Kongers het initiatief tegen obsceniteit en verklaren dat\n de FBI-IT-agenten moet inzetten op volwassen in pornografie."
+    },
+    {
+      "name": "nl_nl-4",
+      "lang": "nl",
+      "ms": 2642,
+      "errors": 13,
+      "words": 21,
+      "text": "Bestem in de stress, bestem in de positieve de aanwezergelevenskracht.\n Iedere mens is in staat ervredenheid en totalerus te bereiken."
+    }
+  ],
+  "wer": {
+    "en": 14.7,
+    "nl": 41.1
+  },
+  "gpu": {
+    "gpuSeconds": 0,
+    "samples": 254
+  },
+  "backendLog": [
+    "load_backend: loaded CPU backend from …/ggml-cpu-haswell.dll",
+    "whisper_backend_init_gpu: device 0: CPU (type: 0)",
+    "whisper_backend_init_gpu: no GPU found",
+    "whisper_ctx_init_openvino_encoder_with_state: loading OpenVINO model from '…/ggml-base-q5_1-encoder-openvino.xml'",
+    "whisper_ctx_init_openvino_encoder_with_state: first run on a device may take a while ...",
+    "whisper_openvino_init: path_model = …/ggml-base-q5_1-encoder-openvino-cache",
+    "in openvino encoder compile routine: exception: Exception from src\\inference\\src\\cpp\\core.cpp:84:",
+    "Check 'util::directory_exists(path) || util::file_exists(path)' failed at src\\frontends\\common\\src\\frontend.cpp:120:",
+    "FrontEnd API failed with GeneralFailure:",
+    "ir: Could not open the file: \"…/ggml-base-q5_1-encoder-openvino.xml\"",
+    "whisper_ctx_init_openvino_encoder_with_state: failed to init OpenVINO encoder from '…/ggml-base-q5_1-encoder-openvino.xml'",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | "
+  ]
+}

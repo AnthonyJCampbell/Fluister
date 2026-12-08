@@ -85,6 +85,7 @@ async function bench(name, model) {
       }
     }
     result.loadMs = Math.round(performance.now() - began);
+    if (/failed to init OpenVINO/.test(log)) throw new Error('OpenVINO encoder did not load; the server fell back to the CPU');
     result.firstRequestMs = (await transcribe(port, LATENCY[0], 'en')).ms;
 
     gpu = watchGpu(server.pid);
@@ -110,8 +111,7 @@ async function bench(name, model) {
     if (gpu) result.gpu = gpu.stop();
     server.kill();
     // The backend's own account of what it used, without local folder names.
-    result.backendLog = log
-      .split(/\r?\n/)
+    result.backendLog = [...new Set(log.split(/\r?\n/))]
       .filter((l) => /vulkan|openvino|load_backend|backend_init|system_info|error|fail/i.test(l))
       .map((l) => l.replace(/[A-Z]:[\\/][^'"]*[\\/]/gi, '…/'))
       .slice(0, 40);
@@ -125,6 +125,6 @@ for (const model of values.models.split(',')) {
     const result = await bench(name, model);
     writeFileSync(join(values.out, `whisper-${model}-${name}.json`), `${JSON.stringify(result, null, 2)}\n`);
     const lat = result.latency && Object.values(result.latency).map((l) => l.medianMs).join('/');
-    console.log(`${model} ${name}: ${result.error ?? `load ${result.loadMs} first ${result.firstRequestMs} 5/11/28s ${lat} wer ${JSON.stringify(result.wer)} gpu ${result.gpu?.maxGpuPercent}%`}`);
+    console.log(`${model} ${name}: ${result.error ?? `load ${result.loadMs} first ${result.firstRequestMs} 5/11/28s ${lat} wer ${JSON.stringify(result.wer)} gpu ${result.gpu?.gpuSeconds}s`}`);
   }
 }

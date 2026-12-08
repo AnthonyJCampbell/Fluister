@@ -89,11 +89,11 @@ function artifacts(runId) {
   rmSync(CI, { recursive: true, force: true });
   mkdirSync(CI, { recursive: true });
   execFileSync('gh', ['run', 'download', runId, '--repo', 'AnthonyJCampbell/Fluister', '--dir', CI], { stdio: 'inherit' });
-  // whisper looks for ggml-<model>-encoder-openvino.xml/.bin next to the ggml model file.
+  // The server looks for <model file without .bin>-encoder-openvino.xml next to the model, "-q5_1" included.
   for (const [key, name] of Object.entries(ENCODERS)) {
     const dir = join(CI, `openvino-encoder-${name}`);
     if (!existsSync(dir)) continue;
-    const stem = WHISPER_MODELS[key].replace(/\.bin$/, '').replace(/-q\d_\d$/, '');
+    const stem = WHISPER_MODELS[key].replace(/\.bin$/, '');
     for (const file of readdirSync(dir)) {
       if (file.includes('encoder-openvino')) copyFileSync(join(dir, file), join(MODELS, file.replace(`ggml-${name}`, stem)));
     }

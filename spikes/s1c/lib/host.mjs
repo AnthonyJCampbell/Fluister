@@ -20,14 +20,15 @@ export async function hostState(ms = 3000) {
 }
 
 /**
- * Highest "GPU Engine" utilisation of one process, polled until stop() is called.
- * Uses the CIM class, whose names are not translated on a non-English Windows (Get-Counter's are).
+ * GPU time one process has used, in seconds, polled until stop() is called. 0 means it never touched the GPU.
+ * Reads the raw cumulative running time (100 ns units): the cooked percentage returns values far above 100.
+ * The CIM class names are not translated on a non-English Windows (Get-Counter's are).
  */
 export function watchGpu(pid) {
   const script = `while ($true) {
-    $v = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter "Name LIKE 'pid_${Number(pid)}[_]%'" |
-      Measure-Object UtilizationPercentage -Maximum
-    [Console]::Out.WriteLine([int]$v.Maximum)
+    $v = Get-CimInstance Win32_PerfRawData_GPUPerformanceCounters_GPUEngine -Filter "Name LIKE 'pid_${Number(pid)}[_]%'" |
+      Measure-Object RunningTime -Sum
+    [Console]::Out.WriteLine([long]$v.Sum)
     Start-Sleep -Milliseconds 300
   }`;
   const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { stdio: ['ignore', 'pipe', 'ignore'] });
@@ -43,7 +44,7 @@ export function watchGpu(pid) {
   return {
     stop() {
       child.kill();
-      return { maxGpuPercent: samples ? max : null, samples };
+      return { gpuSeconds: samples ? Math.round(max / 1e6) / 10 : null, samples };
     },
   };
 }
