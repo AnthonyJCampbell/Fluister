@@ -1,7 +1,8 @@
 # S1c: GPU builds on the Intel UHD graphics
 
-Run on 2026-12-08 on the demo laptop (i7-10510U, Intel UHD, driver 31.0.101.2140), while other agents were
-working on it. **Treat the timings as indicative. S1a's quiet-machine bench decides.**
+Run on 2026-12-08 on the demo laptop (i7-10510U, Intel UHD, driver 31.0.101.2140; CPU model and driver version
+read from the system, not recorded in the results), while other agents were working on it. **Treat the timings as
+indicative. S1a's quiet-machine bench decides.**
 
 ## Answer
 
@@ -99,7 +100,6 @@ Suggested extra candidates: Whisper `base` and `small` with OpenVINO, GPU and CP
 - **whisper.cpp's own Parakeet runner** (CPU and Vulkan; an extra I added, not part of the slice): not measured.
   The benchmark was stopped by the system for low memory before reaching it, and I did not start it again.
   `node bench-parakeet.mjs --candidates ggml-cpu,ggml-vulkan` would run it; that path is untested end to end.
-  One manual CPU try needed about 3.4 to 4.6 s of encoding for the 11 s clip.
 - **Parakeet DirectML with ORT 1.24.4** comes from an earlier run than the other sherpa rows, made before I fixed
   the GPU counter (it shows use, not time).
 - **Private fixtures** are not recorded yet, so nothing here is about your voice or the §8.3a sentences.
