@@ -24,6 +24,9 @@ Seconds from sending a warm engine the audio to getting the text (median). "Firs
 loading. WER is in percent. "GPU s" is the GPU time Windows counted for the process during the run: 0 means the
 graphics chip was not used. Reproduce the table with `node summarize.mjs`.
 
+The two engines are not timed alike: Whisper times include the HTTP upload to `whisper-server`, Parakeet times
+cover only the in-process `decode()` call.
+
 | Candidate | 5 s | 11 s | 28 s | first | load | WER en | WER nl | GPU s | runs |
 |---|---|---|---|---|---|---|---|---|---|
 | Whisper base q5, CPU (official build) | 2.0 | 2.8 | 7.3 | 1.8 | 0.4 | 14.7 | 41.1 | 0 | 5 |
