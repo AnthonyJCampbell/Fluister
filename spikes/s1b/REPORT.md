@@ -89,7 +89,8 @@ frame as soon as audio arrives instead of after 100 ms (saves about 80 ms). The 
 **Ctrl+Shift+Space** stays the default.
 
 - It registers, `in_use` is detected when another app holds it, it is consumed (nothing reaches the focused field),
-  the callback fires in 25–52 ms, and key-up polling sees every release order.
+  the callback fires in 25–52 ms, and key-up polling sees Ctrl released before Space (synthetic input); other release
+  orders pending CHECKLIST step 2.
 - Its one weakness is known and accepted in SPEC §4.2: with Ctrl+Shift held, Esc is Ctrl+Shift+Esc, which Windows
   keeps (registration fails). That only matters in hold mode; toggle is the default (D13), and there Esc works.
 - **Ctrl+Alt+Space** is the best alternative to suggest when the default is in use: it registers, and
@@ -113,7 +114,6 @@ frame as soon as audio arrives instead of after 100 ms (saves about 80 ms). The 
 - **S14:** keep the AudioContext and worklet warm from start-up; do not resample in the worklet (Chromium already
   delivers 16 kHz); consider posting the first frame early (§3).
 - **S16:** the packaged-build test must use the log (Playwright cannot attach), as SPEC §3.4 already says.
-
 ## 6. Not verified by the builder
 
 Everything marked ⏳ above (CHECKLIST.md). Also: the microphone with speech (the builder's runs captured room sound
