@@ -41,7 +41,8 @@
     "electron": true,
     "koffi": true,
     "uiohook-napi": false,
-    "electron-winstaller": false
+    "electron-winstaller": false,
+    "fsevents": false
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
