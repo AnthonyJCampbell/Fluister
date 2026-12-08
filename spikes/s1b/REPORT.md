@@ -24,13 +24,13 @@ Synthetic input caveat: the builder's key probes use `SendInput`, which also upd
 ## 1. ⚠️ Electron 45.6.1 renderers crash on this laptop; 45.6.0 works
 
 Every renderer of Electron 45.6.1 (the current `latest`) dies at start with `0x80000003` (a Chromium CHECK; Windows
-Error Reporting shows the same fault offset `0x6cedc02` each time), even for a one-window app with a `data:` URL.
+Error Reporting shows the same fault offset `0x6cedc02` each time: observed, not recorded), even for a one-window app with a `data:` URL.
 44.12.1, 45.0.0, 45.5.0 and 45.6.0 load the same app normally. A fresh `--force` download of 45.6.1 has the same
 hash and crashes the same way; `--jitless` and `--disable-gpu` do not help; the session is not in a job object
-(`scripts/diag-job.mjs`). Evidence: `raw/electron-version-check.txt`.
+(`scripts/diag-job.mjs`; observed, not recorded). Evidence for the version results: `raw/electron-version-check.txt`.
 
 Not yet known: whether this happens in an interactive session too (CHECKLIST 0a), or is specific to how background
-agents are started (their process tree starts at `WmiPrvSE.exe`).
+agents are started (their process tree starts at `WmiPrvSE.exe`: observed, not recorded).
 **Recommendation for S2:** pin `electron` to **45.6.0** exactly and do not take 45.6.1 until a later patch is shown to
 start here. SPEC §3.1 allows this ("45.x, exact version pinned").
 
