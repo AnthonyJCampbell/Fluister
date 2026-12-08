@@ -75,7 +75,8 @@ release's asset digest, the SDK and OpenVINO downloads against their vendors' pu
 2. **Encoder file name:** the server looks for `<model file without .bin>-encoder-openvino.xml`, quantisation
    suffix included (`ggml-base-q5_1-encoder-openvino.xml`).
 3. **OpenVINO writes a cache folder next to the model** (`…-encoder-openvino-cache`). Built-in models live in the
-   install folder, which the app should not write to.
+   install folder, which the app should not write to. The folder is larger than the encoder it caches: 127 MB for
+   `base`, 534 MB for `small` in the dev cache.
 4. **Extra size:** each Whisper model needs a second encoder file (base 82 MB, small 353 MB, large-v3-turbo
    2.5 GB). The OpenVINO build folder is 221 MB as uploaded (not pruned); the Vulkan one 57 MB.
 5. **OpenVINO changes the text a little.** Its encoder is not quantised, and WER differs from the CPU build
@@ -89,7 +90,9 @@ release's asset digest, the SDK and OpenVINO downloads against their vendors' pu
 
 Everything is in the dev cache, `%LOCALAPPDATA%\Fluister-dev\cache\s1c\`:
 `ci\whisper-vulkan\`, `ci\whisper-openvino\` (add `-oved GPU` or `-oved CPU`), models and renamed encoders in
-`ggml\`. To fetch it again while the artifacts exist: `npm ci && node fetch.mjs 48122312854`.
+`ggml\`. To fetch it again while the artifacts exist: `npm ci && node fetch.mjs 48122312854`. That downloads
+about 3 GB whatever `--models` you give the benchmarks: `fetch.mjs` has no such option and always takes every
+model and encoder, `large-v3-turbo` included.
 
 Suggested extra candidates: Whisper `base` and `small` with OpenVINO, GPU and CPU. Leave DirectML out.
 
