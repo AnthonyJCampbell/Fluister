@@ -48,6 +48,8 @@ export interface ShellTestHook {
   openWindow(kind: string): Promise<{ id: number; url: string }>;
   /** The webPreferences the registry applied to that window (Electron cannot report devTools and spellcheck). */
   webPreferences(contentsId: number): Record<string, unknown> | null;
+  /** Whether the tray icon exists (not destroyed) and whether the image it was given is empty. */
+  trayState(): { alive: boolean; imageEmpty: boolean };
   /** Labels of the tray menu items, in order. */
   trayItems(): string[];
   /** Clicks a tray menu item by label (e.g. Quit). */

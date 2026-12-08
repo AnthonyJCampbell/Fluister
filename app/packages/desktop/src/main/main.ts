@@ -1,7 +1,7 @@
 // Fluister main process entry. S2: the shell (security baseline, protocol, single instance, placeholder tray).
 // S16 replaces the body with createApp(deps) from app.ts (SPEC §3.4) and the real tray (§5.3).
 import path from 'node:path';
-import { app, type BrowserWindow, Menu, nativeImage, session, Tray } from 'electron';
+import { app, type BrowserWindow, Menu, type NativeImage, nativeImage, session, Tray } from 'electron';
 import { installAppProtocol, registerAppScheme } from './protocol';
 import { hardenWebContents, installSessionSecurity } from './security';
 import { isTestMode, PROBE_WINDOW, SHELL_HOOK_KEY, testPaths, type ShellTestHook } from './test-mode';
@@ -69,7 +69,8 @@ function start(): void {
   installSessionSecurity(session.defaultSession, { isPackaged: app.isPackaged, mayCaptureAudio });
 
   const menuTemplate = [{ label: TRAY_QUIT, click: () => app.quit() }];
-  tray = new Tray(nativeImage.createFromPath(path.join(appRoot, 'assets', 'tray', 'placeholder.png')));
+  const trayImage = nativeImage.createFromPath(path.join(appRoot, 'assets', 'tray', 'placeholder.png'));
+  tray = new Tray(trayImage);
   tray.setToolTip(TRAY_TOOLTIP);
   tray.setContextMenu(Menu.buildFromTemplate(menuTemplate));
   app.on('before-quit', () => {
@@ -77,10 +78,14 @@ function start(): void {
     tray = null;
   });
 
-  if (testMode) exposeShellHook(ctx, menuTemplate);
+  if (testMode) exposeShellHook(ctx, menuTemplate, trayImage);
 }
 
-function exposeShellHook(ctx: WindowContext, menuTemplate: { label: string; click: () => void }[]): void {
+function exposeShellHook(
+  ctx: WindowContext,
+  menuTemplate: { label: string; click: () => void }[],
+  trayImage: NativeImage,
+): void {
   const hook: ShellTestHook = {
     windowKinds: () => listWindowKinds(ctx),
     openWindow: (kind) =>
@@ -103,6 +108,7 @@ function exposeShellHook(ctx: WindowContext, menuTemplate: { label: string; clic
       const prefs = appliedWebPreferences(contentsId);
       return prefs ? { ...prefs } : null;
     },
+    trayState: () => ({ alive: tray !== null && !tray.isDestroyed(), imageEmpty: trayImage.isEmpty() }),
     trayItems: () => menuTemplate.map((item) => item.label),
     clickTrayItem: (label) => menuTemplate.find((item) => item.label === label)?.click(),
   };

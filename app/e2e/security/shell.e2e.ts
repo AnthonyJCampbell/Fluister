@@ -33,6 +33,11 @@ test('starts with the tray and no application menu, and quits from the tray', as
   const launched = await launchApp();
   try {
     const { app } = launched;
+    const trayState = await app.evaluate(
+      (_e, hook) => (globalThis as unknown as Record<string, { trayState(): unknown }>)[hook]!.trayState(),
+      HOOK,
+    );
+    expect(trayState).toEqual({ alive: true, imageEmpty: false });
     const items = await app.evaluate(
       (_e, hook) => (globalThis as unknown as Record<string, { trayItems(): string[] }>)[hook]!.trayItems(),
       HOOK,
