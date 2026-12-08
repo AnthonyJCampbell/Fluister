@@ -1,0 +1,26 @@
+{
+  "name": "@fluister/desktop",
+  "productName": "Fluister",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Fluister: local speech-to-text dictation.",
+  "author": "Fluister",
+  "license": "UNLICENSED",
+  "main": "dist/main/main.cjs",
+  "dependencies": {
+    "koffi": "3.4.1",
+    "sherpa-onnx-node": "2.0.3",
+    "uiohook-napi": "1.5.5"
+  },
+  "devDependencies": {
+    "@fluentui/react-components": "9.75.3",
+    "@fluentui/react-icons": "2.0.347",
+    "@fluister/core": "2.0.0",
+    "@fluister/engines": "2.0.0",
+    "@fluister/platform": "2.0.0",
+    "electron": "45.6.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  }
+}
