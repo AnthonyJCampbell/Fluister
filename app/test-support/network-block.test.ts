@@ -1,6 +1,7 @@
 // The network block is installed by the Vitest setup file (not by this test), so these tests prove the wiring too.
 import dgram from 'node:dgram';
 import dns from 'node:dns';
+import { resolve4 } from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
@@ -67,6 +68,28 @@ describe('network block (Vitest setup)', () => {
     } finally {
       sock.close();
     }
+  });
+
+  it('blocks connecting a UDP socket to a public address', () => {
+    const sock = dgram.createSocket('udp4');
+    try {
+      expect(() => sock.connect(53, '192.0.2.1')).toThrow(expect.objectContaining({ code: BLOCKED_CODE }));
+    } finally {
+      sock.close();
+    }
+  });
+
+  it('blocks DNS queries for public names (module functions and Resolver instances)', async () => {
+    const blocked = { code: BLOCKED_CODE };
+    await expect(dns.promises.resolve4('example.com')).rejects.toMatchObject(blocked);
+    await expect(dns.promises.resolve('example.com', 'MX')).rejects.toMatchObject(blocked);
+    await expect(new dns.promises.Resolver().resolve4('example.com')).rejects.toMatchObject(blocked);
+    await expect(resolve4('example.com')).rejects.toMatchObject(blocked);
+    const viaCallback = (query: (cb: (err: NodeJS.ErrnoException | null) => void) => void) =>
+      new Promise<NodeJS.ErrnoException | null>((done) => query(done));
+    expect((await viaCallback((cb) => dns.resolve4('example.com', cb)))?.code).toBe(BLOCKED_CODE);
+    expect((await viaCallback((cb) => new dns.Resolver().resolve4('example.com', cb)))?.code).toBe(BLOCKED_CODE);
+    expect((await viaCallback((cb) => dns.reverse('192.0.2.1', cb)))?.code).toBe(BLOCKED_CODE);
   });
 
   it('allows loopback: the local test server answers on 127.0.0.1 and localhost', async () => {

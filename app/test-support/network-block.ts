@@ -1,6 +1,7 @@
 // Blocks every non-loopback connection from tests (SPEC §3.7, §2.4). Installed for every Vitest project through
 // network-block-setup.ts. net.Socket#connect is the one door http, https, tls and the built-in fetch (undici)
-// all go through; DNS lookups and UDP sends are blocked too, so a test cannot even resolve a public name.
+// all go through; DNS lookups and queries and UDP connects and sends are blocked too, so a test cannot even
+// resolve a public name.
 import dgram from 'node:dgram';
 import dns from 'node:dns';
 import net from 'node:net';
@@ -46,6 +47,34 @@ function targetOf(args: unknown[]): Target {
   return { host: typeof args[1] === 'string' ? args[1] : undefined };
 }
 
+type Query = (this: unknown, ...args: unknown[]) => unknown;
+
+const callbackBlocked = (err: Error, args: unknown[]) => {
+  const cb = args.at(-1);
+  if (typeof cb !== 'function') throw err;
+  process.nextTick(() => (cb as (e: Error) => void)(err));
+  return {};
+};
+const promiseBlocked = (err: Error) => Promise.reject(err);
+
+/** Replaces every resolve* and reverse function on `target`; returns a function that puts them back. */
+function patchQueries(target: object, blocked: (err: Error, args: unknown[]) => unknown): () => void {
+  const methods = target as Record<string, Query>;
+  const originals: [string, Query][] = Object.getOwnPropertyNames(target)
+    .filter((name) => /^(resolve|reverse$)/.test(name))
+    .map((name) => [name, methods[name]!]);
+  for (const [name, original] of originals) {
+    methods[name] = function query(this: unknown, ...args: unknown[]) {
+      const host = args[0];
+      if (typeof host === 'string' && !isLoopbackHost(host)) return blocked(new NetworkBlockedError(host), args);
+      return original.apply(this, args);
+    };
+  }
+  return () => {
+    for (const [name, original] of originals) methods[name] = original;
+  };
+}
+
 let installed: (() => void) | null = null;
 
 /** Installs the block (idempotent). Returns a function that removes it. */
@@ -80,7 +109,26 @@ export function installNetworkBlock(): () => void {
       ? (origPromisesLookup as (...a: unknown[]) => unknown)(hostname, ...rest)
       : Promise.reject(new NetworkBlockedError(hostname));
 
-  const udpProto = dgram.Socket.prototype as unknown as { send: (...a: unknown[]) => unknown };
+  // dns.resolve* and reverse query a DNS server directly, without going through lookup. The module functions are
+  // bound copies of the Resolver methods, so patch both, in the callback and the promise API.
+  const restoreResolvers = [
+    patchQueries(dns, callbackBlocked),
+    patchQueries(dns.Resolver.prototype, callbackBlocked),
+    patchQueries(dns.promises, promiseBlocked),
+    patchQueries(dns.promises.Resolver.prototype, promiseBlocked),
+  ];
+
+  const udpProto = dgram.Socket.prototype as unknown as {
+    send: (...a: unknown[]) => unknown;
+    connect: (...a: unknown[]) => unknown;
+  };
+  // A connected socket sends without an address, so connect(port, address) is the place to stop it.
+  const origUdpConnect = udpProto.connect;
+  udpProto.connect = function connect(this: dgram.Socket, ...args: unknown[]) {
+    const host = typeof args[1] === 'string' ? args[1] : undefined;
+    if (!isLoopbackHost(host)) throw new NetworkBlockedError(String(host));
+    return origUdpConnect.apply(this, args);
+  };
   const origSend = udpProto.send;
   udpProto.send = function send(this: dgram.Socket, ...args: unknown[]) {
     const host = args.find((a, i) => i > 0 && typeof a === 'string') as string | undefined;
@@ -93,6 +141,8 @@ export function installNetworkBlock(): () => void {
     (dns as { lookup: unknown }).lookup = origLookup;
     (dns.promises as { lookup: unknown }).lookup = origPromisesLookup;
     udpProto.send = origSend;
+    udpProto.connect = origUdpConnect;
+    for (const restore of restoreResolvers) restore();
     installed = null;
   };
   return installed;
