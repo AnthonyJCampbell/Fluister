@@ -93,10 +93,11 @@ instead of after 100 ms (saves about 80 ms of delay; it does not recover the gap
   the callback fires in 25–52 ms, and key-up polling sees Ctrl released before Space (synthetic input); other release
   orders pending CHECKLIST step 2.
 - Its one weakness is known and accepted in SPEC §4.2: with Ctrl+Shift held, Esc is Ctrl+Shift+Esc, which Windows
-  keeps (registration fails). That only matters in hold mode; toggle is the default (D13), and there Esc works.
+  keeps (registration fails). That only matters in hold mode; toggle is the default (D13), and there Esc can be
+  registered (behaviour pending CHECKLIST step 4).
 - **Ctrl+Alt+Space** is the best alternative to suggest when the default is in use: it registers, and
-  Ctrl+Alt+Esc can be registered, so cancel-while-holding would work. Against it: Ctrl+Alt is AltGr on many
-  European layouts.
+  Ctrl+Alt+Esc can be registered for cancel-while-holding (behaviour pending CHECKLIST step 4). Against it: Ctrl+Alt
+  is AltGr on many European layouts.
 - Not yet confirmed: no non-breaking space in **Word** (CHECKLIST step 1). If Word shows one, this recommendation
   flips to Ctrl+Alt+Space and the spec PR is updated.
 
