@@ -25,7 +25,8 @@ function tier(name: keyof typeof TIERS, extra: { testTimeout?: number } = {}) {
       exclude,
       setupFiles,
       environment: 'node',
-      passWithNoTests: true,
+      // Empty tiers (contract, engine, local until S3/S11/S24) pass via --passWithNoTests in their npm scripts;
+      // test:packaged never does.
       ...extra,
     },
   };

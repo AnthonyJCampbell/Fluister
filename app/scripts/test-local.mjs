@@ -2,4 +2,4 @@
 // Each test first proves the environment works, or reports ENVIRONMENT-SKIPPED (never passes silently).
 import { runBin } from './lib/run.mjs';
 
-process.exit(runBin('vitest', ['run', '--project', 'local', ...process.argv.slice(2)]));
+process.exit(runBin('vitest', ['run', '--project', 'local', '--passWithNoTests', ...process.argv.slice(2)]));
