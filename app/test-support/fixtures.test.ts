@@ -40,7 +40,9 @@ describe('fixture manifest', () => {
     expect(privateFixturesDir({ FLUISTER_PRIVATE_FIXTURES: 'D:/fx' })).toBe('D:/fx');
     expect(privateFixturesDir({})).toMatch(/[\\/]Documents[\\/]fluister-fixtures$/);
     const dir = privateFixturesDir({});
-    expect(path.relative(AUDIO_DIR, dir).startsWith('..')).toBe(true);
+    // Outside the repository: either up and out, or on another drive (CI checks out on D:, home is on C:).
+    const rel = path.relative(AUDIO_DIR, dir);
+    expect(rel.startsWith('..') || path.isAbsolute(rel), rel).toBe(true);
   });
 
   it('skips with ENVIRONMENT-SKIPPED when a private clip is missing', () => {
