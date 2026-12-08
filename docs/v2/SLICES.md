@@ -11,6 +11,8 @@ with `app/`, `docs/`, `spikes/` or `.github/`. Slice ids are labels, not an orde
 **Where**: *cloud* = may run in a cloud session (Ubuntu; runs `verify:core`, Windows CI does the rest);
 *local* = needs this Windows laptop. Hours are agent hours, rough. Review depth per slice: REVIEW.md §2.
 The PM (PM.md) dispatches slices, tracks them as GitHub issues and keeps the pinned status issue current.
+**Builder model** per slice: `tools/autopilot/routing.json` (Opus for judgement-heavy and Windows-hard slices,
+Sonnet for the rest; AUTOPILOT.md §5).
 
 ## Phase 0: prove the risky parts, lay the ground
 
@@ -109,7 +111,8 @@ The PM (PM.md) dispatches slices, tracks them as GitHub issues and keeps the pin
   `app/fixtures/fake-whisper.mjs`.
 - **Done when:** `npm run verify`; contract suites for Platform, SpeechEngine, Vad, Recorder, FileStore, Hasher
   and the three stores pass on the fakes; `strings.test.ts` (every MessageCode has a text within the length limits).
-- **Gate:** Anthony approves this PR before Phase 1 fans out. **Where:** cloud. **Needs:** S2. **~2 h.**
+- **Gate:** the auditor checks the code against §3.3 line by line (REVIEW.md §2). An exact match merges like any
+  PR; any deviation goes to Anthony with the auditor's table. **Where:** cloud. **Needs:** S2. **~2 h.**
 
 ## Phase 1: core logic (after S3; all testable without hardware)
 
@@ -176,6 +179,14 @@ The PM (PM.md) dispatches slices, tracks them as GitHub issues and keeps the pin
 - **Done when:** `gallery.a11y.e2e.ts` (axe tags wcag2a/2aa/21aa/22aa, zero violations in light, dark and forced
   colours); a lint fixture proves the hex rule; `npm run make:icons` regenerates identical files.
 - **Manual:** S10.md (look at the gallery; icons at 100 % and 150 %). **Where:** cloud. **Needs:** S3. **~3 h.**
+
+### S16a. Walking skeleton (fake-backed app)
+- **Goal:** the whole dictation flow running end to end on fakes, long before the real parts exist: `createApp`
+  wired with the fake Platform, fake engine and fake recorder (S3); the real state machine (S6) and pipeline (S30);
+  a stub overlay window; the test hook (§3.4). Integration problems surface in Phase 1 instead of at S16.
+- **Owns:** `desktop/src/main/app.ts`, `desktop/src/main/test-hook.ts`, `app/e2e/dictation/**`.
+- **Done when:** `dictation.e2e.ts` on fakes: happy path, Esc, busy press, engine error, live segments arriving
+  during recording. **Where:** local. **Needs:** S3, S6, S30. **~2 h.**
 
 ## Phase 2: engines, Windows platform and overlay (local; at most three heavy local sessions at a time)
 
@@ -247,7 +258,7 @@ The PM (PM.md) dispatches slices, tracks them as GitHub issues and keeps the pin
   `desktop/src/main/test-hook.ts`, `desktop/src/main/adapters/clock.ts`, `desktop/src/main/ipc/dictation.ts`,
   `desktop/src/shared/ipc/dictation.ts`, `platform/src/windows/index.ts`, `core/src/strings/tray.ts`,
   `desktop/assets/sounds/**`, `app/scripts/make-sounds.mjs`, `app/e2e/dictation/**`.
-- **Goal:** speak into any Windows app and the text appears. createApp with real parts; the Windows Platform
+- **Goal:** speak into any Windows app and the text appears. Replaces S16a's fakes with the real parts; the Windows Platform
   assembled; engines warm at start; machine → overlay mapping; lifecycle (§4.11); tray (§5.3) without History;
   tray icon states; sounds (§5.6); notifications in accessibility mode; the test hook (§3.4).
 - **Done when:** `dictation.e2e.ts` (happy path, tap, busy press, Esc, no model, engine error, copied fallback,
@@ -256,7 +267,7 @@ The PM (PM.md) dispatches slices, tracks them as GitHub issues and keeps the pin
   `testhook.packaged.test.ts`, `windows-platform.contract.test.ts`.
 - **Manual:** S16.md = the demo check: Wi-Fi off; English into Outlook or the browser; Dutch into Word; a 60 s
   dictation with pauses; twice into Notepad; switch window before release → copied; Copy last dictation.
-- **Where:** local. **Needs:** S4–S14, S17, S24, S30. **~3.5 h.**
+- **Where:** local. **Needs:** S4–S14, S16a, S17, S24, S30. **~3.5 h.**
 
 ### S15. Packaging
 - **Owns:** `desktop/electron-builder.yml`, `app/scripts/package-smoke.mjs`.
@@ -323,13 +334,13 @@ Push as wide as the dependency graph and the laptop allow.
 |---|---|---|
 | 0 (now) | S1a prep, S1b, S1d, S2; S1c if an agent is free | local; Anthony records fixtures |
 | bench | S1a bench, S1b checklist | other local agents paused; Anthony ~45 min |
-| 1 | S3 | Anthony approves the contracts |
-| 2 | S4, S5, S6, S7, S8, S9, S10, S30 | all cloud-capable: run them all at once |
+| 1 | S3 | the auditor checks the contracts against §3.3; Anthony sees only deviations |
+| 2 | S4, S5, S6, S7, S8, S9, S10, S30, then S16a | as wide as capacity allows; S16a after S6 and S30 |
 | 3 | S12, S13, S14, then S17, S24, S11 | local, three at a time; critical ones first |
 | 4 | S16 | the first working app |
 | 5 | S15, S18, S22, S23, S25, S27 | S22, S23, S25 wait for S18 |
 | 6 | S19, S20, S21, S26, S28 | |
 
-**Critical path:** S2 → S3 → S9 → S24 → S16 ≈ 14 agent hours plus two human gates (the bench and the S3
-approval). Local work is the bottleneck (four cores, three local agents); cloud work is not.
+**Critical path:** S2 → S3 → S9 → S24 → S16 ≈ 14 agent hours plus one human gate (the bench). S16a moves the
+first end-to-end run from S16 into Phase 1. Local work is the bottleneck (four cores, three local agents); cloud work is not.
 **If something must give:** S1c, S26, S25, S27–S28, S22, S23, S20, S19, S21 (installer), sounds.

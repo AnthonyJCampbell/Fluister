@@ -1,0 +1,3 @@
+# Line endings. S2 widens this to '* text=auto eol=lf'. Shell scripts must stay LF:
+# bash fails on CRLF, and this laptop has core.autocrlf on, so worktrees would get CRLF copies.
+*.sh text eol=lf

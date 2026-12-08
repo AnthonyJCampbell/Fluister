@@ -1,8 +1,8 @@
 # Fluister v2: Review pipeline
 
 Every pull request goes through this before Anthony merges it. The goal: Anthony never reads code to decide;
-he merges what passed. The PM starts one review session per ready PR, which runs `/review-pr <number>`
-(`.claude/skills/review-pr/SKILL.md`). The personas live in `.claude/agents/`.
+he merges what passed. The PM starts one review agent per ready PR (`tools/autopilot/launch.mjs review <number>`),
+which runs `/review-pr <number>` (`.claude/skills/review-pr/SKILL.md`). The personas live in `.claude/agents/`.
 
 ## 1. Steps
 
@@ -37,7 +37,7 @@ ready PR ─▶ round 1: two reviewers in parallel ─▶ audit (adversarial) �
 
 | Tier | Round 1 | Audit | Final | Slices |
 |---|---|---|---|---|
-| `full` | both reviewers | yes | yes | S2, S3, S4, S5, S6, S9, S11, S12, S13, S14, S15, S16, S21, S24, S30 |
+| `full` | both reviewers | yes | yes | S2, S3, S4, S5, S6, S9, S11, S12, S13, S14, S15, S16, S16a, S21, S24, S30 |
 | `light` | correctness only | yes | only if there were fixes | S7, S8, S10, S17, S18, S19, S20, S22, S23, S25, S26, S27, S28, S29 |
 | `report` | none | the auditor checks the spike's REPORT.md against its raw data | no | S1a, S1b, S1c, S1d |
 
@@ -45,14 +45,18 @@ For `report`: the auditor re-computes a sample of the numbers from the raw data 
 claim without data behind it, and checks that the selection rule in SPEC §4.4.1 was applied as written.
 
 **Models:** reviewers, fixer and final reviewer run on Sonnet; the auditor runs on Opus (it carries the judgement).
-The review session itself only orchestrates.
+The review session itself only orchestrates, on Sonnet.
+
+**S3 (contracts):** the auditor also checks the code against SPEC §3.3 line by line and posts a table of every
+interface, member and type: match or deviation. An exact match is reviewed and merged like any PR; a deviation
+becomes a "Needs you" item with that table, and Anthony decides.
 
 ## 3. Merge gate
 
 All must hold: CI `verify (windows)` green · final review PASS · for hardware slices, Anthony's manual check
-passed (the PM batches these) · for `spec` PRs and S3, Anthony's own review of the spec change.
-Then Anthony merges. If he turns on auto-merge (AGENTS.md §8), the PM enables it on PRs that pass the gate,
-except `spec` PRs and S3.
+passed (the PM batches these) · for `spec` PRs, Anthony's own review of the spec change · for S3, the auditor's
+§3.3 table shows no deviation (or Anthony accepted it).
+Then Anthony merges, or the PM if the autonomy switch allows it (AUTOPILOT.md §4).
 
 ## 4. Rules for every reviewing agent
 

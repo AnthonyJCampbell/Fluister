@@ -29,3 +29,21 @@ Agents append only for a TBD they own (AGENTS.md §5).
   cut words, and S1a measures the effect on accuracy.
 - D13 (2026-12-08, Anthony): toggle is the default mode: press the shortcut once to start and once to stop.
   Hold-while-speaking is an optional bonus mode. Why: that is how Anthony dictates.
+- D14 (2026-12-08): the build runs on an autopilot: a scheduled PM tick every 2 hours behind a cheap gate, which
+  starts builders and reviews as background agents (`claude --bg`) in their own worktrees; GitHub holds the state.
+  Why: the Claude app does not let an automated run start new sessions, so the first design would have stalled on
+  the first night; the gate keeps quiet hours almost free. (AUTOPILOT.md)
+- D15 (2026-12-08, Anthony): for now agents neither merge nor push to `main`. Anthony can raise their trust later
+  with an autonomy switch that only he edits; at no level may an agent merge a change to the agents' own rules.
+- D16 (2026-12-08): a guard hook checks every tool call in this repository and allows only the app tools the PM
+  needs. Why: connectors such as mail are installed account-wide, so they load in every session, and unattended
+  agents here read a public repository where anyone can write an issue.
+- D17 (2026-12-08): models are routed by difficulty: Opus for the PM, the auditor and the hard slices; Sonnet for
+  the other builders and the review volume; Haiku for chores; a Sonnet builder moves to Opus after two failed
+  attempts. Why: a strong lead with cheaper workers is the pattern that holds up in practice, and it spends the
+  plan's limits where judgement matters.
+- D18 (2026-12-08): S16a, a walking skeleton on fakes, moves the first end-to-end run into Phase 1; S3 no longer
+  waits for Anthony unless the auditor finds a deviation from SPEC §3.3. Why: integrate early, gate only on
+  exceptions.
+- D19 (2026-12-08, Anthony): the PM keeps a build log of how the project was built, including what went wrong and
+  where the method changed. (BUILD_LOG.md)

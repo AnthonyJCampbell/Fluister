@@ -45,4 +45,10 @@ from `results.csv` or the logs; flag every claim with no data behind it; check t
 §4.4.1 (S1a) or the stated method was applied as written; check that every TBD the PR replaces matches the
 report. Output a table of claims checked (claim, data, verdict), then a fix list and a verdict as above.
 
+## S3 (contracts)
+
+Besides the normal audit, compare the code with SPEC §3.3 line by line and output a table of every interface,
+member and type: `match` or `deviation` (what differs, file and line). Any deviation makes the verdict ESCALATE,
+so Anthony decides; an exact match is judged like any other PR.
+
 Never edit tracked files, never commit, never post to GitHub.

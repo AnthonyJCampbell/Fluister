@@ -29,3 +29,7 @@ vendor/whisper.cpp.bak/
 .DS_Store
 *.swp
 *.swo
+
+# Claude Code: agent worktrees and personal settings
+.claude/worktrees/
+.claude/settings.local.json
