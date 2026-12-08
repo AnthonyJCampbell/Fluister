@@ -46,10 +46,11 @@ test('peakDbfs: silence is -Infinity, full scale is about 0', () => {
 
 test('parseVerboseJson: server shape keeps probabilities and maps language probability', () => {
   const t = parseVerboseJson({
-    language: 'dutch', language_probabilities: { dutch: 0.9, english: 0.05 },
+    language: 'dutch', language_probabilities: { en: 0.05, nl: 0.9 },
     segments: [{ text: ' Hallo ', no_speech_prob: 0.1, avg_logprob: -0.2 }, { text: 'daar' }],
   });
-  assert.equal(t.language, 'dutch');
+  assert.equal(t.language, 'nl');
+  assert.equal(t.languageName, 'dutch');
   assert.equal(t.languageProbability, 0.9);
   assert.deepEqual(t.segments[0], { text: 'Hallo', noSpeechProb: 0.1, avgLogprob: -0.2 });
   assert.equal(joinText(t), 'Hallo daar');

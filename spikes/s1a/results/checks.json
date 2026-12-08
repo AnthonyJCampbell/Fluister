@@ -1,0 +1,313 @@
+{
+  "tag": "b5907",
+  "model": "base-q5_1",
+  "ranAt": "2026-12-08T18:02:03.124Z",
+  "progress": {
+    "cliStream": "stderr",
+    "cliExample": "whisper_print_progress_callback: progress =  36%",
+    "cliRegex": "progress\\s*=\\s*(\\d+)%",
+    "cliCount": 3,
+    "serverPrintsProgressInItsLog": true,
+    "serverSendsProgressToClient": false,
+    "note": "whisper-server answers with one JSON body at the end; progress exists only in its own stderr log."
+  },
+  "fields": {
+    "serverVerboseJson": {
+      "segmentKeys": [
+        "id",
+        "text",
+        "start",
+        "end",
+        "tokens",
+        "words",
+        "temperature",
+        "avg_logprob",
+        "no_speech_prob"
+      ],
+      "noSpeechProb": true,
+      "avgLogprob": true,
+      "languageProbabilities": true,
+      "languageValue": "english",
+      "detectedLanguageProbability": null,
+      "languageProbabilitiesTop": [
+        [
+          "en",
+          0.9529683589935303
+        ],
+        [
+          "pt",
+          0.011344333179295063
+        ],
+        [
+          "es",
+          0.0059523810632526875
+        ],
+        [
+          "ar",
+          0.0028482561465352774
+        ]
+      ],
+      "forcedLanguageHasProbabilities": true
+    },
+    "cliOjf": {
+      "segmentKeys": [
+        "timestamps",
+        "offsets",
+        "text",
+        "tokens"
+      ],
+      "noSpeechProb": false,
+      "avgLogprob": false,
+      "tokenProbabilities": true,
+      "languageValue": "en",
+      "echoesModelPath": true
+    }
+  },
+  "encoding": {
+    "server": [
+      {
+        "clip": "fleurs-nl_nl-0",
+        "expectedNonAscii": "ü",
+        "gotNonAscii": "",
+        "text": "Vores angle 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuen model.",
+        "wer": 26.7
+      },
+      {
+        "clip": "fleurs-nl_nl-6",
+        "expectedNonAscii": "ëé",
+        "gotNonAscii": "ëé",
+        "text": "De officiële Mund van de Valklandeeland is het Valklandeel and spond, FKP. De wereldiet om je weer op één Brit Spond, GPP.",
+        "wer": 60
+      },
+      {
+        "clip": "fleurs-nl_nl-9",
+        "expectedNonAscii": "ğ",
+        "gotNonAscii": "",
+        "text": "De aankondiging kwam na een telefoon is overlegd door Trump en Natuurks president Richard Taui.",
+        "wer": 56.3
+      }
+    ],
+    "cli": [
+      {
+        "clip": "fleurs-nl_nl-0",
+        "gotNonAscii": "",
+        "text": "Vores angle 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuen model.",
+        "mojibake": false
+      },
+      {
+        "clip": "fleurs-nl_nl-6",
+        "gotNonAscii": "ëé",
+        "text": "De officiële Mund van de Valklandeeland is het Valklandeeland spond, FKP. De wereldiet om je weer op één Brit Spond, GPP.",
+        "mojibake": false
+      },
+      {
+        "clip": "fleurs-nl_nl-9",
+        "gotNonAscii": "",
+        "text": "De aankondiging kwam na een telefoon is overlegd door Trump en Natuurks president Richard Taui.",
+        "mojibake": false
+      }
+    ],
+    "privateNl5": "ENVIRONMENT-SKIPPED: nl-5s not recorded"
+  },
+  "cancel": {
+    "baselineShortMs": 3615,
+    "fullLongMs": 45412,
+    "abortedWith": "AbortError",
+    "shortAfterAbortMs": 9625,
+    "cancelsOnDisconnect": true,
+    "logMentionsAbort": true,
+    "note": "If the server kept working on the aborted request, the next short request would wait for it."
+  },
+  "tempFiles": {
+    "newInEngineFolder": [],
+    "newInTempMatchingWhisperOrWav": 0,
+    "note": "Server run without --convert; names of other new temp entries are not recorded (they may belong to other apps)."
+  },
+  "nonAscii": {
+    "folder": "Zoë ünï (under the dev scratch folder)",
+    "shortNameAvailable": false,
+    "modelDirect": {
+      "cli": {
+        "code": 3221226505,
+        "ok": false
+      },
+      "server": {
+        "ok": false,
+        "error": "whisper-server exited (3221226505) before it was ready:"
+      }
+    },
+    "modelShort": "no 8.3 name on this volume",
+    "modelRelativeCwd": {
+      "cli": {
+        "code": 0,
+        "ok": true
+      },
+      "server": {
+        "ok": true
+      }
+    },
+    "audioDirect": {
+      "code": 0,
+      "ok": true
+    },
+    "audioShort": "no 8.3 name"
+  },
+  "autodetect": {
+    "rows": [
+      {
+        "clip": "fleurs-nl_nl-0",
+        "expected": "nl",
+        "detected": "nl",
+        "probability": 0.9884201288223267,
+        "pDutch": 0.9884201288223267,
+        "pEnglish": 0.0029839319176971912
+      },
+      {
+        "clip": "fleurs-nl_nl-1",
+        "expected": "nl",
+        "detected": "nl",
+        "probability": 0.510481595993042,
+        "pDutch": 0.510481595993042,
+        "pEnglish": 0.006854412145912647
+      },
+      {
+        "clip": "fleurs-nl_nl-2",
+        "expected": "nl",
+        "detected": "nl",
+        "probability": 0.9838829040527344,
+        "pDutch": 0.9838829040527344,
+        "pEnglish": 0.0026744287461042404
+      },
+      {
+        "clip": "fleurs-nl_nl-3",
+        "expected": "nl",
+        "detected": "nl",
+        "probability": 0.9706299901008606,
+        "pDutch": 0.9706299901008606,
+        "pEnglish": 0.01171710155904293
+      },
+      {
+        "clip": "fleurs-nl_nl-4",
+        "expected": "nl",
+        "detected": "nl",
+        "probability": 0.8424476981163025,
+        "pDutch": 0.8424476981163025,
+        "pEnglish": 0.011864326894283295
+      },
+      {
+        "clip": "fleurs-nl_nl-5",
+        "expected": "nl",
+        "detected": "nl",
+        "probability": 0.8834156394004822,
+        "pDutch": 0.8834156394004822,
+        "pEnglish": 0.005740261171013117
+      },
+      {
+        "clip": "fleurs-nl_nl-6",
+        "expected": "nl",
+        "detected": "nl",
+        "probability": 0.8993332982063293,
+        "pDutch": 0.8993332982063293,
+        "pEnglish": 0.02655392326414585
+      },
+      {
+        "clip": "fleurs-nl_nl-7",
+        "expected": "nl",
+        "detected": "nl",
+        "probability": 0.9482568502426147,
+        "pDutch": 0.9482568502426147,
+        "pEnglish": 0.010052352212369442
+      },
+      {
+        "clip": "fleurs-nl_nl-8",
+        "expected": "nl",
+        "detected": "nl",
+        "probability": 0.8787334561347961,
+        "pDutch": 0.8787334561347961,
+        "pEnglish": 0.0355583056807518
+      },
+      {
+        "clip": "fleurs-nl_nl-9",
+        "expected": "nl",
+        "detected": "nl",
+        "probability": 0.9437359571456909,
+        "pDutch": 0.9437359571456909,
+        "pEnglish": 0.008598223328590393
+      },
+      {
+        "clip": "mixed-en-then-nl",
+        "expected": "mixed",
+        "detected": "nl",
+        "probability": 0.8860409259796143,
+        "pDutch": 0.8860409259796143,
+        "pEnglish": 0.08154324442148209
+      },
+      {
+        "clip": "mixed-nl-then-en",
+        "expected": "mixed",
+        "detected": "nl",
+        "probability": 0.8624235391616821,
+        "pDutch": 0.8624235391616821,
+        "pEnglish": 0.08248564600944519
+      }
+    ],
+    "dutchCorrect": "10/10",
+    "privateClips": "ENVIRONMENT-SKIPPED: not recorded"
+  },
+  "silence": {
+    "whisper": [
+      {
+        "input": "digital-silence-10s",
+        "language": "en",
+        "text": "you",
+        "segments": [
+          {
+            "noSpeechProb": 0.0000016363476333935978,
+            "avgLogprob": -0.0040194191969931126
+          }
+        ]
+      },
+      {
+        "input": "digital-silence-10s",
+        "language": "nl",
+        "text": "",
+        "segments": []
+      },
+      {
+        "input": "digital-silence-10s",
+        "language": "auto",
+        "text": "",
+        "segments": []
+      },
+      {
+        "input": "noise-50dBFS-10s",
+        "language": "en",
+        "text": "",
+        "segments": []
+      },
+      {
+        "input": "noise-50dBFS-10s",
+        "language": "nl",
+        "text": "",
+        "segments": []
+      },
+      {
+        "input": "noise-50dBFS-10s",
+        "language": "auto",
+        "text": "",
+        "segments": []
+      }
+    ],
+    "parakeet": [
+      {
+        "input": "digital-silence-10s",
+        "text": ""
+      },
+      {
+        "input": "noise-50dBFS-10s",
+        "text": ""
+      }
+    ],
+    "privateSilence": "ENVIRONMENT-SKIPPED: not recorded"
+  }
+}

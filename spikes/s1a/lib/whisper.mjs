@@ -37,10 +37,13 @@ export function parseVerboseJson(json) {
       segments: json.transcription.map((s) => ({ text: s.text.trim() })),
     };
   }
+  // verbose_json: `language` is a full name ("english"), `language_probabilities` is keyed by code ("en").
   const probs = json.language_probabilities ?? null;
+  const top = probs ? Object.entries(probs).sort((a, b) => b[1] - a[1])[0] ?? null : null;
   return {
-    language: json.language ?? null,
-    languageProbability: probs && json.language ? probs[json.language] ?? null : null,
+    language: top ? top[0] : json.language ?? null,
+    languageName: json.language ?? null,
+    languageProbability: top ? top[1] : null,
     languageProbabilities: probs,
     segments: (json.segments ?? []).map((s) => ({
       text: String(s.text ?? '').trim(),
@@ -56,11 +59,11 @@ export function serverArgs({ model, threads, port, extra = [] }) {
   return ['-m', model, '-t', String(threads), '--host', '127.0.0.1', '--port', String(port), '--suppress-nst', ...extra];
 }
 
-export async function startServer({ exeDir, model, threads = 4, extra = [], readyTimeoutMs = 120000 }) {
+export async function startServer({ exeDir, model, threads = 4, extra = [], readyTimeoutMs = 120000, cwd = exeDir }) {
   const port = await freePort();
   const began = performance.now();
   const child = spawn(join(exeDir, 'whisper-server.exe'), serverArgs({ model, threads, port, extra }), {
-    cwd: exeDir, env: cleanEnv(), shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd, env: cleanEnv(), shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
   const keep = (d) => { log = (log + d.toString()).slice(-20000); };
@@ -115,10 +118,10 @@ export function cliArgs({ model, threads, language, quality, audioCtx, wavPath, 
     '--suppress-nst', '-np', '-ojf', '-of', outBase, ...(audioCtx ? ['-ac', String(audioCtx)] : []), ...extra];
 }
 
-export function runCli({ exeDir, args, signal }) {
+export function runCli({ exeDir, args, signal, cwd = exeDir }) {
   return new Promise((resolve, reject) => {
     const child = spawn(join(exeDir, 'whisper-cli.exe'), args, {
-      cwd: exeDir, env: cleanEnv(), shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal,
+      cwd, env: cleanEnv(), shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal,
     });
     let stdout = Buffer.alloc(0);
     let stderr = Buffer.alloc(0);
