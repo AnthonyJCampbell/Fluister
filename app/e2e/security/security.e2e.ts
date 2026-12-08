@@ -73,8 +73,10 @@ test('webPreferences are locked down in every window', async () => {
   };
   for (const w of windows) {
     // What Electron reports for the live webContents (it does not report devTools and spellcheck) …
+    // getLastWebPreferences() exists at run time but is missing from Electron 45's typings.
     const live = await app.evaluate(({ webContents }, id) => {
-      const p = webContents.fromId(id)?.getLastWebPreferences();
+      type Live = { getLastWebPreferences(): Record<string, unknown> | null };
+      const p = (webContents.fromId(id) as unknown as Live | undefined)?.getLastWebPreferences();
       return p
         ? {
             contextIsolation: p.contextIsolation,
@@ -131,8 +133,7 @@ test('the CSP from the spec is enforced on every page', async () => {
         new Promise<{ blocked: string; ran: boolean }>((resolve) => {
           document.addEventListener(
             'securitypolicyviolation',
-            (e) =>
-              resolve({ blocked: e.blockedURI, ran: (window as unknown as { __timer?: number }).__timer === 1 }),
+            (e) => resolve({ blocked: e.blockedURI, ran: (window as unknown as { __timer?: number }).__timer === 1 }),
             { once: true },
           );
           (setTimeout as unknown as (code: string, ms: number) => number)('window.__timer = 1', 0);
@@ -157,19 +158,16 @@ test('navigation away from the page is prevented in every window', async () => {
   const readLog = () =>
     app.evaluate(() => (globalThis as unknown as Record<string, NavEntry[] | undefined>)['__navLog'] ?? []);
   for (const w of windows) {
-    await app.evaluate(
-      ({ webContents }, id) => {
-        const log: { event: string; url: string; prevented: boolean | null }[] = [];
-        (globalThis as unknown as Record<string, unknown>)['__navLog'] = log;
-        const wc = webContents.fromId(id)!;
-        for (const name of ['will-navigate', 'will-frame-navigate', 'did-start-navigation', 'did-navigate'] as const) {
-          wc.on(name as 'will-navigate', (event: { defaultPrevented?: boolean; url?: string }, url?: string) =>
-            log.push({ event: name, url: String(url ?? event.url), prevented: event.defaultPrevented ?? null }),
-          );
-        }
-      },
-      w.id,
-    );
+    await app.evaluate(({ webContents }, id) => {
+      const log: { event: string; url: string; prevented: boolean | null }[] = [];
+      (globalThis as unknown as Record<string, unknown>)['__navLog'] = log;
+      const wc = webContents.fromId(id)!;
+      for (const name of ['will-navigate', 'will-frame-navigate', 'did-start-navigation', 'did-navigate'] as const) {
+        wc.on(name as 'will-navigate', (event: { defaultPrevented?: boolean; url?: string }, url?: string) =>
+          log.push({ event: name, url: String(url ?? event.url), prevented: event.defaultPrevented ?? null }),
+        );
+      }
+    }, w.id);
     const targets = ['https://example.invalid/', 'app://fluister/elsewhere/index.html', 'file:///C:/Windows/win.ini'];
     for (const target of targets) {
       // As page content would do it: a link click, then a location change.
@@ -197,7 +195,10 @@ test('navigation away from the page is prevented in every window', async () => {
       attempts.every((e) => e.prevented === true),
       `${w.kind}: ${JSON.stringify(log)}`,
     ).toBe(true);
-    expect(log.filter((e) => e.event === 'did-navigate'), w.kind).toEqual([]);
+    expect(
+      log.filter((e) => e.event === 'did-navigate'),
+      w.kind,
+    ).toEqual([]);
     expect(w.page.url(), w.kind).toBe(w.url);
   }
 });
@@ -207,7 +208,9 @@ test('window.open is denied in every window', async () => {
   const before = await countWindows();
   for (const w of windows) {
     const results = await w.page.evaluate(() =>
-      ['https://example.invalid/', 'app://fluister/probe/index.html', 'about:blank'].map((u) => window.open(u) === null),
+      ['https://example.invalid/', 'app://fluister/probe/index.html', 'about:blank'].map(
+        (u) => window.open(u) === null,
+      ),
     );
     expect(results, w.kind).toEqual([true, true, true]);
   }

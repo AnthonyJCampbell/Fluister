@@ -40,7 +40,11 @@ describe('secureWebPreferences', () => {
   });
 
   it('adds only a preload and background throttling when asked', () => {
-    const p = secureWebPreferences({ isPackaged: true, preload: 'C:/app/dist/preload/x.cjs', backgroundThrottling: false });
+    const p = secureWebPreferences({
+      isPackaged: true,
+      preload: 'C:/app/dist/preload/x.cjs',
+      backgroundThrottling: false,
+    });
     expect(p.preload).toBe('C:/app/dist/preload/x.cjs');
     expect(p.backgroundThrottling).toBe(false);
     expect(p.sandbox).toBe(true);

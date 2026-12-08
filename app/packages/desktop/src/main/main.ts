@@ -1,7 +1,7 @@
 // Fluister main process entry. S2: the shell (security baseline, protocol, single instance, placeholder tray).
 // S16 replaces the body with createApp(deps) from app.ts (SPEC §3.4) and the real tray (§5.3).
 import path from 'node:path';
-import { app, BrowserWindow, Menu, nativeImage, session, Tray } from 'electron';
+import { app, type BrowserWindow, Menu, nativeImage, session, Tray } from 'electron';
 import { installAppProtocol, registerAppScheme } from './protocol';
 import { hardenWebContents, installSessionSecurity } from './security';
 import { isTestMode, PROBE_WINDOW, SHELL_HOOK_KEY, testPaths, type ShellTestHook } from './test-mode';
@@ -92,8 +92,12 @@ function exposeShellHook(ctx: WindowContext, menuTemplate: { label: string; clic
           reject(err instanceof Error ? err : new Error(String(err)));
           return;
         }
-        win.webContents.once('did-finish-load', () => resolve({ id: win.webContents.id, url: win.webContents.getURL() }));
-        win.webContents.once('did-fail-load', (_e, code) => reject(new Error(`window '${kind}' failed to load (${code})`)));
+        win.webContents.once('did-finish-load', () =>
+          resolve({ id: win.webContents.id, url: win.webContents.getURL() }),
+        );
+        win.webContents.once('did-fail-load', (_e, code) =>
+          reject(new Error(`window '${kind}' failed to load (${code})`)),
+        );
       }),
     webPreferences: (contentsId) => {
       const prefs = appliedWebPreferences(contentsId);

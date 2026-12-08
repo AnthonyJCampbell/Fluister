@@ -18,7 +18,12 @@ vi.mock('electron', () => {
   class BrowserWindow {
     webContents: FakeContents;
     constructor(options: Record<string, unknown>) {
-      this.webContents = { id: nextId++, on: () => undefined, once: () => undefined, setWindowOpenHandler: () => undefined };
+      this.webContents = {
+        id: nextId++,
+        on: () => undefined,
+        once: () => undefined,
+        setWindowOpenHandler: () => undefined,
+      };
       created.push({ options, contents: this.webContents });
     }
     removeMenu() {}
@@ -39,7 +44,12 @@ describe('window registry', () => {
   });
 
   it('creates every window with the secure webPreferences and its app:// page', () => {
-    registerWindowKind({ kind: 'settings', page: 'settings', preload: 'settings', options: { width: 860, height: 600 } });
+    registerWindowKind({
+      kind: 'settings',
+      page: 'settings',
+      preload: 'settings',
+      options: { width: 860, height: 600 },
+    });
     createWindow('settings', ctx);
     const [w] = created;
     expect(w?.url).toBe('app://fluister/settings/index.html');

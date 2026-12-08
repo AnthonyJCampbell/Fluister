@@ -2,12 +2,7 @@
 // suite iterates the registry, so a new window is covered automatically.
 // A slice adds a window by calling registerWindowKind() from its own <kind>-window.ts; this file needs no edit.
 import path from 'node:path';
-import {
-  BrowserWindow,
-  type BrowserWindowConstructorOptions,
-  type WebContents,
-  type WebPreferences,
-} from 'electron';
+import { BrowserWindow, type BrowserWindowConstructorOptions, type WebContents, type WebPreferences } from 'electron';
 import { APP_ORIGIN, hardenWebContents, isAppUrl, secureWebPreferences } from './security';
 
 /** The one window kind that may capture audio (SPEC §3.7). */

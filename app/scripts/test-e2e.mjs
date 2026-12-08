@@ -3,4 +3,8 @@ import { runBin, runScript } from './lib/run.mjs';
 
 const built = runScript('build');
 if (built !== 0) process.exit(built);
-process.exit(runBin('@playwright/test', ['test', '--config', 'playwright.config.ts', ...process.argv.slice(2)], { name: 'playwright' }));
+process.exit(
+  runBin('@playwright/test', ['test', '--config', 'playwright.config.ts', ...process.argv.slice(2)], {
+    name: 'playwright',
+  }),
+);

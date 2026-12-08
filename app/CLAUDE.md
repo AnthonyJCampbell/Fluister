@@ -6,14 +6,14 @@ If this file and those documents disagree, the documents win.
 
 ## Commands (run in `app/`)
 
-| Command | What |
-|---|---|
-| `npm ci` | install from the lockfile (install scripts only for packages in `allowScripts`) |
-| `npm run verify` | definition of done: typecheck, lint, unit, contract, e2e, build:dir, packaged |
-| `npm run verify:core` | cloud sessions: typecheck, lint, unit, contract |
-| `npm run test:unit` / `test:contract` / `test:e2e` / `test:packaged` / `test:engine` / `test:local` | one test tier (SPEC §8.2) |
-| `npm run build` | Vite build of main, preloads, workers and renderer pages into `packages/desktop/dist/` |
-| `npm run build:dir` | `build`, then `electron-builder --dir` into `packages/desktop/release/win-unpacked/` |
+| Command                                                                                             | What                                                                                   |
+| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `npm ci`                                                                                            | install from the lockfile (install scripts only for packages in `allowScripts`)        |
+| `npm run verify`                                                                                    | definition of done: typecheck, lint, unit, contract, e2e, build:dir, packaged          |
+| `npm run verify:core`                                                                               | cloud sessions: typecheck, lint, unit, contract                                        |
+| `npm run test:unit` / `test:contract` / `test:e2e` / `test:packaged` / `test:engine` / `test:local` | one test tier (SPEC §8.2)                                                              |
+| `npm run build`                                                                                     | Vite build of main, preloads, workers and renderer pages into `packages/desktop/dist/` |
+| `npm run build:dir`                                                                                 | `build`, then `electron-builder --dir` into `packages/desktop/release/win-unpacked/`   |
 
 ## Where things go
 
