@@ -77,7 +77,8 @@ By audio length (4 threads, `jfk.wav` repeated, one run each):
 | Peak MB | 764 | 800 | 865 | 1041 | 1430 | 3468 |
 
 Memory grows with the length of one decode, so the 28 s segment cap matters for Parakeet. With live
-segmentation off, a 10-minute dictation must still not reach the engine in one piece (SPEC question below).
+segmentation off, a 10-minute dictation must still not reach the engine in one piece (see Spec questions in the
+pull request).
 The WER values for 60 s and 180 s in `measure.json` count a trailing partial repeat as errors; ignore them.
 
 The VAD took about 1.5 s for 60–70 s of audio on one thread (about 2 % of real time).
