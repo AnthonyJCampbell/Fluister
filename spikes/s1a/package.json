@@ -1,0 +1,15 @@
+{
+  "name": "fluister-spike-s1a",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "S1a spike: engine bake-off (whisper.cpp vs Parakeet) on the demo laptop. Node built-ins only.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "fetch:engine": "node fetch-engine.mjs",
+    "fetch:models": "node fetch-models.mjs",
+    "checks": "node checks.mjs",
+    "bench": "node bench.mjs"
+  }
+}
