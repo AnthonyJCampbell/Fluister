@@ -79,9 +79,10 @@ start-up, as SPEC §3.5 plans for the hidden recorder window.
 | median, later recordings | 160 | 249 | 334 |
 
 `getUserMedia` alone takes 116–268 ms here, so the SPEC §7 target "key-down → first audio frame ≤ 200 ms" is out of
-reach while the microphone may only be open during recording (rule §2.3). No audio is lost: capture starts when
-`getUserMedia` resolves, and SPEC §4.2 already says capture starts at key-down. What can be won: post the first
-frame as soon as audio arrives instead of after 100 ms (saves about 80 ms). The number in §7 is S1a's to change
+reach while the microphone may only be open during recording (rule §2.3). Audio from key-down until `getUserMedia`
+resolves is **not captured**: the first sample reached the worklet 178–510 ms after the start command in these runs,
+so speech in that gap is missing from the recording. What can be won: post the first frame as soon as audio arrives
+instead of after 100 ms (saves about 80 ms of delay; it does not recover the gap). The number in §7 is S1a's to change
 (AGENTS §5); see the PR's Spec questions.
 
 ## 4. Recommended default shortcut
@@ -114,6 +115,8 @@ frame as soon as audio arrives instead of after 100 ms (saves about 80 ms). The 
 - **S14:** keep the AudioContext and worklet warm from start-up; do not resample in the worklet (Chromium already
   delivers 16 kHz); consider posting the first frame early (§3).
 - **S16:** the packaged-build test must use the log (Playwright cannot attach), as SPEC §3.4 already says.
+- **S14, S16:** nothing is captured between key-down and `getUserMedia` resolving (first sample 178–510 ms after the
+  start command, §3). Do not assume that words spoken right at key-down are in the recording.
 ## 6. Not verified by the builder
 
 Everything marked ⏳ above (CHECKLIST.md). Also: the microphone with speech (the builder's runs captured room sound
