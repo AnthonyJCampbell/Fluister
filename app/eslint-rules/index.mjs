@@ -96,6 +96,18 @@ export const NETWORK_ALLOWED_FILES = [
 ];
 const NETWORK_MODULES = ['http', 'https', 'net', 'http2', 'tls', 'dgram', 'undici'];
 const NETWORK_GLOBALS = new Set(['fetch', 'WebSocket', 'EventSource', 'XMLHttpRequest']);
+// The same APIs reached as a property of a global object (sendBeacon exists only that way).
+const GLOBAL_OBJECTS = new Set(['globalThis', 'window', 'self', 'navigator']);
+const NETWORK_MEMBERS = new Set([...NETWORK_GLOBALS, 'sendBeacon']);
+
+/** True for `session.….x` chains, e.g. session.defaultSession or session.fromPartition('p') (Electron). */
+function goesThroughSession(node) {
+  if (node.type === 'Identifier') return node.name === 'session';
+  if (node.type === 'CallExpression') return goesThroughSession(node.callee);
+  if (node.type !== 'MemberExpression') return false;
+  return (!node.computed && node.property.name === 'session') || goesThroughSession(node.object);
+}
+
 const noNetworkImports = {
   meta: {
     type: 'problem',
@@ -119,6 +131,11 @@ const noNetworkImports = {
       n.callee.name === 'require' &&
       n.arguments[0]?.type === 'Literal' &&
       n.arguments[0].value === 'electron';
+    const isElectronImport = (n) =>
+      n?.type === 'AwaitExpression' && n.argument.type === 'ImportExpression' && n.argument.source.value === 'electron';
+    /** An expression whose value is the whole electron module. */
+    const isElectronModule = (n) =>
+      (n?.type === 'Identifier' && electronNames.has(n.name)) || isElectronRequire(n) || isElectronImport(n);
     const modules = moduleVisitors((node, spec) => {
       if (spec === null) return;
       const base = spec.replace(/^node:/, '').split('/')[0];
@@ -135,8 +152,15 @@ const noNetworkImports = {
           } else if (s.type !== 'ImportSpecifier') electronNames.add(s.local.name);
         }
       },
+      ExportNamedDeclaration(node) {
+        modules.ExportNamedDeclaration(node);
+        if (node.source?.value !== 'electron') return;
+        for (const s of node.specifiers) {
+          if ((s.local.name ?? s.local.value) === 'net') context.report({ node: s, messageId: 'electronNet', data });
+        }
+      },
       VariableDeclarator(node) {
-        if (!isElectronRequire(node.init)) return;
+        if (!isElectronModule(node.init)) return;
         if (node.id.type === 'Identifier') electronNames.add(node.id.name);
         if (node.id.type === 'ObjectPattern') {
           for (const p of node.id.properties) {
@@ -147,10 +171,15 @@ const noNetworkImports = {
         }
       },
       MemberExpression(node) {
-        if (node.computed || node.property.type !== 'Identifier' || node.property.name !== 'net') return;
+        if (node.computed || node.property.type !== 'Identifier') return;
         const o = node.object;
-        if ((o.type === 'Identifier' && electronNames.has(o.name)) || isElectronRequire(o)) {
+        const name = node.property.name;
+        if (name === 'net' && isElectronModule(o)) {
           context.report({ node, messageId: 'electronNet', data });
+        } else if (o.type === 'Identifier' && GLOBAL_OBJECTS.has(o.name) && NETWORK_MEMBERS.has(name)) {
+          context.report({ node, messageId: 'global', data: { ...data, name: `${o.name}.${name}` } });
+        } else if (name === 'fetch' && goesThroughSession(o)) {
+          context.report({ node, messageId: 'global', data: { ...data, name: 'session.fetch' } });
         }
       },
       'Program:exit'(program) {
