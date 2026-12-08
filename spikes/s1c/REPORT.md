@@ -12,8 +12,8 @@ indicative. S1a's quiet-machine bench decides.**
 - **Vulkan helps less:** about 1.2 to 1.6 times faster than the CPU build.
 - **DirectML for Parakeet is not worth it:** 1.8 to 3.4 times slower than the same build on the CPU.
 - **It probably does not change the default.** The only Whisper candidates under the 1.5 s limit for a 5 s clip
-  were `base` with OpenVINO (0.7 s GPU, 0.8 s CPU), and `base` got 41 to 47 % of the Dutch words wrong here.
-  Parakeet on the CPU took 0.7 s and got 7.4 % wrong.
+  were `base` with OpenVINO (0.7 s GPU, 0.8 s CPU), and `base` with OpenVINO got 46 to 47 % of the Dutch words
+  wrong here. Parakeet on the CPU took 0.7 s and got 7.4 % wrong.
   §4.4.1 also drops candidates over 2.0 s on a 30 s clip, and **every candidate misses that limit** on the
   unsegmented 28 s clip, which stands in for it here. Whisper `base` with OpenVINO is closest (2.8 s GPU, 3.0 s
   CPU); Parakeet on the CPU takes 4.0 to 5.8 s across the three builds. Only S1a can settle the 30 s limit, with
@@ -81,7 +81,7 @@ release's asset digest, the SDK and OpenVINO downloads against their vendors' pu
 5. **OpenVINO changes the text a little.** Its encoder is not quantised, and WER differs from the CPU build
    (Dutch `base` worse, Dutch `small` better). With about 100 words per language this cannot be called either way.
 6. **GPU first use is slow:** Vulkan's first request on `base` took 13.7 s, DirectML's up to 11.4 s (shader
-   compilation). The app would need a warm-up request at start. OpenVINO GPU pays it at load instead (7 to 8 s).
+   compilation). The app would need a warm-up request at start. OpenVINO GPU pays it at load instead (6.6 to 8.0 s).
 7. **The OpenVINO encoder is exported for the full 30 s window**, so I do not expect it to combine with the `-ac`
    short-audio shortcut that S1a tests on the CPU. Not tried. `-ac` could close much of the gap.
 
