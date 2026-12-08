@@ -20,7 +20,9 @@ works (REPORT.md §1). Is that this laptop, or only the background session? Run:
 
 ```
 npm install --prefix .diag\e4561 electron@45.6.1
-cd .diag\e4561 && npx install-electron && cd ..\..
+cd .diag\e4561
+npx install-electron
+cd ..\..
 .diag\e4561\node_modules\electron\dist\electron.exe scripts\mini\main.js
 ```
 
@@ -29,7 +31,13 @@ It prints `MINI loaded …` or `MINI gone crashed …`. Write down which.
 0b. Run `npm run auto` once (1 min; don't touch mouse or keyboard while the test window is open). It should end
 with `exit 0`. This repeats the builder's run from an interactive session.
 
-0c. Start `dist\win-unpacked\Fluister Spike.exe`. The test window shows the log lines live. The log file is in
+0c. Start the packaged spike:
+
+```
+& "dist\win-unpacked\Fluister Spike.exe"
+```
+
+The test window shows the log lines live. The log file is in
 `%LOCALAPPDATA%\Fluister-dev\s1b\` (newest `s1b-manual-*.jsonl`).
 
 ## 1. Checks
