@@ -1,0 +1,2 @@
+{"target":"packaged","at":"2026-12-08T17:19:13.549Z","launched":false,"error":"TimeoutError","message":"electron.launch: Timeout 20000ms exceeded.","ms":20381}
+{"target":"dev","at":"2026-12-08T17:19:33.949Z","launched":true,"isPackaged":false,"firstWindowUrl":"app://spike/test.html","ms":2045}
