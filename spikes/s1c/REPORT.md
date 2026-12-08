@@ -13,6 +13,10 @@ working on it. **Treat the timings as indicative. S1a's quiet-machine bench deci
 - **It probably does not change the default.** The only Whisper candidates under the 1.5 s limit for a 5 s clip
   were `base` with OpenVINO (0.7 s GPU, 0.8 s CPU), and `base` got 41 to 47 % of the Dutch words wrong here.
   Parakeet on the CPU took 0.7 s and got 7.4 % wrong.
+  §4.4.1 also drops candidates over 2.0 s on a 30 s clip, and **every candidate misses that limit** on the
+  unsegmented 28 s clip, which stands in for it here. Whisper `base` with OpenVINO is closest (2.8 s GPU, 3.0 s
+  CPU); Parakeet on the CPU takes 4.0 to 5.8 s across the three builds. Only S1a can settle the 30 s limit, with
+  live segmentation (§4.4.2), so "probably does not change the default" rests on WER, not on the rule.
 
 ## Timings and WER
 
