@@ -1,0 +1,98 @@
+# Fluister v2: How agents work
+
+For every agent (builder or reviewer) and for Anthony. Read in this order: this file → [SPEC.md](SPEC.md) →
+your slice in [SLICES.md](SLICES.md) → [DECISIONS.md](DECISIONS.md).
+
+## 1. Starting a slice
+
+1. Check that every slice in **Needs** is merged to `main`. If not, stop and say so.
+2. Start in your own worktree from the latest `main`: `claude --worktree sNN-short-name` (Claude Code CLI),
+   or a desktop-app session with a worktree. Then `cd app && npm ci`. Downloaded engine and models come from the
+   shared dev cache (SPEC §3.2), not from your worktree; run `npm run fetch:engine` / `fetch:models` if missing.
+3. Open a **draft** pull request titled `SNN: <slice title>` before writing code. Its description has these
+   sections, kept current: **Plan** (files, approach, any new dependency with purpose/licence/last
+   release/install scripts) · **Progress** (checklist from Done when) · **Next step** · **Questions** ·
+   **Spec questions** · **Not verified** · **How to try it** · **SPEC commit** (the `main` commit you read).
+
+## 2. Working
+
+- Write the tests named in **Done when** first, then the code.
+- Change only paths your slice **Owns**, plus your tests and `docs/v2/manual-checks/SNN.md`.
+- Commit and push after every green step, so another session can continue from the PR.
+- Unclear requirement: take the narrowest reading, write it under **Spec questions**, and continue.
+  If the work needs a change to a contract (§3.3) or to a rule in §2, stop and ask in the PR.
+- Lockfile: never merge it by hand. Rebase on `main`, then `npm install` to regenerate.
+- Only S2 touches `.github/`, root config and `tsconfig*` (S1c may add its one spike workflow). Later changes there go
+  through a `spec`-labelled PR.
+
+## 3. Resuming
+
+Never restart a slice from scratch. Resume with `claude --from-pr <number>`, or in a fresh session read the
+PR description and `git log`, then continue from **Next step**.
+
+## 4. Done
+
+1. `npm run verify` passes locally (cloud sessions: `npm run verify:core`; Windows CI does the rest).
+2. Every **Done when** item is ticked; manual check file written if the slice has one.
+3. **Not verified** is honest: list everything you could not run, and why.
+4. Mark the PR ready for review.
+
+## 5. The spec is read-only
+
+- Never edit `docs/v2/SPEC.md`, `SLICES.md`, `AGENTS.md` or `core/src/contracts/**` (after S3 is merged).
+- Exceptions, all listed in the slice's **Owns**: a slice may replace a **TBD(its own id)** marker with the
+  measured value; S1a may update the §7 numbers and `speech.model` in `defaults.ts`; S1b may correct the
+  UNVERIFIED claims it tested and `shortcut.combo` in `defaults.ts`; S21 may resolve the licence markers.
+  Each such change appends an entry to `DECISIONS.md`. The PR gets the label `spec`; only Anthony merges it.
+- Never add the `spec` label to a PR yourself unless the exception above applies.
+- The CI job `spec-guard` fails a PR that changes those files without the label. It is a tripwire, not a lock:
+  the reviewer also checks it.
+
+## 6. Forbidden, whatever the reason
+
+- Loosening any rule in SPEC §2, the CSP, sandboxing, fuses, permission handlers or hash checks.
+- Adding Defender exclusions, turning off SmartScreen or Smart App Control, or asking someone to.
+- Skipping, weakening or deleting the privacy test or any test you did not write; marking tests `.skip`/`.only`.
+- Committing binaries, models, private recordings, secrets or `.claude/worktrees/`.
+- Typing a SHA-256 by hand (use `npm run pin:models` / `pin:engine`, which compute it).
+- Touching anything outside the Fluister repository: other folders on this machine, email, accounts.
+- Reporting something as working that you did not run. If something is blocked, say so in the PR and stop.
+
+## 7. Review
+
+A separate Claude session reviews each ready PR: `/code-review high <PR number> --comment`, then this checklist.
+The reviewer comments only; it never pushes to the branch.
+
+- [ ] Diff stays inside the slice's **Owns** (plus tests and manual check).
+- [ ] Every **Done when** item has a real test that fails without the change.
+- [ ] SPEC §2 holds: no content in logs, clipboard rules, audio deleted, no new network use.
+- [ ] No SPEC/SLICES/AGENTS/contract edits unless labelled `spec` and allowed by §5.
+- [ ] User-facing text comes from `core/src/strings/`; no literals in JSX.
+- [ ] New dependencies are justified in the plan.
+- [ ] **Not verified** matches what was actually run.
+
+After fixes, ask for another pass by commenting `@claude re-review` (or starting the reviewer session again).
+
+## 8. Merging
+
+Anthony merges. `main` requires the `verify (windows)` check to pass (branch protection; the repository is
+public, so this is free). Approvals are not required, because an agent cannot approve its own PR.
+Hardware slices merge after Anthony's manual check comment.
+
+## 9. Where slices run
+
+Cloud sessions are Ubuntu: fine for *cloud* slices (pure logic, UI with Windows CI as the final check).
+Slices marked *local* need this laptop (shortcuts, paste, microphone, engine, packaging).
+At most three local agents at a time (four cores). The S1a bench runs Wednesday morning with every other
+local agent paused, because its numbers decide the defaults.
+
+## 10. Anthony: before the first run (tonight)
+
+1. Node.js LTS and GitHub CLI are installed (2026-12-08). Sign in to GitHub CLI yourself: `gh auth login`.
+2. Record the fixtures from SPEC §8.3 into `Documents\fluister-fixtures\` (outside the repository, so
+   every worktree can reach them and nothing private is pushed).
+3. Decide how much the agents may do without asking (Claude Code permission settings). Your call;
+   a stricter setup means more prompts overnight.
+4. Turn on branch protection for `main` once S2 has created the `verify (windows)` check.
+5. Wednesday morning: S1b checklist (30 min), S1a bench (15 min, plugged in), approve S3.
+6. Read S1a's comparison table and confirm (or override) the default engine and model.

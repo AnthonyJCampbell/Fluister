@@ -1,0 +1,333 @@
+# Fluister v2: Slices
+
+Version **0.3** (2026-12-08). Requirements: [SPEC.md](SPEC.md) (§ numbers point there).
+Process: [AGENTS.md](AGENTS.md).
+
+Each slice is one pull request. **Needs** is authoritative: a slice may start when everything it needs is
+merged and no running slice owns the same paths. **Owns** lists the only paths the slice may change, plus its
+own tests and `docs/v2/manual-checks/SNN.md`. Ownership of a file created by an earlier slice passes to the
+slice that lists it once the earlier one is merged. Paths are relative to `app/packages/` unless they start
+with `app/`, `docs/`, `spikes/` or `.github/`. Slice ids are labels, not an order.
+**Where**: *cloud* = may run in a cloud session (Ubuntu; runs `verify:core`, Windows CI does the rest);
+*local* = needs this Windows laptop. Hours are agent hours, rough.
+
+## Phase 0: prove the risky parts, lay the ground
+
+### S1a. Engine bake-off
+- **Goal:** pick the fastest, most accurate engine and model for this laptop by the rule in §4.4.1, and answer
+  every TBD(S1a).
+- **Owns:** `spikes/s1a/**`, `app/models/measured.json`, the TBD(S1a) markers and §7 numbers in SPEC.md,
+  `core/src/settings/defaults.ts` (`speech.model`, `speech.liveSegments` only, if S3 is merged),
+  `docs/v2/DECISIONS.md` (append).
+- **Prep (Tue night, no timings):** fetch the latest `bNNNN` whisper.cpp Windows assets (CPU and BLAS) into the dev
+  cache; record tag, asset, URL, computed SHA-256 and file list (is `whisper-server.exe` included?); fetch `base`,
+  `small` and `large-v3-turbo` in q5 and q8, checking each against the Hugging Face `lfs.oid`; write
+  `spikes/s1a/bench.mjs` (writes `results.csv`, computes WER against the fixture manifest), driving whisper-server,
+  whisper-cli and S1d's Parakeet runner through one interface; simulate live segmentation by feeding S1d's VAD
+  cuts to each engine. Do every check that is not a timing: `-pp` progress format; which output carries
+  `noSpeechProb`/`avgLogprob`/language probability; whether whisper-server cancels on disconnect and writes no
+  temporary files; output encoding with the Dutch fixture (één, ideeën, café); a non-ASCII folder (`Zoë ünï`);
+  auto-detect on the NL clips and one mixed sentence; what silence produces.
+- **Bench (Wed morning, every other local agent paused, plugged in, Best performance):** every candidate in §4.4.1
+  on every fixture, engine warm, 10 runs per clip: WER, release → text time, RTF, memory; whisper `-t 4/6/8`,
+  fast vs accurate, `-ac` on/off for the 5 s clips; live segmentation on/off; model load time.
+- **Done when:** `spikes/s1a/REPORT.md` has the comparison table, the rule applied, a recommended default, and
+  every item above answered with a number or "could not test because…"; `measured.json` holds RTF per model;
+  every TBD(S1a) replaced; DECISIONS.md appended; labelled `spec`.
+- **Anthony:** record the fixtures first (§8.3); be at the laptop ~15 min Wed morning.
+- **Where:** local. **Needs:** nothing (the bench needs S1d's runner). **~3 h.**
+
+### S1d. Parakeet and VAD runner
+- **Goal:** make Parakeet TDT 0.6B v3 int8 and Silero VAD run through sherpa-onnx-node on this laptop, for the
+  bake-off and for S24.
+- **Owns:** `spikes/s1d/**` (its own `package.json`), the TBD(S1d) markers in SPEC.md, `docs/v2/DECISIONS.md` (append).
+- **Work:** find the official sherpa-onnx model sources (Hugging Face repository and commit) for Parakeet v3 int8
+  and Silero VAD; `spikes/s1d/run.mjs <wav> --threads N --json` prints text, detected language, milliseconds;
+  `spikes/s1d/vad.mjs <wav> --min-pause 500 --min-speech 3000` prints the cut points of §4.4.2; check whether
+  Parakeet can be forced to a language; peak memory; load the model inside an Electron 45 `utilityProcess` once.
+- **Done when:** both scripts work on `jfk.wav` and the private fixtures; `spikes/s1d/REPORT.md`; TBD(S1d) replaced;
+  labelled `spec`. **Where:** local. **Needs:** nothing. **~2 h.**
+
+### S1b. Desktop spike
+- **Goal:** prove the Windows desktop mechanics inside a real packaged Electron app.
+- **Owns:** `spikes/s1b/**`, the TBD(S1b) markers and the UNVERIFIED claims in SPEC §3.4, §4.3, §4.7,
+  `core/src/settings/defaults.ts` (`shortcut.combo` only, if S3 is merged), `docs/v2/DECISIONS.md` (append).
+- **Work:** a minimal Electron 45 app (main, hidden sandboxed recorder window, one visible test window) packaged
+  with `electron-builder --dir` and run from the packaged output. Probes, each logging its result:
+  `globalShortcut` for Ctrl+Shift+Space and two alternatives (registration, `in_use` when another app holds it,
+  combo consumed: no non-breaking space in Word); key-up polling incl. releasing Ctrl before Space, auto-repeat,
+  an elevated window focused; Esc while holding Ctrl+Shift; SendInput Ctrl+V 20 times each into Notepad,
+  Chrome, Word, Windows Terminal and an elevated Notepad (expect silent failure there); Ctrl+V while Shift is
+  still held; KEYEVENTF_UNICODE with "één ideeën café"; clipboard snapshot/restore of text, HTML, RTF, PNG and
+  a file list via the Electron 45 API and raw formats; Win+V history exclusion; GetClipboardSequenceNumber,
+  foreground window and elevation check via koffi; session lock detection; `getUserMedia` in the hidden window
+  (key-down → first frame, cold and warm; 16 kHz AudioContext; worklet from `app://`; frames to main every
+  100 ms); koffi loading from `app.asar.unpacked`; whether Playwright can attach to the packaged app; Smart App
+  Control state and whether the unsigned packaged exe runs; Sticky Keys on.
+- **Done when:** `spikes/s1b/CHECKLIST.md` (what Anthony runs) and `spikes/s1b/REPORT.md` (results and the
+  recommended default shortcut); TBD(S1b) replaced and tested UNVERIFIED claims corrected; labelled `spec`.
+- **Anthony:** runs the checklist, ~30 min Wed morning. **Where:** local. **Needs:** nothing. **~2 h.**
+
+### S1c. GPU builds (optional, lowest priority)
+- **Goal:** find out whether the Intel UHD graphics beats the CPU: whisper.cpp built with Vulkan and with
+  OpenVINO, and ONNX Runtime DirectML for Parakeet.
+- **Owns:** `spikes/s1c/**`, `.github/workflows/spike-gpu-build.yml` (exception to the S2 rule; deleted after).
+- **Work:** build in GitHub Actions on `windows-latest` (no local toolchain needed), download the artifacts,
+  hand them to S1a's bench as extra candidates. Never use binaries from unknown third parties.
+- **Done when:** `spikes/s1c/REPORT.md` with timings and WER, or why it could not be done.
+- **Where:** cloud + local bench. **Needs:** nothing. **~2 h.** Runs only when an agent is free; expect little gain.
+
+### S2. Skeleton, security baseline, CI, test tiers
+- **Goal:** the `app/` workspace from §3.2 with every package empty but wired; the security baseline (§3.7)
+  with the window registry; test tiers and npm scripts (§8.1, §8.2) with stubs; CI. Preinstall all foreseeable
+  dependencies (§3.1, incl. sherpa-onnx-node and koffi) so later slices rarely touch the lockfile.
+- **Owns:** `app/package.json`, `app/package-lock.json`, `app/tsconfig*.json`, lint/format/test configs,
+  `*/package.json`, `desktop/src/main/{main,windows,protocol,security,test-mode}.ts`,
+  `desktop/electron-builder.yml`, `app/scripts/*.mjs` (stubs; real `verify.mjs`), `app/test-support/**`,
+  `app/fixtures/audio/{manifest.json,SCRIPTS.md,jfk.wav}`, `desktop/assets/tray/placeholder.png`,
+  `.github/workflows/**`, `.gitignore`, `.gitattributes` (`* text=auto eol=lf`; this laptop has `autocrlf` on),
+  `app/CLAUDE.md` (points to docs/v2/AGENTS.md).
+- **Done when:** `npm ci && npm run verify` passes locally and on Windows CI; CI uploads `win-unpacked.zip`;
+  CI has the `spec-guard` job (AGENTS §5) and a macOS job (type check + unit, `main` only);
+  `security.e2e.ts` (for every window in the registry: webPreferences, CSP, navigation, window.open,
+  permission handler); `fuses.packaged.test.ts`; `test-mode.test.ts` (`isTestMode` truth table);
+  `network-block.test.ts`; lint rules proven by fixture files: core import ban, http import ban, `crashReporter`
+  ban, hex colours outside tokens, string literals in JSX, `.only`. The app starts with the placeholder tray icon
+  and quits from the tray.
+- **Manual:** S02.md (start, tray, quit). **Where:** local (packaging); CI does the rest. **Needs:** nothing. **~3 h.**
+
+### S3. Contracts and fakes
+- **Goal:** §3.3 exactly, plus: Settings type and `defaults.ts` (§4.10; TBD values as placeholders
+  Ctrl+Shift+Space, `base-q5_1`, live segments on); `MessageCode`, `ErrorCode` and `strings/messages.ts` (§5.7);
+  empty typed string files for every UI area and `strings/en.ts`; LogEvent names and fields (§6);
+  `shared/ipc/<domain>.ts` for every domain with the channels it can foresee and `index.ts`; a stub handler per
+  domain; in-memory fakes for every port (incl. Vad, Transcriber, SpeechEngine); shared contract suites in
+  `core/src/contracts/suites/`, run against the fakes.
+- **Owns:** `core/src/contracts/**`, `core/src/strings/**`, `core/src/settings/{schema,defaults}.ts`,
+  `platform/src/fake/**`, `engines/src/fake/**`, `desktop/src/shared/ipc/**`, `desktop/src/main/ipc/*.ts` (stubs),
+  `app/fixtures/fake-whisper.mjs`.
+- **Done when:** `npm run verify`; contract suites for Platform, SpeechEngine, Vad, Recorder, FileStore, Hasher
+  and the three stores pass on the fakes; `strings.test.ts` (every MessageCode has a text within the length limits).
+- **Gate:** Anthony approves this PR before Phase 1 fans out. **Where:** cloud. **Needs:** S2. **~2 h.**
+
+## Phase 1: core logic (after S3; all testable without hardware)
+
+### S4. Logger
+- **Owns:** `core/src/log/**`, `desktop/src/main/adapters/log-sink.ts`.
+- **Goal:** §6 and rule §2.1: allowlisted fields, `~` for home, stacks without the message line, rotation.
+- **Done when:** `logger.test.ts`, `redaction.test.ts`, `rotation.test.ts`. **Where:** cloud. **Needs:** S3. **~1.5 h.**
+
+### S5. Settings and history stores
+- **Owns:** `core/src/settings/store.ts`, `core/src/settings/migrations/**`, `core/src/history/**`,
+  `desktop/src/main/adapters/{fs,crypto,hasher}.ts`.
+- **Goal:** §4.10 persistence (atomic, migration, corrupt file aside, newer version untouched) and §4.8
+  (encrypted, limit, switching to 0 deletes the file, memory-only fallback); real FileStore, Crypto, Hasher.
+- **Done when:** `settings-store.test.ts` (one fixture file per version), `history-store.test.ts` (incl. the
+  history file's bytes never contain a planted marker), contract suites for FileStore, Hasher and both stores pass
+  on the real adapters. **Where:** cloud. **Needs:** S3. **~2.5 h.**
+
+### S6. Dictation state machine
+- **Owns:** `core/src/dictation/**`.
+- **Goal:** §4.1 with the fakes (incl. the Transcriber fake) and an injected Clock, including the "everything else
+  is ignored" rule.
+- **Done when:** `machine.table.test.ts` (one test per table row, plus stale-dictationId cases),
+  `machine.invariants.test.ts` (fast-check model-based, all five invariants), coverage ≥ 90/85.
+- **Where:** cloud. **Needs:** S3. **~2.5 h.**
+
+### S30. Transcription pipeline
+- **Owns:** `core/src/transcribe/**`.
+- **Goal:** §4.4.2 as the `Transcriber`: VAD events → segments (pause and length rules, 28 s cap, quietest-100 ms
+  fallback), a strict in-order queue to the engine while recording, the tail at finish, pre-checks, auto-language
+  rerun, per-segment timeouts, abort, join, then filter and formatter. Parameters come from `defaults.ts`.
+- **Done when:** `segmenter.table.test.ts` (every cut rule with synthetic VAD events), `queue.test.ts` (order,
+  one at a time, abort mid-queue, engine error mid-queue), `pipeline.test.ts` (fake engine + fake clock:
+  pre-checks, rerun, timeouts, live on/off give the same text for the same audio), `segmenter.props.test.ts`
+  (fast-check: no sample lost or duplicated across segments; no segment over 28 s). Coverage ≥ 90/85.
+- **Where:** cloud. **Needs:** S3. **~3 h.**
+
+### S7. Text formatter
+- **Owns:** `core/src/text/format/**`.
+- **Done when:** `format.table.test.ts` (≥ 40 cases incl. URLs, emails, versions, abbreviations, Dutch commands,
+  "the trial period" untouched with spoken punctuation off, trailing space, Parakeet-style input that already has
+  punctuation), `format.props.test.ts` (idempotent; URLs/emails/versions preserved). **Where:** cloud. **Needs:** S3. **~1.5 h.**
+
+### S8. Transcript filter
+- **Owns:** `core/src/text/filter/**`.
+- **Done when:** `filter.test.ts` with a table per rule in §4.5, and `filter.cases.test.ts` with ≥ 15 real
+  hallucination examples (S1a's silence output when available). **Where:** cloud. **Needs:** S3. **~1.5 h.**
+
+### S9. Models: catalogue, pinning, downloader, store
+- **Owns:** `core/src/models/**`, `app/models/catalog.json`, `app/scripts/{pin-models,fetch-models}.mjs`,
+  `desktop/src/main/adapters/http.ts`.
+- **Goal:** §4.9, incl. multi-file models (Parakeet) and files not hosted on Hugging Face. The downloader streams
+  through `FileStore.append` and `Hasher`; `ENOSPC` → `disk_full`. `fetch:models` puts `tiny`, `base`, Parakeet v3
+  int8, the current default (from `defaults.ts`) and the VAD model in the dev cache.
+- **Done when:** `catalog.test.ts` (every file has a 64-hex SHA-256 and a pinned URL; RTF is read from
+  `measured.json`, never from the catalogue), `download.test.ts` (core logic with a fake Http, incl. multi-file),
+  `http-adapter.test.ts` (against the `app/test-support` server, every route in §8.4), `model-store.test.ts`
+  (built-in vs downloaded, delete). **Where:** cloud. **Needs:** S3 (and S1d's sources for Parakeet/VAD). **~2.5 h.**
+
+### S10. UI foundation
+- **Owns:** `desktop/src/ui/**`, `desktop/src/gallery/**`, `desktop/src/main/gallery-window.ts`,
+  `desktop/src/preload/gallery.ts`, `desktop/assets/brand/**`, `desktop/assets/tray/**`, `app/scripts/make-icons.mjs`.
+- **Goal:** §5.1: tokens, theme provider, shared components (keycaps, setting row, page header, confirm dialog,
+  status banner), brand mark, `app.ico`, tray icon set, gallery window (dev builds only).
+- **Done when:** `gallery.a11y.e2e.ts` (axe tags wcag2a/2aa/21aa/22aa, zero violations in light, dark and forced
+  colours); a lint fixture proves the hex rule; `npm run make:icons` regenerates identical files.
+- **Manual:** S10.md (look at the gallery; icons at 100 % and 150 %). **Where:** cloud. **Needs:** S3. **~3 h.**
+
+## Phase 2: engines, Windows platform and overlay (local; at most three local agents at a time)
+
+### S24. Speech host: Parakeet and VAD
+- **Owns:** `engines/src/parakeet/**`, `engines/src/vad/**`, `desktop/src/main/speech-host.ts`.
+- **Goal:** §4.4.4: the `utilityProcess` speech host with sherpa-onnx-node, the Parakeet `SpeechEngine`, the `Vad`
+  port, MessagePort framing, restart on crash, self-test.
+- **Done when:** `framing.test.ts`, `parakeet.contract.test.ts`, `vad.contract.test.ts`, `host-restart.e2e.ts`
+  (kill the host mid-dictation → `transcribe_failed`, host back, next dictation works), `parakeet.engine.test.ts`
+  and `vad.engine.test.ts` (test:engine: jfk.wav within WER; VAD cuts on the 70 s clip match S1d within 100 ms).
+- **Where:** local. **Needs:** S1d, S3, S9. **~3.5 h.**
+
+### S11. Whisper engine
+- **Owns:** `engines/src/whisper/**` (incl. `server-client.ts`), `app/engine/binary.json`,
+  `app/scripts/{pin-engine,fetch-engine}.mjs`, `desktop/src/main/adapters/audio-folder.ts`.
+- **Goal:** §4.4.3: warm whisper-server (or the cli fallback S1a chose), argument builder, output parser, progress,
+  cancel, self-test, non-ASCII paths, engine path resolver (rule 6), audio folder for the cli fallback.
+- **Done when:** `args.test.ts`, `parse.test.ts`, `engine-path.test.ts` (refuses anything outside
+  `<resources>/whisper/`), `whisper.fake-binary.test.ts` (with fake-whisper: language always passed, timeout,
+  no-progress, cancel, crash, garbage output), `whisper.contract.test.ts`, `whisper.engine.test.ts`
+  (test:engine: jfk.wav within WER; private NL fixtures when present).
+- **Where:** local. **Needs:** S1a, S3, S9. **~3 h.**
+
+### S12. Windows shortcuts, focus, permissions, start-up
+- **Owns:** `platform/src/windows/{hotkeys,focus,permissions,startup}/**`, `platform/src/windows/win32/{keyboard,window}.ts`.
+- **Goal:** §4.2 and the Platform members `hotkeys`, `focus`, `permissions`, `startup` for Windows, plus
+  `anyModifierDown()` for S13.
+- **Done when:** `combo-map.test.ts` (KeyboardEvent.code ↔ accelerator ↔ virtual key, every valid key; `cancel` =
+  Esc), `keyup-poller.test.ts` (fake key-state source: release order, auto-repeat, 30 ms),
+  `hotkeys-focus.contract.test.ts`, `hotkeys.local.test.ts`.
+- **Manual:** S12.md. **Where:** local. **Needs:** S1b, S3. **~3.5 h.**
+
+### S13. Paste and clipboard
+- **Owns:** `platform/src/windows/paste/**`, `platform/src/windows/win32/{input,clipboard}.ts`.
+- **Goal:** §4.7 methods clipboard, shiftInsert, copyOnly and `copy()`. Focus, session-lock and modifier checks
+  arrive as injected functions (S16 wires S12's real ones).
+- **Done when:** `deliver.test.ts` (every branch of §4.7 with fake Win32 ports and fake checks, incl. restore only
+  when the sequence number is unchanged, > 20 MB, opt-out formats on every write, copyOnly reads the clipboard
+  zero times), `clipboard-roundtrip.local.test.ts`.
+- **Manual:** S13.md (Notepad, Chrome, Word, Terminal, elevated Notepad → copied, Win+V shows nothing from Fluister).
+- **Where:** local. **Needs:** S1b, S3. **~3.5 h.**
+
+### S14. Recorder
+- **Owns:** `desktop/src/recorder/**`, `desktop/src/preload/recorder.ts`, `desktop/src/main/recorder-window.ts`,
+  `desktop/src/main/ipc/recorder.ts`, `desktop/src/shared/ipc/recorder.ts`, `desktop/src/main/adapters/recorder.ts`.
+- **Goal:** §4.3 and the Recorder port: frames to main every ~100 ms, kept in memory only; levels; device choice;
+  `playCue(name)` for §5.6.
+- **Done when:** `frames.test.ts` (Float32 → Int16, cadence, no gaps), `levels.test.ts`, `device-choice.test.ts`,
+  `recorder.e2e.ts` (Chromium fake device `--use-fake-device-for-media-stream
+  --use-file-for-fake-audio-capture=<fixture>`: total samples match the fixture within ±100 ms, first frame fires,
+  tracks stopped ≤ 500 ms after stop, nothing written to disk, a cue plays).
+- **Manual:** S14.md (real microphone; unplug during recording). **Where:** local. **Needs:** S1b, S3. **~3.5 h.**
+
+### S17. Overlay
+- **Owns:** `desktop/src/overlay/**`, `desktop/src/preload/overlay.ts`, `desktop/src/main/overlay-window.ts`,
+  `desktop/src/shared/ipc/overlay.ts`, `desktop/src/main/ipc/overlay.ts`, `core/src/strings/overlay.ts`.
+- **Goal:** §5.2. Renders an `OverlayState` view model pushed over IPC (declared in its IPC domain); S16 maps the
+  machine to it.
+- **Done when:** `overlay.e2e.ts` (fed by a fake state stream: visible, not focused, not focusable, on top, inside
+  the work area, a test window keeps focus, every state shows its text), `overlay.a11y.e2e.ts`.
+- **Manual:** S17.md (150 % display + external 100 %, full-screen video, PowerPoint slideshow).
+- **Where:** local. **Needs:** S3, S10. **~2.5 h.**
+
+## Phase 3: the working app
+
+### S16. Wire-up (first working app)
+- **Owns:** `desktop/src/main/{main,app}.ts`, `desktop/src/main/lifecycle/**`, `desktop/src/main/tray/**`,
+  `desktop/src/main/test-hook.ts`, `desktop/src/main/adapters/clock.ts`, `desktop/src/main/ipc/dictation.ts`,
+  `desktop/src/shared/ipc/dictation.ts`, `platform/src/windows/index.ts`, `core/src/strings/tray.ts`,
+  `desktop/assets/sounds/**`, `app/scripts/make-sounds.mjs`, `app/e2e/dictation/**`.
+- **Goal:** speak into any Windows app and the text appears. createApp with real parts; the Windows Platform
+  assembled; engines warm at start; machine → overlay mapping; lifecycle (§4.11); tray (§5.3) without History;
+  tray icon states; sounds (§5.6); notifications in accessibility mode; the test hook (§3.4).
+- **Done when:** `dictation.e2e.ts` (happy path, tap, busy press, Esc, no model, engine error, copied fallback,
+  copy failure, 10-minute cap with the fake clock, live segments arriving during recording), `privacy.e2e.ts`
+  (§8.5), `lifecycle.e2e.ts` (single instance, quit cleanup, start-up purge, engines killed on quit),
+  `testhook.packaged.test.ts`, `windows-platform.contract.test.ts`.
+- **Manual:** S16.md = the demo check: Wi-Fi off; English into Outlook or the browser; Dutch into Word; a 60 s
+  dictation with pauses; twice into Notepad; switch window before release → copied; Copy last dictation.
+- **Where:** local. **Needs:** S4–S14, S17, S24, S30. **~3.5 h.**
+
+### S15. Packaging
+- **Owns:** `desktop/electron-builder.yml`, `app/scripts/package-smoke.mjs`.
+- **Goal:** `build:dir` bundles the whisper folder, the speech host with sherpa-onnx natives, the default model and
+  the VAD model (from the dev cache) and unpacked natives; the packaged exe starts, both self-tests pass.
+- **Done when:** `packaged.smoke.test.ts` (launch exe, wait for `app_start` and `engine_selftest ok` in the log,
+  kill), `fuses.packaged.test.ts` still green. **Where:** local + Windows CI. **Needs:** S16. **~2 h.**
+
+### S18. Settings window
+- **Owns:** `desktop/src/settings/**` (incl. navigation, router and stub pages for Models and History),
+  `desktop/src/preload/settings.ts`, `desktop/src/main/settings-window.ts`,
+  `desktop/src/main/ipc/{settings,shortcut,app}.ts`, `desktop/src/shared/ipc/{settings,shortcut,app}.ts`,
+  `core/src/strings/settings.ts`.
+- **Goal:** §5.4 pages General, Speech, Microphone (level meter), Text, About; navigation; shortcut capture
+  (unregister all while capturing). Pages register in `pages/registry.ts` as `{ id, title, Component, enabled }`;
+  Models and History are stubs with `enabled: false`.
+- **Done when:** `settings.e2e.ts` (every control changes the stored setting), `shortcut-capture.e2e.ts`,
+  `settings.a11y.e2e.ts` (axe on every page, light/dark/forced; tab order; focus to h1).
+- **Manual:** S18.md (Narrator pass). **Where:** local. **Needs:** S10, S16. **~3 h.**
+
+### S19. Welcome window
+- **Owns:** `desktop/src/welcome/**`, `desktop/src/preload/welcome.ts`, `desktop/src/main/welcome-window.ts`,
+  `core/src/strings/welcome.ts`.
+- **Done when:** `welcome.e2e.ts` (shown only on first run; choices saved; practice box receives a fake dictation),
+  `welcome.a11y.e2e.ts`. **Where:** local. **Needs:** S18. **~1.5 h.**
+
+### S20. Models page
+- **Owns:** `desktop/src/settings/pages/models/**`, `desktop/src/main/ipc/models.ts`,
+  `desktop/src/shared/ipc/models.ts`, `core/src/strings/models.ts`.
+- **Done when:** `models-page.e2e.ts` (every state in §5.4 via the test server; measured speed shown; page enabled
+  in the registry), a11y included. **Where:** local. **Needs:** S9, S18. **~2 h.**
+
+### S21. Installer
+- **Owns:** NSIS settings in `desktop/electron-builder.yml`, `app/build/installer/**`,
+  `app/scripts/{dist,licences}.mjs`, `app/README.md`, About › Licences data.
+- **Goal:** NSIS per-user installer with both engines, built-in models, the VC++ runtime decision (§11), start-menu
+  entry, launch at sign-in, uninstall keeping data; licence list (incl. Parakeet's CC-BY-4.0 attribution);
+  `app/README.md` (install, use, known limits incl. clipboard formats that cannot be restored).
+- **Done when:** `installer.local.test.ts` (silent install to a temp folder, start, self-tests, uninstall).
+  **Manual:** S21.md (install, dictate, uninstall). **Where:** local. **Needs:** S15. **~2 h.**
+
+## Phase 4: more features (in this order)
+
+| Slice | Goal | Owns (besides its own new files) | Needs |
+|---|---|---|---|
+| S22 | History page (§4.8 UI), tray History… | `settings/pages/history/**`, `ipc/history.ts` (main + shared), `strings/history.ts`, `main/tray/**` | S5, S18 |
+| S23 | Paste method + delay on the Text page; `type` method | `platform/src/windows/paste/**`, `settings/pages/text/**` | S13, S18 |
+| S25 | Paste-last and cycle-language shortcuts | `settings/pages/general/**`, `main/tray/**`, `main/app.ts` | S16, S18 |
+| S26 | Download resume (Range + sidecar) and free-space check before download | `core/src/models/**` | S9, S20 |
+
+## Phase 5: Swift app and macOS
+
+| Slice | Goal | Needs |
+|---|---|---|
+| S27 | Swift v1 fixes: no clipboard history, no transcript text in the log, `-l auto` passed, spoken punctuation off, real SHA-256s, whisper-cli found in the bundle, README says toggle. Anthony tags `v1-swift-2026-03` first. | S16 |
+| S28 | Swift double-click build: CI zips an unsigned `.app` with whisper-cli inside | S27 |
+| S29 | macOS Platform for v2 per §10 | S16, MacBook back |
+
+## Running order
+
+Push as wide as the dependency graph and the laptop allow.
+
+| Wave | Slices | Notes |
+|---|---|---|
+| 0 (now) | S1a prep, S1b, S1d, S2; S1c if an agent is free | local; Anthony records fixtures |
+| bench | S1a bench, S1b checklist | other local agents paused; Anthony ~45 min |
+| 1 | S3 | Anthony approves the contracts |
+| 2 | S4, S5, S6, S7, S8, S9, S10, S30 | all cloud-capable: run them all at once |
+| 3 | S12, S13, S14, then S17, S24, S11 | local, three at a time; critical ones first |
+| 4 | S16 | the first working app |
+| 5 | S15, S18, S22, S23, S25, S27 | S22, S23, S25 wait for S18 |
+| 6 | S19, S20, S21, S26, S28 | |
+
+**Critical path:** S2 → S3 → S9 → S24 → S16 ≈ 14 agent hours plus two human gates (the bench and the S3
+approval). Local work is the bottleneck (four cores, three local agents); cloud work is not.
+**If something must give:** S1c, S26, S25, S27–S28, S22, S23, S20, S19, S21 (installer), sounds.
