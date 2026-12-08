@@ -16,7 +16,8 @@ How agents work: [AGENTS.md](AGENTS.md). Decisions log: [DECISIONS.md](DECISIONS
 
 ## 1. Product
 
-Hold a global shortcut, speak, release: the text appears where the cursor was.
+Press a global shortcut, speak, press it again: the text appears where the cursor was. (Holding the shortcut
+while speaking is an optional second mode.)
 Speech recognition runs on the user's own machine. English and Dutch are first-class.
 
 - **Transcription goal:** the fastest and most accurate transcription this laptop can do. Engines and models
@@ -319,7 +320,8 @@ before any `await`. Timers come from the injected `Clock`.
 | recording | recorder started | `usedFallback` | recording | notice `mic_fallback` |
 | recording | dictate up (hold) | held < tap threshold | idle | `recorder.cancel`; hint `tap_hint` (2 s) |
 | recording | dictate up (hold) | otherwise | transcribing | stop (see "stop" below) |
-| recording | dictate down (toggle) | | transcribing | stop |
+| recording | dictate down (toggle) | < 250 ms since start | recording | ignore (key bounce) |
+| recording | dictate down (toggle) | otherwise | transcribing | stop |
 | recording | dictate up (toggle), dictate down (hold) | | recording | ignore |
 | recording | 9:30 elapsed | | recording | overlay `cap_warning` |
 | recording | 10:00 elapsed | | transcribing | stop; ignore the next dictate up |
@@ -364,14 +366,16 @@ when the state is recording or transcribing; no transcript text ever reaches the
   non-modifier key, or a single F13–F24 or Pause key.
   Modifier-only combos are not supported.
 - **Key-down** comes from Electron `globalShortcut`, which consumes the combo. Registration failure → `in_use`.
-- **Key-up** (Windows): while recording, poll `GetAsyncKeyState` every 30 ms; the combo is up when any of
-  its keys is released. Repeated key-downs while held (auto-repeat) are dropped. Fallback if S1b fails:
+- **Key-up** (Windows, hold mode only): while recording, poll `GetAsyncKeyState` every 30 ms; the combo is up
+  when any of its keys is released. Repeated key-downs while held (auto-repeat) are dropped. Fallback if S1b fails:
   uiohook-napi, reporting combo matches only, never key codes.
-- **Modes:** *hold* (default) and *toggle*. The tap rule applies in hold mode only: a hold shorter than the
-  tap threshold (setting 150–1000 ms, default 300) is discarded with the hint. Capture starts at key-down,
-  so no speech is lost while deciding.
-- **Esc during hold:** with Ctrl+Shift held, Esc becomes Ctrl+Shift+Esc (Task Manager). Cancel while holding
-  is therefore not offered with that combo; Esc works after release. S1b confirms.
+- **Modes:** *toggle* (default): press to start, press again to stop; a second press within 250 ms is key
+  bounce and ignored; Esc cancels. *hold* (optional): record while the shortcut is held. The tap rule applies in
+  hold mode only: a hold shorter than the tap threshold (setting 150–1000 ms, default 300) is discarded with the
+  hint. Capture starts at key-down, so no speech is lost. Hold mode depends on key-up detection; if S1b shows it
+  is unreliable, hold mode ships later and the setting is hidden.
+- **Esc during hold:** with Ctrl+Shift held, Esc becomes Ctrl+Shift+Esc (Task Manager), so cancel while holding
+  is not offered with that combo; Esc works after release. In toggle mode no keys are held, so Esc always works.
 - A failed registration at start-up keeps the app running, shows `hotkey_in_use` and opens Settings › General.
 - On resume from sleep the app re-registers all shortcuts.
 
@@ -566,8 +570,8 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 | Key | Default | Values |
 |---|---|---|
 | `shortcut.combo` | TBD(S1b), expected Ctrl+Shift+Space | KeyCombo (§4.2) |
-| `shortcut.mode` | `hold` | hold, toggle |
-| `shortcut.tapThresholdMs` | 300 | 150–1000 |
+| `shortcut.mode` | `toggle` | toggle, hold |
+| `shortcut.tapThresholdMs` | 300 | 150–1000 (hold mode only) |
 | `shortcut.pasteLast`, `shortcut.cycleLanguage` | null | KeyCombo or null (S25) |
 | `audio.deviceId`, `audio.deviceLabel` | null | |
 | `audio.vad` | true | silence filtering; live segmentation needs it |
@@ -640,7 +644,7 @@ moves to it on navigation.
 | Microphone | device list, live level meter, silence filtering (VAD) | no microphone, permission denied (button to privacy settings) |
 | Text | formatting, spoken commands, spoken punctuation, trailing space; paste method and delay from S23 | |
 | Models (S20) | catalogue with size, labels, Download / Cancel / Delete / Use | not downloaded, downloading (% + MB + Cancel), verifying, ready, active, failed + Retry, disk full |
-| History (S22) | search, list, copy, delete, Clear all | empty ("No dictations yet. Hold {shortcut} and speak."), no results, turned off, unavailable |
+| History (S22) | search, list, copy, delete, Clear all | empty ("No dictations yet. Press {shortcut} and speak."), no results, turned off, unavailable |
 | About | version + commit, licences, open log folder | |
 
 Destructive actions ("Clear all", "Delete model") ask for confirmation. Status changes use `role="status"`,
@@ -648,7 +652,7 @@ errors `role="alert"`. An error that needs a setting opens the matching page.
 
 ### 5.5 Welcome window (S19)
 
-Shown on first run: language (English / Nederlands / Auto), the shortcut as keycaps with hold/toggle choice
+Shown on first run: language (English / Nederlands / Auto), the shortcut as keycaps with the mode choice (press to start and stop: default; or hold while speaking)
 and Change, a practice text box ("Try it here"), "Start Fluister when I sign in" (ticked), Done.
 Done sets `firstRunDone`. Dictating into the practice box uses the normal pipeline.
 
@@ -702,7 +706,7 @@ Core emits codes; desktop renders the text.
 - WCAG 2.2 AA for every window. Everything works by keyboard; visible 2 px focus ring with ≥ 3:1 contrast;
   targets ≥ 24 × 24 px; every control has an accessible name; `lang="en"` on every page.
 - Works at 200 % text size and in forced colours without clipped text at the minimum window size.
-- Hold mode is hard for some users: toggle is offered on the Welcome window, and a single F13–F24 or Pause key is a valid shortcut.
+- Toggle is the default, so nobody has to hold keys; a single F13–F24 or Pause key is also a valid shortcut.
 
 ## 6. Logging (`core/src/log`)
 

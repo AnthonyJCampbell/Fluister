@@ -27,3 +27,5 @@ Agents append only for a TBD they own (AGENTS.md §5).
 - D12 (2026-12-08): engines stay warm, audio stays in memory, and live segmentation at natural pauses transcribes
   while the user is still speaking. Why: release-to-text time is what the user feels; cutting at pauses avoids
   cut words, and S1a measures the effect on accuracy.
+- D13 (2026-12-08, Anthony): toggle is the default mode: press the shortcut once to start and once to stop.
+  Hold-while-speaking is an optional bonus mode. Why: that is how Anthony dictates.

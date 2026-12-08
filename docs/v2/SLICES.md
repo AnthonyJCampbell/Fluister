@@ -9,7 +9,8 @@ own tests and `docs/v2/manual-checks/SNN.md`. Ownership of a file created by an 
 slice that lists it once the earlier one is merged. Paths are relative to `app/packages/` unless they start
 with `app/`, `docs/`, `spikes/` or `.github/`. Slice ids are labels, not an order.
 **Where**: *cloud* = may run in a cloud session (Ubuntu; runs `verify:core`, Windows CI does the rest);
-*local* = needs this Windows laptop. Hours are agent hours, rough.
+*local* = needs this Windows laptop. Hours are agent hours, rough. Review depth per slice: REVIEW.md §2.
+The PM (PM.md) dispatches slices, tracks them as GitHub issues and keeps the pinned status issue current.
 
 ## Phase 0: prove the risky parts, lay the ground
 
@@ -176,7 +177,7 @@ with `app/`, `docs/`, `spikes/` or `.github/`. Slice ids are labels, not an orde
   colours); a lint fixture proves the hex rule; `npm run make:icons` regenerates identical files.
 - **Manual:** S10.md (look at the gallery; icons at 100 % and 150 %). **Where:** cloud. **Needs:** S3. **~3 h.**
 
-## Phase 2: engines, Windows platform and overlay (local; at most three local agents at a time)
+## Phase 2: engines, Windows platform and overlay (local; at most three heavy local sessions at a time)
 
 ### S24. Speech host: Parakeet and VAD
 - **Owns:** `engines/src/parakeet/**`, `engines/src/vad/**`, `desktop/src/main/speech-host.ts`.
@@ -201,7 +202,8 @@ with `app/`, `docs/`, `spikes/` or `.github/`. Slice ids are labels, not an orde
 ### S12. Windows shortcuts, focus, permissions, start-up
 - **Owns:** `platform/src/windows/{hotkeys,focus,permissions,startup}/**`, `platform/src/windows/win32/{keyboard,window}.ts`.
 - **Goal:** §4.2 and the Platform members `hotkeys`, `focus`, `permissions`, `startup` for Windows, plus
-  `anyModifierDown()` for S13.
+  `anyModifierDown()` for S13. Toggle mode first (key-down only); key-up detection for the optional hold mode
+  second, and only if S1b showed it works.
 - **Done when:** `combo-map.test.ts` (KeyboardEvent.code ↔ accelerator ↔ virtual key, every valid key; `cancel` =
   Esc), `keyup-poller.test.ts` (fake key-state source: release order, auto-repeat, 30 ms),
   `hotkeys-focus.contract.test.ts`, `hotkeys.local.test.ts`.
