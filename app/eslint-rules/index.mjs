@@ -284,6 +284,12 @@ const noJsxStringLiterals = {
       if (!e) return null;
       if (e.type === 'Literal' && typeof e.value === 'string') return e.value;
       if (e.type === 'TemplateLiteral') return e.quasis.map((q) => q.value.cooked ?? '').join('');
+      // The text that can end up on screen: either branch of a ternary, the right side of &&, || and ??.
+      if (e.type === 'LogicalExpression') return textOf(e.right);
+      if (e.type === 'ConditionalExpression') {
+        const branches = [textOf(e.consequent), textOf(e.alternate)].filter((t) => t !== null);
+        return branches.length > 0 ? branches.join(' ') : null;
+      }
       return null;
     };
     const report = (node) => context.report({ node, messageId: 'literal' });
