@@ -6,8 +6,8 @@
 // Release -> text time = the engine call(s) after the user stops: live off = one call on the whole recording
 // (silences over 1 s shortened); live on = the virtual schedule of lib/live.mjs. Both exclude the recorder,
 // the filter, the formatter and paste, which cost milliseconds.
-// Early drop: a configuration whose median on a 5 s clip after 3 runs is above 3000 ms (twice the limit)
-// skips its remaining runs for that clip; its WER still counts. Keeps the bench inside one morning.
+// Early drop: a configuration whose median after 3 runs is above twice the limit (5 s clips 3000 ms, 30 s clips
+// 4000 ms) is too slow for the rule: its remaining clips get one run each, for the WER column. Keeps the bench short.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -27,6 +27,9 @@ export const csvLine = (values) => values.map((v) => {
   const s = v === null || v === undefined ? '' : String(v);
   return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }).join(',');
+
+/** Twice the §4.4.1 limit for the rule's clips; null for clips the rule does not judge. */
+export const earlyDropCapMs = (clipId) => (/^(en|nl)-5s$/.test(clipId) ? 3000 : /^(en|nl)-30s$/.test(clipId) ? 4000 : null);
 
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
 
@@ -83,6 +86,7 @@ async function main() {
     const samples = readWav16k(where.path);
     clips.push({ ...c, samples, audioMs: durationMs(samples), short: durationMs(samples) <= 8000, ...(await vadFor(samples)) });
   }
+  clips.sort((a, b) => a.audioMs - b.audioMs); // shortest first, so a too-slow verdict comes early
   console.log(`fixtures from ${manifest.source}: ${clips.map((c) => `${c.id} (${c.audioMs} ms, ${c.segments.length} seg)`).join(', ')}`);
   const only = values.only ? new RegExp(values.only) : null;
   const candidates = plan(values.plan, tag).filter((c) => !only || only.test(c.make().id));
@@ -105,11 +109,12 @@ async function main() {
     try {
       await cand.transcribe(clips[0].samples, { language: clips[0].language }); // warm-up, discarded
       for (const config of spec.configs) {
+        let tooSlow = false; // once set, remaining clips of this configuration get one run (enough for WER)
         for (const clip of clips) {
           if (config.shortOnly && !clip.short) continue;
           for (const live of config.liveOnly === false || clip.segments.length === 0 ? [false] : [false, true]) {
             const times = [];
-            for (let run = 1; run <= (config.runs ?? runs); run += 1) {
+            for (let run = 1; run <= (tooSlow ? 1 : config.runs ?? runs); run += 1) {
               const opts = { language: clip.language, quality: config.quality, audioCtx: config.audioCtx };
               let ms;
               let text;
@@ -134,9 +139,11 @@ async function main() {
               appendFileSync(csv, `${csvLine([new Date().toISOString(), cand.id, cand.engine, cand.mode, cand.variant, cand.model, cand.threads,
                 config.quality, config.audioCtx, live, clip.id, clip.language, Boolean(clip.private), run, clip.audioMs, segCount, ms,
                 (ms / clip.audioMs).toFixed(3), w.toFixed(1), detected, loadMs, ''])}\n`);
-              if (run === 3 && clip.short && median(times) > 3000) {
+              const cap = earlyDropCapMs(clip.id);
+              if (run === 3 && cap !== null && median(times) > cap) {
+                tooSlow = true;
                 appendFileSync(csv, `${csvLine([new Date().toISOString(), cand.id, cand.engine, cand.mode, cand.variant, cand.model, cand.threads,
-                  config.quality, config.audioCtx, live, clip.id, clip.language, Boolean(clip.private), '', clip.audioMs, '', '', '', '', '', loadMs, 'early drop: median > 3000 ms'])}\n`);
+                  config.quality, config.audioCtx, live, clip.id, clip.language, Boolean(clip.private), '', clip.audioMs, '', '', '', '', '', loadMs, `early drop: median > ${cap} ms`])}\n`);
                 break;
               }
             }
