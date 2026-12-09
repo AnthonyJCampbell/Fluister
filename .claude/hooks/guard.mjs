@@ -2,7 +2,7 @@
 // Wired in .claude/settings.json through guard.sh. Rules and the autonomy switch: docs/v2/AUTOPILOT.md §4.
 //
 // It only ever DENIES. It never approves anything, so permission prompts and Auto mode still apply on top.
-// Fails closed: an error inside the guard denies the call. Denials are logged to <dev dir>/autopilot/guard.log.
+// Fails closed: an error inside the guard denies the call. Denials are logged to ~/.fluister-dev/guard.log.
 // It is a seatbelt, not a sandbox: a determined process running as the same user can get around a hook.
 // The hard guarantees live on GitHub (the ruleset on main) and in the review pipeline.
 //
@@ -15,9 +15,15 @@ import { join, dirname, resolve, isAbsolute, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const DEV_DIR = join(process.env.LOCALAPPDATA || join(homedir(), '.local', 'share'), 'Fluister-dev');
-export const AUTONOMY_PATH = join(DEV_DIR, 'autonomy.json');
+// The guard's shared files: the autonomy switch, the private-name list and the denial log. They live in
+// ~/.fluister-dev, not in %LOCALAPPDATA%: the Claude app is MSIX-packaged, so the PM and the tick see a private
+// copy of %LOCALAPPDATA% (AppData\Local\Packages\Claude_…\LocalCache\Local) while background agents see the real
+// one. The home folder is not redirected, so every process reads and writes the same files there.
+export const CONTROL_DIR = join(homedir(), '.fluister-dev');
+export const AUTONOMY_PATH = join(CONTROL_DIR, 'autonomy.json');
 // Extra private folder names, kept outside this public repository: {"names": ["..."]}.
-export const PRIVATE_PATH = join(DEV_DIR, 'private.json');
+export const PRIVATE_PATH = join(CONTROL_DIR, 'private.json');
+export const GUARD_LOG = join(CONTROL_DIR, 'guard.log');
 const STRICT = Object.freeze({ merge: 'none', pushToMain: false });
 const ALLOW = Object.freeze({ decision: 'allow' });
 const deny = (reason) => ({ decision: 'deny', reason });
@@ -41,8 +47,8 @@ const SENSITIVE = [
 ];
 
 // The agents' own rules: never written by an agent, never merged by an agent.
-const PROTECTED_PATH = [/\/\.claude\/hooks\//, /\/\.claude\/settings(\.local)?\.json$/, /\/autonomy\.json$/, /\/tools\/autopilot\//];
-const PROTECTED_CMD = /(^|[/\s"'=])(\.claude\/hooks\/|\.claude\/settings(\.local)?\.json|tools\/autopilot\/)|autonomy\.json/;
+const PROTECTED_PATH = [/\/\.claude\/hooks\//, /\/\.claude\/settings(\.local)?\.json$/, /\/autonomy\.json$/, /\/tools\/autopilot\//, /\/\.fluister-dev(\/|$)/];
+const PROTECTED_CMD = /(^|[/\s"'=])(\.claude\/hooks\/|\.claude\/settings(\.local)?\.json|tools\/autopilot\/)|autonomy\.json|\.fluister-dev([/\s"']|$)/;
 // Personal folders in the user profile are off limits, except this repository and the fixtures folder.
 const PERSONAL = '(documents|desktop|downloads|pictures|videos|music|onedrive)';
 const PERSONAL_CMD = new RegExp(String.raw`(~|\$home|\$env:userprofile|%userprofile%|[a-z]:/users/[^/\s"']+|/[a-z]/users/[^/\s"']+)/${PERSONAL}(?!/fluister)(?![a-z0-9_-])`);
@@ -300,9 +306,9 @@ function emit(result, input) {
   if (result.decision !== 'deny') return;
   const reason = `Fluister guard: ${result.reason}. Do not try to get around this; if it blocks your work, say so in the PR and stop that line of work.`;
   try {
-    mkdirSync(join(DEV_DIR, 'autopilot'), { recursive: true });
+    mkdirSync(CONTROL_DIR, { recursive: true });
     const entry = { at: new Date().toISOString(), tool: input?.tool_name, cwd: input?.cwd, reason: result.reason, session: input?.session_id };
-    appendFileSync(join(DEV_DIR, 'autopilot', 'guard.log'), `${JSON.stringify(entry)}\n`);
+    appendFileSync(GUARD_LOG, `${JSON.stringify(entry)}\n`);
   } catch { /* logging must never change the decision */ }
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } }));
 }
