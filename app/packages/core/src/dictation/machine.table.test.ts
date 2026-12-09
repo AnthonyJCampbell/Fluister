@@ -498,6 +498,17 @@ describe('§4.1 table: delivering', () => {
     expect(h.messages()).toEqual(['copy_failed']);
   });
 
+  it('a history store that throws (it never should) is logged as internal, delivery still done', async () => {
+    const h = setup();
+    h.history.push = () => {
+      throw new Error('boom'); // inside the async history.add, so add() rejects
+    };
+    await dictate(h);
+    expect(h.m.state()).toBe('idle');
+    expect(h.messages()).toEqual(['done']);
+    expect(h.logger.errors()).toEqual(['internal']);
+  });
+
   it('dictate down: overlay busy', async () => {
     const h = setup();
     await delivering(h);
