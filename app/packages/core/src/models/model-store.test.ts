@@ -52,6 +52,15 @@ describe('model store', () => {
     await store.download('base', opts());
     expect(http.requests).toHaveLength(1);
   });
+  it('two concurrent downloads of one id share a single download', async () => {
+    const { store, http, files } = setup();
+    const [a, b] = await Promise.all([store.download('base', opts()), store.download('base', opts())]);
+    expect(a.ok).toBe(true);
+    expect(b.ok).toBe(true);
+    expect(await store.isInstalled('base')).toBe(true);
+    expect(await files.read('base/base.bin')).toEqual(body);
+    expect(http.requests).toHaveLength(1);
+  });
   it('unknown id → unknown_model', async () => {
     expect(await setup().store.download('nope', opts())).toEqual({ ok: false, error: 'unknown_model' });
   });

@@ -33,6 +33,42 @@ export function createModelStore(deps: ModelStoreDeps): ModelStore {
     return (await complete(files, entry)) ? 'downloaded' : null;
   };
 
+  async function doDownload(
+    id: string,
+    opts: Parameters<ModelStore['download']>[1],
+  ): ReturnType<ModelStore['download']> {
+    const entry = find(id);
+    if (!entry) return { ok: false, error: 'unknown_model' };
+    const at = await where(entry);
+    if (at !== null) {
+      opts.onProgress(1);
+      if (entry.engine === 'vad') return { ok: true, value: null };
+      return {
+        ok: true,
+        value: {
+          id,
+          engine: entry.engine,
+          files: entry.files.map((f) => `${id}/${f.name}`),
+          builtIn: at === 'builtIn',
+        },
+      };
+    }
+    const started = clock?.now() ?? 0;
+    const bytes = entry.files.reduce((n, f) => n + f.size, 0);
+    logger?.event('download_started', { model: id, bytes });
+    const res = await downloadEntry({ files, http, hasher }, entry, opts);
+    logger?.event('download_finished', {
+      model: id,
+      bytes,
+      ms: (clock?.now() ?? 0) - started,
+      result: res.ok ? 'ok' : res.error,
+    });
+    return res;
+  }
+
+  type DownloadResult = ReturnType<ModelStore['download']>;
+  const inFlight = new Map<string, DownloadResult>();
+
   return {
     catalog: () => catalog,
 
@@ -57,34 +93,18 @@ export function createModelStore(deps: ModelStoreDeps): ModelStore {
       return entry !== undefined && (await where(entry)) !== null;
     },
 
-    async download(id, opts) {
-      const entry = find(id);
-      if (!entry) return { ok: false, error: 'unknown_model' };
-      const at = await where(entry);
-      if (at !== null) {
-        opts.onProgress(1);
-        if (entry.engine === 'vad') return { ok: true, value: null };
-        return {
-          ok: true,
-          value: {
-            id,
-            engine: entry.engine,
-            files: entry.files.map((f) => `${id}/${f.name}`),
-            builtIn: at === 'builtIn',
-          },
-        };
-      }
-      const started = clock?.now() ?? 0;
-      const bytes = entry.files.reduce((n, f) => n + f.size, 0);
-      logger?.event('download_started', { model: id, bytes });
-      const res = await downloadEntry({ files, http, hasher }, entry, opts);
-      logger?.event('download_finished', {
-        model: id,
-        bytes,
-        ms: (clock?.now() ?? 0) - started,
-        result: res.ok ? 'ok' : res.error,
-      });
-      return res;
+    download(id, opts) {
+      const running = inFlight.get(id);
+      if (running) return running;
+      const p = (async () => {
+        try {
+          return await doDownload(id, opts);
+        } finally {
+          inFlight.delete(id);
+        }
+      })();
+      inFlight.set(id, p);
+      return p;
     },
 
     async remove(id) {
