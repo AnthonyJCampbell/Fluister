@@ -41,10 +41,10 @@ describe('fake Platform: deliver (§4.7)', () => {
       'no_target',
     ],
     [
-      'nothing in front',
+      'nothing in front (an expected target is gone)',
       (p: ReturnType<typeof createFakePlatform>) => (p.control.setForeground(null), p),
       opts(),
-      'no_target',
+      'target_changed',
     ],
     [
       'another window in front',

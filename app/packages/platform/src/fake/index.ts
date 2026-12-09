@@ -113,8 +113,8 @@ export function createFakePlatform(options: FakePlatformOptions = {}): FakePlatf
 
   async function deliver(text: string, opts: PasteOptions): Promise<Result<void, PasteError>> {
     if (opts.method === 'copyOnly' || !methods.includes(opts.method)) return fail('unsupported');
-    if (opts.expectedTarget === null || foreground === null) return fail('no_target');
-    if (foreground.handle !== opts.expectedTarget.handle) return fail('target_changed');
+    if (opts.expectedTarget === null) return fail('no_target');
+    if (foreground === null || foreground.handle !== opts.expectedTarget.handle) return fail('target_changed');
     if (foreground.elevated !== false && !control.selfElevated) return fail('target_elevated');
     if (locked) return fail('session_locked');
     if (control.modifiersHeld) return fail('modifiers_held');
