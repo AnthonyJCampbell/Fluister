@@ -200,7 +200,13 @@ describe('Transcriber: pre-checks (step 4)', () => {
   });
 
   it('live cuts hold back until 250 ms of speech: a short blip then a long pause never reaches the engine', async () => {
-    const r = await dictate([[100, 3000], [30_000, 0]], { live: true });
+    const r = await dictate(
+      [
+        [100, 3000],
+        [30_000, 0],
+      ],
+      { live: true },
+    );
     expect(r.result).toEqual({ ok: false, error: 'no_speech' });
     expect(r.engine.calls.length).toBe(0);
   });
