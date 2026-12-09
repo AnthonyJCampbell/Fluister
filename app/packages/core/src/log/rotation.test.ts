@@ -50,4 +50,28 @@ describe('rotation', () => {
     await expect(w.flush()).resolves.toBeUndefined();
     expect(w.dropped).toBe(1);
   });
+
+  it('a failed rotation destroys nothing and drops no line', async () => {
+    const fs = new MemoryFileStore();
+    await fs.append('fluister.1.log', new TextEncoder().encode('one\n'));
+    await fs.append('fluister.2.log', new TextEncoder().encode('two\n'));
+    await fs.append('fluister.log', new TextEncoder().encode('xxxxxxxx\n'));
+    const rename = fs.rename.bind(fs);
+    let attempts = 0;
+    fs.rename = async (from: string, to: string) => {
+      if (from === 'fluister.log') {
+        attempts += 1;
+        throw new Error('locked');
+      }
+      return rename(from, to);
+    };
+    const w = new RotatingLogWriter(fs, 10);
+    for (const l of ['a', 'b', 'c']) w.write(l);
+    await w.flush();
+    expect(await text(fs, 'fluister.log')).toBe('xxxxxxxx\na\nb\nc\n');
+    expect(await text(fs, 'fluister.1.log')).toBe('one\n');
+    expect(await text(fs, 'fluister.2.log')).toBe('two\n');
+    expect(attempts).toBe(1);
+    expect(w.dropped).toBe(0);
+  });
 });
