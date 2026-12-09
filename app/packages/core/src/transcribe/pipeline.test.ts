@@ -1,0 +1,446 @@
+// S30: the Transcriber (SPEC §4.4.2) with a fake engine, a fake VAD and a fake clock: pre-checks, the auto-language
+// rerun, timeouts, abort, join/filter/formatter, and live segmentation on/off giving the same text for the same audio.
+import { FakeVad } from '@fluister/engines/fake/vad';
+import { describe, expect, it } from 'vitest';
+import { FakeClock } from '../contracts/fakes/clock';
+import { FakeLogger } from '../contracts/fakes/logger';
+import type { Vad } from '../contracts/ports';
+import type { Language } from '../contracts/types';
+import { createTranscriber, defaultFilter, type TranscriberDeps } from './pipeline';
+import { audio, ToneEngine, word, words, SPM, type Piece } from './tone.test-util';
+
+const tick = () => new Promise((r) => setImmediate(r));
+const FRAME = 1600; // 100 ms
+
+interface Opts {
+  live?: boolean;
+  language?: Language;
+  engine?: ToneEngine;
+  vad?: Vad | null;
+  rtf?: number | null;
+  deps?: Partial<TranscriberDeps>;
+}
+
+function setup(o: Opts = {}) {
+  const engine = o.engine ?? new ToneEngine();
+  const clock = new FakeClock();
+  const logger = new FakeLogger();
+  const forecasts: number[] = [];
+  const t = createTranscriber({
+    engine,
+    vad: o.vad === undefined ? new FakeVad() : o.vad,
+    clock,
+    logger,
+    model: () => ({ id: 'test-model', rtf: o.rtf === undefined ? 0.1 : o.rtf }),
+    autoFallback: () => 'nl',
+    onLongForecast: (m) => forecasts.push(m),
+    ...o.deps,
+  });
+  const begin = () => t.begin('d1', { language: o.language ?? 'en', quality: 'fast', live: o.live ?? true });
+  /** Pushes the audio in 100 ms frames, letting the queue run between frames. */
+  const record = async (samples: Int16Array) => {
+    for (let i = 0; i < samples.length; i += FRAME) {
+      t.push(samples.slice(i, i + FRAME));
+      await tick();
+    }
+  };
+  const progress: number[] = [];
+  const finish = (signal = new AbortController().signal) => t.finish(signal, (f) => progress.push(f));
+  return { t, engine, clock, logger, forecasts, begin, record, finish, progress };
+}
+
+async function dictate(pieces: Piece[], o: Opts = {}) {
+  const s = setup(o);
+  s.begin();
+  await tick();
+  await s.record(audio(pieces));
+  const callsBeforeFinish = s.engine.calls.length;
+  const result = await s.finish();
+  return { ...s, result, callsBeforeFinish };
+}
+
+// About 41 s with three long pauses and one stretch over 28 s: live cuts at the pauses and at the cap.
+const amps = (n: number, from: number) => Array.from({ length: n }, (_, i) => (from + (i % 9)) * 1000);
+const LONG: Piece[] = [
+  [700, 0],
+  ...words(amps(10, 2)),
+  [1500, 0],
+  ...words(amps(12, 3)),
+  [900, 0],
+  ...words(amps(4, 5)),
+  [3000, 0],
+  ...words(amps(6, 2)),
+  [200, 0],
+];
+const LONG_TEXT = [...amps(10, 2), ...amps(12, 3), ...amps(4, 5), ...amps(6, 2)].map(word).join(' ');
+
+describe('Transcriber: live segmentation on and off', () => {
+  it('gives the same text for the same audio', async () => {
+    const live = await dictate(LONG, { live: true });
+    const off = await dictate(LONG, { live: false });
+    expect(live.result).toEqual({ ok: true, value: { text: LONG_TEXT, language: 'en' } });
+    expect(off.result).toEqual(live.result);
+    expect(live.engine.calls.length).toBeGreaterThan(1);
+    expect(off.engine.calls.length).toBe(1);
+  });
+
+  it('live: the engine already works while recording; only the tail is left at release', async () => {
+    const r = await dictate(LONG, { live: true });
+    expect(r.callsBeforeFinish).toBeGreaterThanOrEqual(2);
+    expect(r.engine.calls.length).toBe(r.callsBeforeFinish + 1);
+    expect(r.logger.events('segment_transcribed').length).toBe(r.engine.calls.length);
+  });
+
+  it('live: a segment over 28 s is cut, and no segment exceeds 28 s', async () => {
+    const pieces: Piece[] = [...words(amps(80, 2))]; // 31.9 s without a pause
+    const live = await dictate(pieces, { live: true });
+    const off = await dictate(pieces, { live: false });
+    expect(live.engine.calls.length).toBe(2);
+    for (const c of live.engine.calls) expect(c.samples.length).toBeLessThanOrEqual(28_000 * SPM);
+    // The cut lands in a quiet gap between words, so the text is unchanged.
+    expect(live.result).toEqual(off.result);
+  });
+
+  it('live: a stretch without speech is never sent to the engine', async () => {
+    const pieces: Piece[] = [...words(amps(9, 2)), [31_000, 0], ...words(amps(3, 4))];
+    const r = await dictate(pieces, { live: true });
+    expect(r.result.ok).toBe(true);
+    expect(r.engine.calls.length).toBe(2); // first speech, then the tail; the silent 28 s in between is skipped
+  });
+
+  it('off: silences longer than 1 s are shortened to 1 s', async () => {
+    const pieces: Piece[] = [
+      [1000, 3000],
+      [5000, 0],
+      [1000, 4000],
+    ];
+    const r = await dictate(pieces, { live: false });
+    // padded speech 0–1.2 s and 5.8–7 s; the 4.6 s silence between becomes 1 s
+    expect(r.engine.calls[0]!.samples.length).toBe((1200 + 1000 + 1200) * SPM);
+    expect(r.result).toEqual({ ok: true, value: { text: 'w3 w4', language: 'en' } });
+  });
+
+  it('without VAD: live is off, the whole recording goes to the engine as it is', async () => {
+    const pieces: Piece[] = [...words([2000, 3000]), [5000, 0], ...words([4000])];
+    const r = await dictate(pieces, { live: true, vad: null });
+    expect(r.engine.calls.length).toBe(1);
+    expect(r.engine.calls[0]!.samples.length).toBe(audio(pieces).length);
+    expect(r.result).toEqual({ ok: true, value: { text: 'w2 w3 w4', language: 'en' } });
+    expect(r.logger.events('transcription_started')[0]!.fields.liveSegments).toBe(false);
+  });
+
+  it('a VAD that fails to start: logged, and the recording is transcribed without it', async () => {
+    const vad: Vad = { createStream: () => Promise.reject(new Error('no vad')) };
+    const r = await dictate(words([2000, 3000]), { vad });
+    expect(r.result).toEqual({ ok: true, value: { text: 'w2 w3', language: 'en' } });
+    expect(r.logger.errors()).toEqual(['internal']);
+  });
+});
+
+describe('Transcriber: pre-checks (step 4)', () => {
+  it('silence → no_speech, engine not run', async () => {
+    const r = await dictate([[3000, 0]]);
+    expect(r.result).toEqual({ ok: false, error: 'no_speech' });
+    expect(r.engine.calls.length).toBe(0);
+  });
+
+  it('nothing recorded → no_speech', async () => {
+    const r = await dictate([]);
+    expect(r.result).toEqual({ ok: false, error: 'no_speech' });
+  });
+
+  it('peak below −50 dBFS → no_speech even when the VAD hears speech', async () => {
+    const r = await dictate([[2000, 100]], { vad: new FakeVad({ threshold: 50 }) }); // 100/32768 ≈ −50.3 dBFS
+    expect(r.result).toEqual({ ok: false, error: 'no_speech' });
+    const loud = await dictate([[2000, 110]], { vad: new FakeVad({ threshold: 50 }) }); // ≈ −49.5 dBFS
+    expect(loud.engine.calls.length).toBe(1);
+  });
+
+  it('less than 250 ms of speech → no_speech; 250 ms is enough', async () => {
+    expect(
+      (
+        await dictate([
+          [500, 0],
+          [240, 3000],
+          [500, 0],
+        ])
+      ).result,
+    ).toEqual({ ok: false, error: 'no_speech' });
+    expect(
+      (
+        await dictate([
+          [500, 0],
+          [250, 3000],
+          [500, 0],
+        ])
+      ).result,
+    ).toEqual({
+      ok: true,
+      value: { text: 'w3', language: 'en' },
+    });
+  });
+
+  it('without VAD the whole recording counts as speech', async () => {
+    expect((await dictate([[240, 3000]], { vad: null })).result).toEqual({ ok: false, error: 'no_speech' });
+    expect((await dictate([[300, 3000]], { vad: null })).result.ok).toBe(true);
+  });
+
+  it('a live segment already queued is dropped when the pre-checks fail', async () => {
+    // Speech heard by a sensitive VAD at a level below −50 dBFS: cut live, then refused at release.
+    const r = await dictate(
+      [
+        [3500, 100],
+        [800, 0],
+        [500, 0],
+      ],
+      { vad: new FakeVad({ threshold: 50 }) },
+    );
+    expect(r.result).toEqual({ ok: false, error: 'no_speech' });
+  });
+});
+
+describe('Transcriber: auto language (step 6)', () => {
+  it('reruns a segment detected as neither en nor nl, forced to speech.autoFallback', async () => {
+    const engine = new ToneEngine();
+    engine.detect = ['de'];
+    const r = await dictate(words([2000, 3000]), { language: 'auto', engine });
+    expect(engine.calls.map((c) => c.options.language)).toEqual(['auto', 'nl']);
+    expect(r.result).toEqual({ ok: true, value: { text: 'w2 w3', language: 'nl' } });
+  });
+
+  it('keeps en or nl as detected', async () => {
+    const engine = new ToneEngine();
+    engine.detect = ['nl'];
+    const r = await dictate(words([2000]), { language: 'auto', engine });
+    expect(engine.calls.length).toBe(1);
+    expect(r.result).toEqual({ ok: true, value: { text: 'w2', language: 'nl' } });
+  });
+
+  it('an engine that cannot force a language (Parakeet) skips the rerun and reports what it detected', async () => {
+    const engine = new ToneEngine('parakeet');
+    engine.detect = ['de'];
+    const r = await dictate(words([2000]), { language: 'auto', engine });
+    expect(engine.calls.length).toBe(1);
+    expect(r.result).toEqual({ ok: true, value: { text: 'w2', language: 'de' } });
+  });
+
+  it('reruns per segment, only the segments that need it', async () => {
+    const engine = new ToneEngine();
+    engine.detect = ['en', 'fr', 'en'];
+    const r = await dictate(LONG, { language: 'auto', engine, live: true });
+    expect(r.result.ok).toBe(true);
+    const langs = engine.calls.map((c) => c.options.language);
+    expect(langs.slice(0, 3)).toEqual(['auto', 'auto', 'nl']);
+  });
+
+  it('a fixed language is passed as is and never rerun', async () => {
+    const engine = new ToneEngine();
+    engine.detect = ['de'];
+    await dictate(words([2000]), { language: 'nl', engine });
+    expect(engine.calls.map((c) => c.options.language)).toEqual(['nl']);
+  });
+});
+
+describe('Transcriber: timeouts (step 7)', () => {
+  it('per segment: 30 s + 3 × RTF × segment seconds; aborts with timeout', async () => {
+    const engine = new ToneEngine();
+    engine.hangAt.add(0);
+    const s = setup({ engine, rtf: 2, live: false, vad: null });
+    s.begin();
+    await s.record(audio([[5000, 3000]]));
+    const pending = s.finish();
+    await tick();
+    const limit = 30_000 + 3 * 2 * 5000;
+    expect(engine.calls[0]!.options.timeoutMs).toBe(limit);
+    expect(engine.calls[0]!.options.noProgressTimeoutMs).toBe(60_000);
+    s.clock.advance(limit - 1);
+    await tick();
+    s.clock.advance(1);
+    expect(await pending).toEqual({ ok: false, error: 'timeout' });
+  });
+
+  it('unknown RTF counts as 1', async () => {
+    for (const rtf of [null, Number.NaN, 0]) {
+      const r = await dictate([[2000, 3000]], { rtf, vad: null, live: false });
+      expect(r.engine.calls[0]!.options.timeoutMs).toBe(30_000 + 3 * 2000);
+    }
+  });
+
+  it('60 s without progress aborts with no_progress', async () => {
+    const engine = new ToneEngine();
+    engine.stallAt.add(0);
+    const s = setup({ engine, vad: null, rtf: 10 }); // time limit 90 s, so the 60 s without progress comes first
+    s.begin();
+    await s.record(audio([[2000, 3000]]));
+    const pending = s.finish();
+    await tick();
+    s.clock.advance(60_000);
+    expect(await pending).toEqual({ ok: false, error: 'no_progress' });
+  });
+
+  it('shows long_forecast when the work left at release exceeds 5 minutes', async () => {
+    const r = await dictate([[40_000, 3000]], { rtf: 10, vad: null });
+    expect(r.forecasts).toEqual([7]); // 40 s × 10 = 400 s
+    const fast = await dictate([[40_000, 3000]], { rtf: 7, vad: null }); // 280 s
+    expect(fast.forecasts).toEqual([]);
+  });
+});
+
+describe('Transcriber: errors and abort', () => {
+  it('an engine error mid-queue ends the dictation with that error', async () => {
+    const engine = new ToneEngine();
+    engine.failAt.set(1, 'crashed');
+    const r = await dictate(LONG, { engine, live: true });
+    expect(r.result).toEqual({ ok: false, error: 'crashed' });
+    expect(engine.calls.length).toBe(2);
+  });
+
+  it('abort() while finishing cancels the running segment', async () => {
+    const engine = new ToneEngine();
+    engine.hangAt.add(0);
+    const s = setup({ engine, vad: null });
+    s.begin();
+    await s.record(audio([[2000, 3000]]));
+    const pending = s.finish();
+    await tick();
+    s.t.abort();
+    expect(await pending).toEqual({ ok: false, error: 'cancelled' });
+  });
+
+  it('the finish signal aborting cancels too, also when it is aborted already', async () => {
+    const engine = new ToneEngine();
+    engine.hangAt.add(0);
+    const s = setup({ engine, vad: null });
+    s.begin();
+    await s.record(audio([[2000, 3000]]));
+    const ac = new AbortController();
+    const pending = s.finish(ac.signal);
+    await tick();
+    ac.abort();
+    expect(await pending).toEqual({ ok: false, error: 'cancelled' });
+
+    const again = setup();
+    again.begin();
+    await again.record(audio([[2000, 3000]]));
+    const done = new AbortController();
+    done.abort();
+    expect(await again.finish(done.signal)).toEqual({ ok: false, error: 'cancelled' });
+  });
+
+  it('abort mid-queue while recording: the running segment is cancelled, finish reports cancelled', async () => {
+    const engine = new ToneEngine();
+    engine.hangAt.add(0);
+    const s = setup({ engine });
+    s.begin();
+    await tick();
+    await s.record(audio(LONG.slice(0, 22)));
+    expect(engine.calls.length).toBe(1);
+    s.t.abort();
+    s.t.push(audio([[1000, 3000]])); // ignored: no dictation
+    expect(await s.finish()).toEqual({ ok: false, error: 'cancelled' });
+    expect(engine.calls.length).toBe(1);
+  });
+
+  it('abort while the VAD is still starting: the stream is closed once it arrives', async () => {
+    const vad = new FakeVad();
+    const s = setup({ vad });
+    s.begin();
+    s.t.push(audio([[1000, 3000]]));
+    const pending = s.finish();
+    s.t.abort();
+    expect(await pending).toEqual({ ok: false, error: 'cancelled' });
+    await tick();
+    expect(vad.streams[0]!.disposed).toBe(true);
+  });
+
+  it('a new begin() abandons the previous dictation and its VAD stream', async () => {
+    const vad = new FakeVad();
+    const s = setup({ vad });
+    s.begin();
+    s.begin();
+    await tick();
+    expect(vad.streams.length).toBe(2);
+    expect(vad.streams[0]!.disposed).toBe(true);
+    await s.record(audio(words([2000])));
+    expect(await s.finish()).toEqual({ ok: true, value: { text: 'w2', language: 'en' } });
+    expect(vad.streams[1]!.disposed).toBe(true);
+  });
+
+  it('finish() without begin() reports cancelled', async () => {
+    expect(await setup().finish()).toEqual({ ok: false, error: 'cancelled' });
+  });
+});
+
+describe('Transcriber: join, filter, formatter, progress and logging', () => {
+  it('passes the segments in order to the filter, then formats the result', async () => {
+    const seen: unknown[] = [];
+    const r = await dictate(LONG, {
+      deps: {
+        filter: (input) => {
+          seen.push(input);
+          return { text: defaultFilter(input).text, segmentsDropped: 2 };
+        },
+        format: (text) => text.toUpperCase(),
+      },
+    });
+    expect(r.result).toEqual({ ok: true, value: { text: LONG_TEXT.toUpperCase(), language: 'en' } });
+    const input = seen[0] as { segments: { text: string }[]; speechMs: number; audioMs: number };
+    expect(input.segments.map((x) => x.text.trim()).join(' ')).toBe(LONG_TEXT);
+    expect(input.audioMs).toBe(audio(LONG).length / SPM);
+    expect(input.speechMs).toBeGreaterThan(12_000);
+    expect(r.logger.events('transcription_finished')[0]!.fields.segmentsDropped).toBe(2);
+  });
+
+  it('empty after the filter, or after the formatter → no_speech', async () => {
+    const empty = await dictate(words([2000]), { deps: { filter: () => ({ text: ' ', segmentsDropped: 1 }) } });
+    expect(empty.result).toEqual({ ok: false, error: 'no_speech' });
+    const blank = await dictate(words([2000]), { deps: { format: () => '  ' } });
+    expect(blank.result).toEqual({ ok: false, error: 'no_speech' });
+  });
+
+  it('the default filter joins with single spaces and trims', () => {
+    expect(
+      defaultFilter({ segments: [{ text: ' a ' }, { text: '' }, { text: 'b' }], speechMs: null, audioMs: 0 }),
+    ).toEqual({ text: 'a b', segmentsDropped: 0 });
+  });
+
+  it('reports progress that only grows and ends at 1', async () => {
+    const r = await dictate(LONG, { live: true });
+    expect(r.progress.length).toBeGreaterThan(1);
+    for (let i = 1; i < r.progress.length; i++) expect(r.progress[i]!).toBeGreaterThan(r.progress[i - 1]!);
+    expect(r.progress[r.progress.length - 1]).toBe(1);
+  });
+
+  it('logs started, each segment and finished, with no transcript text', async () => {
+    const r = await dictate(LONG, { live: true, language: 'auto' });
+    const started = r.logger.events('transcription_started')[0]!.fields;
+    expect(started).toEqual({
+      dictationId: 'd1',
+      engine: 'fake',
+      model: 'test-model',
+      language: 'auto',
+      quality: 'fast',
+      liveSegments: true,
+    });
+    const seg = r.logger.events('segment_transcribed')[0]!.fields;
+    expect(Object.keys(seg).sort()).toEqual(['audioMs', 'dictationId', 'index', 'ms', 'queueLength']);
+    const fin = r.logger.events('transcription_finished')[0]!.fields;
+    expect(fin).toMatchObject({ dictationId: 'd1', chars: LONG_TEXT.length, detectedLanguage: 'en' });
+    expect(r.logger.text()).not.toMatch(/w\d w\d/);
+  });
+
+  it('drops the audio it was given: what the engine got is zeroed once it is done', async () => {
+    const r = await dictate(words([2000, 3000]), { vad: null });
+    // ToneEngine keeps its own copy; the pipeline's copy is the one passed in, checked via a spy engine.
+    expect(r.result.ok).toBe(true);
+    const seen: Int16Array[] = [];
+    const spy = new ToneEngine();
+    const orig = spy.transcribe.bind(spy);
+    spy.transcribe = (a, o, sig) => {
+      seen.push(a.samples);
+      return orig(a, o, sig);
+    };
+    await dictate(words([2000, 3000]), { engine: spy, vad: null });
+    expect(seen[0]!.every((x) => x === 0)).toBe(true);
+  });
+});
