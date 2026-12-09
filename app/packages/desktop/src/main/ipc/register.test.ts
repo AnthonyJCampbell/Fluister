@@ -130,6 +130,46 @@ describe('registerDomain', () => {
     ]);
   });
 
+  it('a throwing invoke handler is refused with fixed text, never its own message', async () => {
+    const ipc = new FakeIpcMain();
+    const refused: IpcRefused[] = [];
+    registerSettingsIpc(
+      ipc,
+      isOurs,
+      {
+        get: () => {
+          throw new Error('SECRET C:\Users\someone\file');
+        },
+      },
+      (e) => refused.push(e),
+    );
+    const err = (await ipc.invoke('settings:get', OURS).catch((e: unknown) => e)) as Error;
+    expect(err).toBeInstanceOf(IpcRefused);
+    expect(err.message).toBe('ipc handler: settings:get');
+    expect(err.message).not.toContain('SECRET');
+    expect(String(err.stack)).not.toContain('SECRET');
+    expect(refused.map((e) => e.reason)).toEqual(['handler']);
+    expect(refused[0]!.message).not.toContain('SECRET');
+  });
+
+  it('a throwing send handler does not propagate', () => {
+    const ipc = new FakeIpcMain();
+    const refused: IpcRefused[] = [];
+    registerRecorderIpc(
+      ipc,
+      isOurs,
+      {
+        frames: () => {
+          throw new Error('SECRET');
+        },
+      },
+      (e) => refused.push(e),
+    );
+    const samples = new Int16Array([1]);
+    expect(() => ipc.emitSend('recorder:frames', OURS, { dictationId: 'd1', samples })).not.toThrow();
+    expect(refused.map((e) => e.message)).toEqual(['ipc handler: recorder:frames']);
+  });
+
   it('dispose removes every handler and listener it added', () => {
     const ipc = new FakeIpcMain();
     const reg = registerRecorderIpc(ipc, isOurs);

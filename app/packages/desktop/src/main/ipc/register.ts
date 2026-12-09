@@ -24,7 +24,7 @@ export type SenderCheck = (event: IpcEventLike) => boolean;
 /** Fixed-text error for a refused IPC call. */
 export class IpcRefused extends Error {
   constructor(
-    readonly reason: 'sender' | 'request' | 'response' | 'not_built',
+    readonly reason: 'sender' | 'request' | 'response' | 'not_built' | 'handler',
     channel: string,
   ) {
     super(`ipc ${reason}: ${channel}`);
@@ -80,7 +80,14 @@ export function registerDomain<M extends ChannelMap>(
         const request = channel.request.safeParse(args[0]);
         if (!request.success || args.length > 1) throw refuse('request');
         if (fn === undefined) throw refuse('not_built');
-        const response = channel.response.safeParse(await fn(request.data, event));
+        let answer: unknown;
+        try {
+          answer = await fn(request.data, event);
+        } catch {
+          // The handler's own error may carry paths or text; the renderer only ever sees fixed text.
+          throw refuse('handler');
+        }
+        const response = channel.response.safeParse(answer);
         if (!response.success) throw refuse('response');
         return response.data;
       });
@@ -90,7 +97,13 @@ export function registerDomain<M extends ChannelMap>(
         if (!isOurs(event)) onRefused(new IpcRefused('sender', channel.name));
         else if (!payload.success || args.length > 1) onRefused(new IpcRefused('request', channel.name));
         else if (fn === undefined) onRefused(new IpcRefused('not_built', channel.name));
-        else fn(payload.data, event);
+        else {
+          try {
+            fn(payload.data, event);
+          } catch {
+            onRefused(new IpcRefused('handler', channel.name));
+          }
+        }
       });
     }
   }
