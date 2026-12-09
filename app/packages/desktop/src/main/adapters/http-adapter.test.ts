@@ -140,3 +140,46 @@ describe('model store over the real adapter', () => {
     expect(files.paths()).toEqual(['good/good.bin']);
   });
 });
+
+describe('http adapter redirects (fetchImpl)', () => {
+  const noop = () => undefined;
+  const redirect = (status: number, location?: string): Response =>
+    new Response(null, { status, headers: location === undefined ? {} : { location } });
+  /** A fetch that answers from a list of responses and records every URL asked for. */
+  function scripted(responses: Response[]) {
+    const urls: string[] = [];
+    const fetchImpl = (async (input: URL | string) => {
+      urls.push(String(input));
+      const next = responses.shift();
+      if (!next) throw new Error('no more responses');
+      return next;
+    }) as typeof fetch;
+    return { urls, fetchImpl };
+  }
+  const get = (fetchImpl: typeof fetch) =>
+    createHttp({ fetchImpl }).get('https://a.example/start', { signal: signal(), onBytes: noop });
+
+  it('follows an https redirect with an absolute Location', async () => {
+    const { urls, fetchImpl } = scripted([redirect(302, 'https://b.example/file'), new Response('hi')]);
+    const res = await get(fetchImpl);
+    if (!res.ok) throw new Error('expected ok');
+    expect((await readAll(res.value)).toString()).toBe('hi');
+    expect(urls).toEqual(['https://a.example/start', 'https://b.example/file']);
+  });
+  it('follows a relative Location against the current URL', async () => {
+    const { urls, fetchImpl } = scripted([redirect(302, '/other/file'), new Response('hi')]);
+    expect((await get(fetchImpl)).ok).toBe(true);
+    expect(urls[1]).toBe('https://a.example/other/file');
+  });
+  it('5 redirects are followed, a 6th is http_status', async () => {
+    const hops = (n: number) => [
+      ...Array.from({ length: n }, (_, i) => redirect(302, `https://a.example/h${i}`)),
+      new Response('hi'),
+    ];
+    expect((await get(scripted(hops(5)).fetchImpl)).ok).toBe(true);
+    expect(await get(scripted(hops(6)).fetchImpl)).toEqual({ ok: false, error: 'http_status' });
+  });
+  it('a 3xx without Location → http_status', async () => {
+    expect(await get(scripted([redirect(302)]).fetchImpl)).toEqual({ ok: false, error: 'http_status' });
+  });
+});
