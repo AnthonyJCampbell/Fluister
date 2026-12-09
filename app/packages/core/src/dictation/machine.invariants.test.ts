@@ -135,9 +135,37 @@ function cmd(name: string, run: (w: World) => void | Promise<void>): Cmd {
   };
 }
 
-const OUTCOMES: Outcome[] = ['text', 'text', 'text', 'empty', 'no_speech', 'timeout', 'no_progress', 'crashed', 'engine_missing', 'model_invalid', 'cancelled'];
+const OUTCOMES: Outcome[] = [
+  'text',
+  'text',
+  'text',
+  'empty',
+  'no_speech',
+  'timeout',
+  'no_progress',
+  'crashed',
+  'engine_missing',
+  'model_invalid',
+  'cancelled',
+];
+
+/** A whole toggle or hold dictation up to stop, so random runs reach transcribing and delivering often. */
+const speak = fc.integer({ min: 1, max: 8 }).map((n) =>
+  cmd(`speak(${n * 100}ms)`, async (w) => {
+    w.h.m.dictateDown();
+    await settle();
+    w.h.recorder.feed(frame(n * 100));
+    w.h.clock.advance(n * 100);
+    if (w.h.settings.shortcut.mode === 'hold') w.h.m.dictateUp();
+    else w.h.m.dictateDown();
+  }),
+);
 
 const commands = [
+  speak,
+  speak,
+  speak,
+  fc.constant(cmd('settle', () => settle())),
   fc.constant(cmd('dictateDown', (w) => w.h.m.dictateDown())),
   fc.constant(cmd('dictateUp', (w) => w.h.m.dictateUp())),
   fc.constant(cmd('Esc', (w) => void w.h.platform.control.press('cancel'))),
@@ -166,21 +194,21 @@ const commands = [
   ),
   fc.boolean().map((b) => cmd(`clipboardBusy(${b})`, (w) => void (w.h.platform.control.clipboardBusy = b))),
   fc.boolean().map((b) => cmd(`hasModel(${b})`, (w) => void (w.h.hasModel = b))),
-  fc
-    .constantFrom('ok', 'fallback', 'mic_denied', 'mic_unavailable')
-    .map((r) =>
-      cmd(`startResult(${r})`, (w) => {
-        w.h.recorder.startResult =
-          r === 'ok' || r === 'fallback'
-            ? { ok: true, value: { usedFallback: r === 'fallback', fallbackLabel: null } }
-            : { ok: false, error: r };
-      }),
-    ),
-  fc.boolean().map((b) =>
-    cmd(`foreground(${b ? 'same' : 'other'})`, (w) =>
-      w.h.platform.control.setForeground({ handle: b ? 'fake-window-1' : 'other', elevated: false }),
-    ),
+  fc.constantFrom('ok', 'fallback', 'mic_denied', 'mic_unavailable').map((r) =>
+    cmd(`startResult(${r})`, (w) => {
+      w.h.recorder.startResult =
+        r === 'ok' || r === 'fallback'
+          ? { ok: true, value: { usedFallback: r === 'fallback', fallbackLabel: null } }
+          : { ok: false, error: r };
+    }),
   ),
+  fc
+    .boolean()
+    .map((b) =>
+      cmd(`foreground(${b ? 'same' : 'other'})`, (w) =>
+        w.h.platform.control.setForeground({ handle: b ? 'fake-window-1' : 'other', elevated: false }),
+      ),
+    ),
 ];
 
 describe('§4.1 invariants (fast-check, model-based)', () => {

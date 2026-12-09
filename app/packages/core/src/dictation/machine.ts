@@ -8,12 +8,7 @@ import type { HistoryEntry } from '../contracts/history';
 import type { Settings } from '../contracts/settings';
 import type { ForegroundTarget, PasteError, Result } from '../contracts/types';
 import { CANCEL_COMBO, DICTATION_TIMING } from '../settings/defaults';
-import type {
-  DictationDeps,
-  DictationEvent,
-  DictationMachine,
-  DictationState,
-} from './types';
+import type { DictationDeps, DictationEvent, DictationMachine, DictationState } from './types';
 
 const SAMPLES_PER_MS = 16;
 
@@ -67,7 +62,11 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
     deps.emit({ type: 'ignored', state, event, stale });
   }
 
-  function message(code: MessageCode, showMs: number | null = DICTATION_TIMING.errorShowMs, params?: Record<string, string>): void {
+  function message(
+    code: MessageCode,
+    showMs: number | null = DICTATION_TIMING.errorShowMs,
+    params?: Record<string, string>,
+  ): void {
     deps.emit(params === undefined ? { type: 'message', code, showMs } : { type: 'message', code, showMs, params });
   }
 

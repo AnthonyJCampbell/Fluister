@@ -99,19 +99,22 @@ describe('§4.1 table: recording', () => {
     expect(h.messages()).toEqual([]);
   });
 
-  it.each(['mic_denied', 'mic_unavailable'] as const)('recorder start error %s: idle with that message', async (error) => {
-    const h = setup();
-    h.recorder.startResult = { ok: false, error };
-    h.m.dictateDown();
-    expect(h.m.state()).toBe('recording');
-    await flush();
-    expect(h.m.state()).toBe('idle');
-    expect(h.messages()).toEqual([error]);
-    expect(h.transcriber.calls).toEqual(['begin', 'abort']);
-    expect(escRegistered(h)).toBe(false);
-    expect(h.clock.pending()).toBe(0);
-    expect(h.logger.errors()).toEqual([error]);
-  });
+  it.each(['mic_denied', 'mic_unavailable'] as const)(
+    'recorder start error %s: idle with that message',
+    async (error) => {
+      const h = setup();
+      h.recorder.startResult = { ok: false, error };
+      h.m.dictateDown();
+      expect(h.m.state()).toBe('recording');
+      await flush();
+      expect(h.m.state()).toBe('idle');
+      expect(h.messages()).toEqual([error]);
+      expect(h.transcriber.calls).toEqual(['begin', 'abort']);
+      expect(escRegistered(h)).toBe(false);
+      expect(h.clock.pending()).toBe(0);
+      expect(h.logger.errors()).toEqual([error]);
+    },
+  );
 
   it('recorder start throws: treated as mic_unavailable', async () => {
     const h = setup();
