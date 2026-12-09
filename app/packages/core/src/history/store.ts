@@ -83,8 +83,7 @@ export class FileHistoryStore implements HistoryStore {
 
   setLimit(limit: HistoryLimit): Promise<Result<void, WriteError>> {
     return this.enqueue(() => {
-      this.limit = limit;
-      return this.commit(this.entries);
+      return this.commit(this.entries, limit);
     });
   }
 
@@ -94,15 +93,17 @@ export class FileHistoryStore implements HistoryStore {
     return run;
   }
 
-  private async commit(next: HistoryEntry[]): Promise<Result<void, WriteError>> {
-    const trimmed = next.slice(0, this.limit);
-    if (this.limit === 0) {
-      this.entries = [];
+  /** State (entries, limit) changes only after the write or remove succeeded. */
+  private async commit(next: HistoryEntry[], limit: HistoryLimit = this.limit): Promise<Result<void, WriteError>> {
+    const trimmed = next.slice(0, limit);
+    if (limit === 0) {
       try {
         await this.files.remove(HISTORY_FILE);
       } catch (e) {
         return { ok: false, error: e instanceof FileError ? e.code : 'io' };
       }
+      this.entries = [];
+      this.limit = limit;
       return { ok: true, value: undefined };
     }
     if (this.encrypted) {
@@ -114,6 +115,7 @@ export class FileHistoryStore implements HistoryStore {
       }
     }
     this.entries = trimmed;
+    this.limit = limit;
     return { ok: true, value: undefined };
   }
 }

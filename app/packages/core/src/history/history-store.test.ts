@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FakeCrypto, MemoryFileStore } from '../contracts/fakes/index';
 import { historyEntry } from '../contracts/suites/index';
+import { FailingFiles } from '../settings/failing-files.test';
 import { FileHistoryStore, HISTORY_FILE } from './store';
 
 const MARKER = 'PLANTED-MARKER-7f3a9';
@@ -92,5 +93,29 @@ describe('FileHistoryStore', () => {
     const s = new FileHistoryStore(new MemoryFileStore(), crypto);
     await s.load();
     expect(s.available()).toBe(false);
+  });
+
+  it('setLimit(0) with a failing remove errors and changes nothing; a retry removes the file', async () => {
+    const files = new FailingFiles(new MemoryFileStore());
+    const s = new FileHistoryStore(files, new FakeCrypto());
+    await s.load();
+    await s.add(historyEntry(1));
+    files.failWith = 'io';
+    expect(await s.setLimit(0)).toEqual({ ok: false, error: 'io' });
+    expect(s.list()).toHaveLength(1);
+    files.failWith = null;
+    expect(await s.setLimit(0)).toEqual({ ok: true, value: undefined });
+    expect(await files.inner.read(HISTORY_FILE)).toBeNull();
+    expect(s.list()).toHaveLength(0);
+  });
+
+  it('setLimit(100) with 150 entries and a failing write errors and leaves the entries', async () => {
+    const files = new FailingFiles(new MemoryFileStore());
+    const s = new FileHistoryStore(files, new FakeCrypto(), 500);
+    await s.load();
+    for (let n = 1; n <= 150; n++) await s.add(historyEntry(n));
+    files.failWith = 'disk_full';
+    expect(await s.setLimit(100)).toEqual({ ok: false, error: 'disk_full' });
+    expect(s.list()).toHaveLength(150);
   });
 });
