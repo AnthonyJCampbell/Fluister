@@ -2,7 +2,7 @@
 import type { ErrorCode } from '../contracts/errors';
 import type { LogEvent } from '../contracts/log-events';
 import type { Logger, LogValue } from '../contracts/ports';
-import { allowlistFields, errorName, makeHomeScrubber, stackFrames } from './redact';
+import { allowlistFields, errorName, makeHomeScrubber, safeName, stackFrames, stackFramesFromString } from './redact';
 
 export interface LogSink {
   write(line: string): void;
@@ -37,7 +37,15 @@ export function createLogger(options: CreateLoggerOptions): FlushableLogger {
 
   return {
     event(name, fields) {
-      emit(WARN_EVENTS.has(name) ? 'warn' : 'info', name, allowlistFields(name, fields, scrub));
+      const out = allowlistFields(name, fields, scrub);
+      if (name === 'error') {
+        // Same rules as error(): an identifier for the name, frames only for the stack.
+        out.name = safeName(fields?.name);
+        const stack = typeof fields?.stack === 'string' ? stackFramesFromString(fields.stack, scrub) : '';
+        if (stack === '') delete out.stack;
+        else out.stack = stack;
+      }
+      emit(WARN_EVENTS.has(name) ? 'warn' : 'info', name, out);
     },
     error(code: ErrorCode, err?: unknown) {
       const out: Record<string, LogValue> = { code: scrub(String(code)), name: errorName(err) };

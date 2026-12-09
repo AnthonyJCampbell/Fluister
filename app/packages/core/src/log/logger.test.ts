@@ -41,6 +41,16 @@ describe('logger', () => {
     expect(String(r.stack)).toContain('at ');
   });
 
+  it('sanitises name and stack when the error event is logged directly', () => {
+    const { logger, lines, last } = setup();
+    const e = new Error('transcript: SECRET words');
+    logger.event('error', { code: 'internal', name: e.message, stack: e.stack });
+    expect(lines.join('')).not.toContain('SECRET');
+    expect(last().name).toBe('Unknown');
+    expect(String(last().stack)).toContain('at ');
+    expect(last().code).toBe('internal');
+  });
+
   it('survives a throwing sink', () => {
     const logger = createLogger({
       sink: {
