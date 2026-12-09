@@ -93,6 +93,12 @@ describe('model store', () => {
     expect(await store.remove('base')).toEqual({ ok: false, error: 'not_installed' });
     expect(await store.remove('nope')).toEqual({ ok: false, error: 'not_installed' });
   });
+  it('remove clears leftover parts of an interrupted download and reports not_installed', async () => {
+    const { store, files } = setup();
+    await files.append('base/base.bin.part', body.slice(0, 3));
+    expect(await store.remove('base')).toEqual({ ok: false, error: 'not_installed' });
+    expect(files.paths()).toEqual([]);
+  });
   it('a half-written model (wrong size) is not installed', async () => {
     const { store, files } = setup();
     await files.writeAtomic('base/base.bin', body.slice(0, 3));

@@ -111,7 +111,11 @@ export function createModelStore(deps: ModelStoreDeps): ModelStore {
       const entry = find(id);
       if (!entry) return { ok: false, error: 'not_installed' };
       if (builtIn && (await complete(builtIn, entry))) return { ok: false, error: 'built_in' };
-      if (!(await complete(files, entry))) return { ok: false, error: 'not_installed' };
+      if (!(await complete(files, entry))) {
+        // Leftover parts of an interrupted download are cleaned up too.
+        await files.removeDir(id).catch(() => undefined);
+        return { ok: false, error: 'not_installed' };
+      }
       try {
         await files.removeDir(id);
       } catch {
