@@ -1,7 +1,8 @@
 // Tests for the Fluister guard (.claude/hooks/guard.mjs). Run: node --test tools/autopilot/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decide, analysePush, readAutonomy } from '../../.claude/hooks/guard.mjs';
+import { join } from 'node:path';
+import { decide, analysePush, readAutonomy, CONTROL_DIR, AUTONOMY_PATH, PRIVATE_PATH, GUARD_LOG } from '../../.claude/hooks/guard.mjs';
 
 const ROOT = 'c:/dev/fluister';
 function ctx(over = {}) {
@@ -205,4 +206,25 @@ test('a redirect to the null device is not a write', () => {
   assert.equal(ps('node tools/autopilot/gate.mjs > $null'), 'allow');
   assert.equal(bash('node tools/autopilot/gate.mjs >/dev/null; echo {} > tools/autopilot/routing.json'), 'deny');
   assert.equal(bash('echo x > tools/autopilot/routing.json'), 'deny');
+});
+
+test('the shared files live outside AppData, and agents cannot write them', () => {
+  for (const p of [CONTROL_DIR, AUTONOMY_PATH, PRIVATE_PATH, GUARD_LOG]) {
+    assert.doesNotMatch(p.replace(/\\/g, '/').toLowerCase(), /\/appdata\//, p);
+  }
+  assert.equal(AUTONOMY_PATH, join(CONTROL_DIR, 'autonomy.json'));
+  assert.equal(PRIVATE_PATH, join(CONTROL_DIR, 'private.json'));
+  assert.equal(GUARD_LOG, join(CONTROL_DIR, 'guard.log'));
+  for (const c of [worker(), ctx()]) {
+    assert.equal(file('Write', 'C:/Users/u/.fluister-dev/autonomy.json', c), 'deny');
+    assert.equal(file('Write', 'C:/Users/u/.fluister-dev/guard.log', c), 'deny');
+    assert.equal(file('Read', 'C:/Users/u/.fluister-dev/private.json', c), 'deny');
+    assert.equal(bash('echo {} > ~/.fluister-dev/autonomy.json', c), 'deny');
+    assert.equal(bash('rm ~/.fluister-dev/guard.log', c), 'deny');
+    assert.equal(ps('Remove-Item $env:USERPROFILE\\.fluister-dev\\guard.log', c), 'deny');
+    assert.equal(ps('Set-Content C:\\Users\\u\\.fluister-dev\\private.json x', c), 'deny');
+  }
+  // Reading the log is fine (the PM counts denials); the dev folder stays writable for caches.
+  assert.equal(file('Read', 'C:/Users/u/.fluister-dev/guard.log'), 'allow');
+  assert.equal(file('Write', 'C:/Users/u/AppData/Local/Fluister-dev/cache/x.bin', worker()), 'allow');
 });
