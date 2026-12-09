@@ -106,7 +106,7 @@ describe('FileSettingsStore', () => {
     });
 
     it('treats a missing or throwing migration as a corrupt file', async () => {
-      for (const options of [
+      const cases: NonNullable<ConstructorParameters<typeof FileSettingsStore>[2]>[] = [
         { version: 2, migrations: {} },
         {
           version: 2,
@@ -116,7 +116,8 @@ describe('FileSettingsStore', () => {
             },
           },
         },
-      ]) {
+      ];
+      for (const options of cases) {
         const files = new MemoryFileStore();
         await files.writeAtomic(SETTINGS_FILE, bytes(JSON.stringify(fixtureV1)));
         expect((await open(files, options)).info.corrupt).toBe(true);
@@ -124,7 +125,10 @@ describe('FileSettingsStore', () => {
     });
 
     it('migrate() chains steps in order', () => {
-      const steps = { 1: (o: Record<string, unknown>) => ({ ...o, a: 1 }), 2: (o: Record<string, unknown>) => ({ ...o, b: 2 }) };
+      const steps = {
+        1: (o: Record<string, unknown>) => ({ ...o, a: 1 }),
+        2: (o: Record<string, unknown>) => ({ ...o, b: 2 }),
+      };
       expect(migrate({}, 1, 3, steps)).toEqual({ a: 1, b: 2 });
       expect(migrate({ k: 1 }, 2, 2, steps)).toEqual({ k: 1 });
     });

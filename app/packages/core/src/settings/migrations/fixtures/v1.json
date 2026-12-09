@@ -8,7 +8,13 @@
     "cycleLanguage": null
   },
   "audio": { "deviceId": "mic-1", "deviceLabel": "Desk mic", "vad": true },
-  "speech": { "language": "nl", "autoFallback": "en", "model": "base-q5_1", "quality": "accurate", "liveSegments": false },
+  "speech": {
+    "language": "nl",
+    "autoFallback": "en",
+    "model": "base-q5_1",
+    "quality": "accurate",
+    "liveSegments": false
+  },
   "text": { "format": true, "spokenCommands": false, "trailingSpace": true, "spokenPunctuation": true },
   "paste": { "method": "clipboard", "restoreDelayMs": 700 },
   "history": { "limit": 500 },

@@ -6,7 +6,8 @@ function standIn(available = true): SafeStorageLike {
   return {
     isAsyncEncryptionAvailable: () => Promise.resolve(available),
     encryptStringAsync: (s) => Promise.resolve(Buffer.from(s, 'utf8').reverse()),
-    decryptStringAsync: (b) => Promise.resolve({ result: Buffer.from(b).reverse().toString('utf8'), shouldReEncrypt: false }),
+    decryptStringAsync: (b) =>
+      Promise.resolve({ result: Buffer.from(b).reverse().toString('utf8'), shouldReEncrypt: false }),
   };
 }
 

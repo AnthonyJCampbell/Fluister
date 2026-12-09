@@ -116,7 +116,10 @@ export class NodeFileStore implements FileStore {
 
   /** Absolute path of a root-relative one; anything that would leave the root is refused as 'io'. */
   private resolve(p: string, forWrite = false): string {
-    const parts = p.replace(/\\/g, '/').split('/').filter((x) => x !== '' && x !== '.');
+    const parts = p
+      .replace(/\\/g, '/')
+      .split('/')
+      .filter((x) => x !== '' && x !== '.');
     if (/^([a-zA-Z]:|\/)/.test(p) || parts.includes('..') || (forWrite && parts.length === 0)) {
       throw new FileError('io');
     }

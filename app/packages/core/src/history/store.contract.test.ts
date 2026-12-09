@@ -2,7 +2,7 @@
 import { describe, it } from 'vitest';
 import { FakeCrypto, MemoryFileStore } from '../contracts/fakes/index';
 import { historyStoreSuite } from '../contracts/suites/index';
-import { FailingFiles } from '../settings/failing-files';
+import { FailingFiles } from '../settings/failing-files.test';
 import { FileHistoryStore } from './store';
 
 for (const encryption of [true, false]) {

@@ -13,13 +13,14 @@ import {
   text,
 } from '@fluister/core/contracts/suites/index';
 import { FileHistoryStore, HISTORY_FILE } from '@fluister/core/history/store';
-import { FailingFiles } from '@fluister/core/settings/failing-files';
+import { FailingFiles } from '@fluister/core/settings/failing-files.test';
 import { FileSettingsStore, SETTINGS_FILE } from '@fluister/core/settings/store';
 import { afterAll, describe, expect, it } from 'vitest';
 import { NodeFileStore } from './fs';
 import { NodeHasher } from './hasher';
 
-const t = { describe, it };
+// Real disk: every history write is an fsync'd atomic write (~50 ms), and one suite case adds 101 entries.
+const t = { describe, it: (name: string, fn: () => void | Promise<void>) => it(name, fn, 30_000) };
 const roots: string[] = [];
 const freshRoot = async (): Promise<string> => {
   const r = await mkdtemp(path.join(tmpdir(), 'fluister-s5-'));
