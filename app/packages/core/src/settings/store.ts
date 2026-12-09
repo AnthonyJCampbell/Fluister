@@ -102,7 +102,13 @@ export class FileSettingsStore implements SettingsStore {
       }
     }
     this.current = next;
-    for (const cb of [...this.listeners]) cb(structuredClone(next));
+    for (const cb of [...this.listeners]) {
+      try {
+        cb(structuredClone(next));
+      } catch {
+        // A failing listener must not fail the update or keep the other listeners from running.
+      }
+    }
     return { ok: true, value: structuredClone(next) };
   }
 

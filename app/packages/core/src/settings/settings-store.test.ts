@@ -139,4 +139,18 @@ describe('FileSettingsStore', () => {
     await Promise.all([s.update({ speech: { language: 'nl' } }), s.update({ speech: { language: 'auto' } })]);
     expect(s.get().speech.language).toBe('auto');
   });
+
+  it('a throwing onChange listener does not fail the update or stop the others', async () => {
+    const { s } = await open(new MemoryFileStore());
+    let called = 0;
+    s.onChange(() => {
+      throw new Error('boom');
+    });
+    s.onChange(() => {
+      called++;
+    });
+    const r = await s.update({ sounds: false });
+    expect(r.ok).toBe(true);
+    expect(called).toBe(1);
+  });
 });
