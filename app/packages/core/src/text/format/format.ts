@@ -12,14 +12,15 @@ const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 const FILE_EXT =
   'txt|md|pdf|docx?|xlsx?|pptx?|csv|json|ya?ml|xml|html?|css|jsx?|tsx?|mjs|cjs|py|rs|go|java|exe|dll|zip|png|jpe?g|gif|svg|wav|mp3|mp4|log|ini|toml|sh|ps1|bat';
-const TLD = 'com|nl|org|net|io|dev|app|eu|co|uk|de|be|fr|info|ai';
+// Any two-letter (country code) TLD, plus the common longer ones. Longer words ("hello.world") are not domains.
+const TLD = '[a-z]{2}|com|org|net|dev|app|info';
 
 // Order matters: longer, more specific spans first. Each match is replaced before the next pattern runs.
 const PROTECTED: RegExp[] = [
   /\b(?:https?:\/\/|www\.)[^\s]*[^\s.,!?:;)'"]/giu,
   /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gu,
   new RegExp(`(?<![\\w.])(?:${ABBREVIATIONS.map(escapeRe).join('|')})(?!\\w)`, 'giu'),
-  /(?<![\w.])v?\d+(?:\.\d+)+(?:-[\w.]+)?(?!\w)/giu,
+  /(?<![\w.])v?\d+(?:\.\d+)+(?:-\w+(?:\.\w+)*)?(?!\w)/giu,
   new RegExp(`\\b[\\w-]+(?:\\.[\\w-]+)*\\.(?:${FILE_EXT})\\b`, 'giu'),
   new RegExp(
     `\\b[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.(?:${TLD})\\b(?:/[^\\s\\uE000\\uE001]*[^\\s.,!?:;)'"\\uE000\\uE001])?`,
