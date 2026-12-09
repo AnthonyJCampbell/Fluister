@@ -2,7 +2,7 @@
 // no content-length. Also the full path: createModelStore + this adapter.
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FakeHasher, MemoryFileStore } from '@fluister/core/contracts/fakes';
+import { FakeHasher, MemoryFileStore } from '@fluister/core/contracts/fakes/index';
 import type { CatalogEntry } from '@fluister/core/contracts/catalog';
 import { createModelStore } from '@fluister/core/models/model-store';
 import { startTestServer, type TestServer } from '../../../../../test-support/http-server';

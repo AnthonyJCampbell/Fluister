@@ -42,7 +42,10 @@ describe('model store', () => {
   it('download installs and logs; a second download does nothing', async () => {
     const { store, http, logger } = setup();
     const res = await store.download('base', opts());
-    expect(res).toEqual({ ok: true, value: { id: 'base', engine: 'whisper', files: ['base/base.bin'], builtIn: false } });
+    expect(res).toEqual({
+      ok: true,
+      value: { id: 'base', engine: 'whisper', files: ['base/base.bin'], builtIn: false },
+    });
     expect(await store.isInstalled('base')).toBe(true);
     expect((await store.installed()).map((m) => m.id)).toEqual(['base']);
     expect(logger.events('download_finished')[0]?.fields).toMatchObject({ model: 'base', result: 'ok' });
@@ -67,7 +70,9 @@ describe('model store', () => {
   it('built-in models show as built-in and cannot be deleted', async () => {
     const { store, builtIn } = setup();
     await builtIn.writeAtomic('tiny/tiny.bin', body);
-    expect(await store.installed()).toEqual([{ id: 'tiny', engine: 'whisper', files: ['tiny/tiny.bin'], builtIn: true }]);
+    expect(await store.installed()).toEqual([
+      { id: 'tiny', engine: 'whisper', files: ['tiny/tiny.bin'], builtIn: true },
+    ]);
     expect(await store.remove('tiny')).toEqual({ ok: false, error: 'built_in' });
     expect(await store.isInstalled('tiny')).toBe(true);
   });

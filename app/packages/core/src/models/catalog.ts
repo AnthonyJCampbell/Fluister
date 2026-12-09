@@ -36,7 +36,8 @@ export function catalogProblems(value: unknown): string[] {
       else if (names.has(f.name)) problems.push(`${label}: duplicate file ${f.name}`);
       else names.add(f.name);
       if (typeof f.sha256 !== 'string' || !HEX64.test(f.sha256)) problems.push(`${label}/${f.name}: bad sha256`);
-      if (typeof f.url !== 'string' || !f.url.startsWith('https://')) problems.push(`${label}/${f.name}: url not https`);
+      if (typeof f.url !== 'string' || !f.url.startsWith('https://'))
+        problems.push(`${label}/${f.name}: url not https`);
       else if (/\/resolve\/main\//.test(f.url)) problems.push(`${label}/${f.name}: url not pinned to a commit`);
       if (typeof f.size !== 'number' || !Number.isInteger(f.size) || f.size <= 0) {
         problems.push(`${label}/${f.name}: bad size`);

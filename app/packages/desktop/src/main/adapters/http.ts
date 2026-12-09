@@ -39,7 +39,7 @@ export function createHttp(options: HttpAdapterOptions = {}): Http {
         if (REDIRECT_CODES.has(res.status)) {
           await res.body?.cancel().catch(() => undefined);
           const location = res.headers.get('location');
-          let next: URL | null = null;
+          let next: URL | null;
           try {
             next = location === null ? null : new URL(location, current);
           } catch {

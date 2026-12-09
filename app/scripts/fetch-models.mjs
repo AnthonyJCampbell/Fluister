@@ -59,7 +59,8 @@ async function fetchFile(file, dest) {
   });
   try {
     await pipeline(Readable.fromWeb(res.body), tap, createWriteStream(part));
-    if (size !== file.size || hash.digest('hex') !== file.sha256) throw new Error(`${file.name}: size or hash mismatch`);
+    if (size !== file.size || hash.digest('hex') !== file.sha256)
+      throw new Error(`${file.name}: size or hash mismatch`);
     await rename(part, dest);
   } catch (e) {
     await rm(part, { force: true });
