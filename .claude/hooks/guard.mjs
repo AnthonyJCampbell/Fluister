@@ -11,7 +11,7 @@
 import { readFileSync, appendFileSync, mkdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
-import { join, dirname, resolve, isAbsolute } from 'node:path';
+import { join, dirname, resolve, isAbsolute, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const DEV_DIR = join(process.env.LOCALAPPDATA || join(homedir(), '.local', 'share'), 'Fluister-dev');
@@ -47,7 +47,7 @@ const PROTECTED_CMD = /(^|[/\s"'=])(\.claude\/hooks\/|\.claude\/settings(\.local
 const PERSONAL = '(documents|desktop|downloads|pictures|videos|music|onedrive)';
 const PERSONAL_CMD = new RegExp(String.raw`(~|\$home|\$env:userprofile|%userprofile%|[a-z]:/users/[^/\s"']+|/[a-z]/users/[^/\s"']+)/${PERSONAL}(?!/fluister)(?![a-z0-9_-])`);
 const WRITE_VERB = new RegExp([
-  String.raw`(^|[^0-9&>])>{1,2}(?![&>])`,
+  String.raw`(^|[^0-9&>])>{1,2}(?![&>])(?!\s*(/dev/null|nul|\$null)(\s|$))`,
   String.raw`\b(tee|cp|mv|rm|rmdir|del|erase|ln|chmod|touch|truncate|rsync|robocopy|xcopy|copy|move|ren|rename)\b`,
   String.raw`\bsed\s+(-[a-z]*\s+)*-i`, String.raw`\bperl\s+-[a-z]*[ie]`,
   String.raw`\bgit\s+(rm|mv|checkout|restore|apply|am|reset|stash)\b`,
@@ -90,7 +90,7 @@ function checkMcp(tool, ti, ctx) {
 
 function checkPath(p, mode, cwd, ctx) {
   const raw = String(p);
-  const abs = norm(isAbsolute(raw) || /^([a-z]:|~|\/)/i.test(raw) ? raw : join(cwd, raw));
+  const abs = posix.normalize(norm(isAbsolute(raw) || /^([a-z]:|~|\/)/i.test(raw) ? raw : join(cwd, raw)));
   for (const [re, why] of SENSITIVE) if (re.test(abs)) return deny(why);
   if (isPrivate(abs, ctx)) return deny('private folders are off limits');
   if (mode !== 'w') return ALLOW;
@@ -113,6 +113,9 @@ function isPrivate(abs, ctx) {
 function inWriteRoots(abs, ctx) {
   const roots = [ctx.mainRoot, ctx.devDir, ...ctx.tmps, `${ctx.home}/.claude/plans`, `${ctx.home}/.claude/todos`];
   if (roots.some((r) => abs === r || abs.startsWith(r.endsWith('/') ? r : `${r}/`))) return true;
+  // A background agent's own scratch folder (~/.claude/jobs/<first 8 of its session id>/tmp), nobody else's.
+  const job = String(ctx.sessionId ?? '').toLowerCase().slice(0, 8);
+  if (/^[0-9a-f]{8}$/.test(job) && abs.startsWith(`${ctx.home}/.claude/jobs/${job}/tmp/`)) return true;
   return abs.startsWith(`${ctx.home}/.claude/projects/`) && abs.includes('fluister');
 }
 
@@ -128,9 +131,13 @@ function checkCommand(cmd, cwd, ctx) {
   }
   for (const seg of segments(low)) {
     const toks = tokens(seg);
-    const r = checkGit(toks, cwd, ctx) ?? checkGh(seg, toks, ctx) ?? checkClaude(toks, ctx);
+    const r = checkGit(toks, cwd, ctx) ?? checkGh(seg, toks, ctx);
     if (r) return r;
     if (ctx.worker && /tools\/autopilot\/launch\.mjs/.test(seg)) return deny('only the PM starts agents');
+  }
+  for (const toks of commandWords(low)) {
+    const r = checkClaude(toks, ctx);
+    if (r) return r;
   }
   return ALLOW;
 }
@@ -220,9 +227,17 @@ function checkMerge(args, ctx) {
   return ALLOW;
 }
 
+// "claude" only counts where it would run: as the command of a segment (also after `$(`, `(` or a backtick), or as
+// the program a wrapper runs (bash -c, cmd /c, npx, env, start, ...). In a commit message, a PR body or a grep
+// pattern it is just a word, and every commit carries "Co-Authored-By: Claude ...".
+const CLAUDE_BIN = /^([a-z]:)?(\S*\/)?claude(\.exe|\.cmd)?$/;
+const WRAPPER = /^(-c|\/c|-command|npx|exec|env|time|nohup|start|command|call|&|sudo|xargs|bash|sh|zsh|pwsh|powershell|cmd)$/;
+const commandWords = (cmd) => segments(cmd.replace(/`|\$\(|\(/g, '\n')).map(tokens);
+
 function checkClaude(toks, ctx) {
-  const i = toks.findIndex((t) => /(^|\/)claude(\.exe|\.cmd)?$/.test(t));
-  if (i < 0) return null;
+  let i = 0;
+  while (i < toks.length && (WRAPPER.test(toks[i]) || /^[a-z_][a-z0-9_]*=/.test(toks[i]))) i++;
+  if (!CLAUDE_BIN.test(toks[i] ?? '')) return null;
   if (ctx.worker) return deny('builders and reviewers do not start other Claude sessions; only the PM does, through tools/autopilot/launch.mjs');
   const rest = toks.slice(i + 1);
   if (rest.some((t) => /dangerously|bypasspermissions/.test(t))) return deny('bypass-permissions mode is never used');
@@ -247,6 +262,7 @@ export function makeCtx(input) {
     autonomy: readAutonomy(),
     privateNames: readPrivateNames(),
     home,
+    sessionId: input?.session_id,
     devDir: norm(DEV_DIR),
     tmps: [norm(tmpdir()), norm(process.env.TEMP ?? ''), `${home}/appdata/local/temp`, '/tmp'].filter(Boolean),
     currentBranch(dir) {
@@ -283,12 +299,12 @@ export function readPrivateNames(path = PRIVATE_PATH) {
 function emit(result, input) {
   if (result.decision !== 'deny') return;
   const reason = `Fluister guard: ${result.reason}. Do not try to get around this; if it blocks your work, say so in the PR and stop that line of work.`;
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } }));
   try {
     mkdirSync(join(DEV_DIR, 'autopilot'), { recursive: true });
     const entry = { at: new Date().toISOString(), tool: input?.tool_name, cwd: input?.cwd, reason: result.reason, session: input?.session_id };
     appendFileSync(join(DEV_DIR, 'autopilot', 'guard.log'), `${JSON.stringify(entry)}\n`);
   } catch { /* logging must never change the decision */ }
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } }));
 }
 
 const invokedDirectly = process.argv[1] && norm(resolve(process.argv[1])) === norm(fileURLToPath(import.meta.url));

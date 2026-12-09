@@ -11,9 +11,12 @@ reviews follow [REVIEW.md](REVIEW.md).
 2. Rebase your worktree on `origin/main` before your first commit. Then `cd app && npm ci`. Downloaded engine and models come from the
    shared dev cache (SPEC §3.2), not from your worktree; run `npm run fetch:engine` / `fetch:models` if missing.
 3. Open a **draft** pull request titled `SNN: <slice title>` before writing code. Its description has these
-   sections, kept current: `Closes #<slice issue>` · **Plan** (files, approach, any new dependency with purpose/licence/last
+   sections, kept current: **Summary** · `Closes #<slice issue>` · **Plan** (files, approach, any new dependency with purpose/licence/last
    release/install scripts) · **Progress** (checklist from Done when) · **Next step** · **Questions** ·
    **Spec questions** · **Not verified** · **How to try it** · **SPEC commit** (the `main` commit you read).
+   **Summary** comes first: 5–8 sentences of plain prose that Anthony reads to learn from the work. Say what was
+   built and why, which problems came up, and how each was resolved (or that it is still open). Name real causes,
+   not "some issues". While the work is under way it may say so; rewrite it when you mark the PR ready.
 
 ## 2. Working
 
