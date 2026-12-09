@@ -2,6 +2,7 @@
 // S16 replaces the body with createApp(deps) from app.ts (SPEC §3.4) and the real tray (§5.3).
 import path from 'node:path';
 import { app, type BrowserWindow, Menu, type NativeImage, nativeImage, session, Tray } from 'electron';
+import { GALLERY_KIND, registerGalleryWindow } from './gallery-window';
 import { installAppProtocol, registerAppScheme } from './protocol';
 import { hardenWebContents, installSessionSecurity } from './security';
 import { isTestMode, PROBE_WINDOW, SHELL_HOOK_KEY, testPaths, type ShellTestHook } from './test-mode';
@@ -24,6 +25,9 @@ const testMode = isTestMode(process.env, app.isPackaged);
 registerAppScheme();
 app.enableSandbox();
 app.on('web-contents-created', (_event, contents) => hardenWebContents(contents));
+
+// S10: the dev-only UI gallery (the registry refuses to create it when packaged).
+if (!app.isPackaged) registerGalleryWindow();
 
 let refused = false;
 if (testMode) {
@@ -77,6 +81,8 @@ function start(): void {
     tray?.destroy();
     tray = null;
   });
+
+  if (!app.isPackaged && process.env['FLUISTER_GALLERY'] === '1') createWindow(GALLERY_KIND, ctx).show();
 
   if (testMode) exposeShellHook(ctx, menuTemplate, trayImage);
 }
