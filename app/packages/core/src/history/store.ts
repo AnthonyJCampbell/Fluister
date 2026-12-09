@@ -37,6 +37,7 @@ export class FileHistoryStore implements HistoryStore {
   async load(): Promise<void> {
     this.entries = [];
     this.encrypted = await this.crypto.available().catch(() => false);
+    await this.removeTempFiles();
     if (this.limit === 0) {
       await this.files.remove(HISTORY_FILE).catch(() => undefined);
       return;
@@ -55,6 +56,17 @@ export class FileHistoryStore implements HistoryStore {
     } catch {
       // Unreadable (another user's key, damaged file): start empty; the next write replaces it.
       this.entries = [];
+    }
+  }
+
+  /** Leftovers of an interrupted atomic write (`history.bin.tmp-*`); best effort. */
+  private async removeTempFiles(): Promise<void> {
+    try {
+      for (const name of await this.files.list('')) {
+        if (name.startsWith(`${HISTORY_FILE}.tmp-`)) await this.files.remove(name).catch(() => undefined);
+      }
+    } catch {
+      // Nothing more to do; the next load tries again.
     }
   }
 
@@ -104,6 +116,7 @@ export class FileHistoryStore implements HistoryStore {
       }
       this.entries = [];
       this.limit = limit;
+      await this.removeTempFiles();
       return { ok: true, value: undefined };
     }
     if (this.encrypted) {

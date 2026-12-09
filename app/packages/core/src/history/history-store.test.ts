@@ -118,4 +118,11 @@ describe('FileHistoryStore', () => {
     expect(await s.setLimit(100)).toEqual({ ok: false, error: 'disk_full' });
     expect(s.list()).toHaveLength(150);
   });
+
+  it('removes leftover history.bin.tmp-* files on load, also with limit 0', async () => {
+    const files = new MemoryFileStore();
+    await files.writeAtomic(`${HISTORY_FILE}.tmp-abc`, new Uint8Array([1]));
+    await new FileHistoryStore(files, new FakeCrypto(), 0).load();
+    expect(files.paths()).toEqual([]);
+  });
 });
