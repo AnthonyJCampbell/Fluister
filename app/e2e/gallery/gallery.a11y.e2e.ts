@@ -56,16 +56,19 @@ test('the page is styled and the CSP blocks nothing', async () => {
 
 test('light theme: zero axe violations', async () => {
   await page.emulateMedia({ colorScheme: 'light', forcedColors: 'none' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(await violations()).toEqual([]);
 });
 
 test('dark theme: zero axe violations', async () => {
   await page.emulateMedia({ colorScheme: 'dark', forcedColors: 'none' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   expect(await violations()).toEqual([]);
 });
 
 test('forced colours: zero axe violations', async () => {
   await page.emulateMedia({ colorScheme: 'dark', forcedColors: 'active' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'contrast');
   expect(await violations()).toEqual([]);
 });
 
@@ -76,6 +79,7 @@ test('page is English and every window has the app CSP page url', async () => {
 
 test('confirm dialog opens, traps focus and closes with Esc', async () => {
   await page.emulateMedia({ colorScheme: 'light', forcedColors: 'none' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.getByRole('button', { name: /^Delete model/ }).click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog).toBeVisible();
