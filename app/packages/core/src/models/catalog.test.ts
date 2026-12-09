@@ -9,7 +9,14 @@ const good = {
   engine: 'whisper',
   name: 'A',
   large: false,
-  files: [{ name: 'a.bin', url: 'https://h.example/r/resolve/abc123/a.bin', sha256: 'a'.repeat(64), size: 5 }],
+  files: [
+    {
+      name: 'a.bin',
+      url: 'https://h.example/r/resolve/0123456789abcdef0123456789abcdef01234567/a.bin',
+      sha256: 'a'.repeat(64),
+      size: 5,
+    },
+  ],
 };
 
 describe('app/models/catalog.json', () => {
@@ -43,6 +50,8 @@ describe('catalogProblems', () => {
     ['short hash', { sha256: 'a'.repeat(63) }],
     ['http url', { url: 'http://h.example/a.bin' }],
     ['unpinned url', { url: 'https://h.example/r/resolve/main/a.bin' }],
+    ['branch url (master)', { url: 'https://h.example/r/resolve/master/a.bin' }],
+    ['tag url (v1)', { url: 'https://h.example/r/resolve/v1/a.bin' }],
     ['path in name', { name: '../a.bin' }],
     ['zero size', { size: 0 }],
   ])('rejects %s', (_label, patch) => {

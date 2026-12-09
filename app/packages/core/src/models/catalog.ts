@@ -38,7 +38,9 @@ export function catalogProblems(value: unknown): string[] {
       if (typeof f.sha256 !== 'string' || !HEX64.test(f.sha256)) problems.push(`${label}/${f.name}: bad sha256`);
       if (typeof f.url !== 'string' || !f.url.startsWith('https://'))
         problems.push(`${label}/${f.name}: url not https`);
-      else if (/\/resolve\/main\//.test(f.url)) problems.push(`${label}/${f.name}: url not pinned to a commit`);
+      else if (/\/resolve\//.test(f.url) && !/\/resolve\/[0-9a-f]{40}\//.test(f.url)) {
+        problems.push(`${label}/${f.name}: url not pinned to a commit`);
+      }
       if (typeof f.size !== 'number' || !Number.isInteger(f.size) || f.size <= 0) {
         problems.push(`${label}/${f.name}: bad size`);
       }
