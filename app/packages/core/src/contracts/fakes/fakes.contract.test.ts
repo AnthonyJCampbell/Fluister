@@ -1,0 +1,58 @@
+// The shared contract suites run against core's in-memory fakes (SLICES S3 "Done when").
+import { describe, it } from 'vitest';
+import {
+  fileStoreSuite,
+  hasherSuite,
+  historyStoreSuite,
+  modelStoreSuite,
+  recorderSuite,
+  settingsStoreSuite,
+} from '../suites/index';
+import {
+  FakeHasher,
+  FakeHistoryStore,
+  FakeModelStore,
+  FakeRecorder,
+  FakeSettingsStore,
+  MemoryFileStore,
+  newHistoryDisk,
+  newSettingsDisk,
+  toneFrame,
+} from './index';
+
+const t = { describe, it };
+
+fileStoreSuite(t, () => new MemoryFileStore());
+fileStoreSuite(t, () => new MemoryFileStore({ capacity: 10_000_000 }));
+hasherSuite(t, () => new FakeHasher());
+
+recorderSuite(t, () => {
+  const recorder = new FakeRecorder();
+  return {
+    recorder,
+    produce: async (ms) => {
+      for (let done = 0; done < ms; done += 100) recorder.feed(toneFrame(100, 8000));
+    },
+  };
+});
+
+settingsStoreSuite(t, () => {
+  const disk = newSettingsDisk();
+  return { open: () => new FakeSettingsStore(disk) };
+});
+
+describe('history with encryption available', () => {
+  historyStoreSuite(t, () => {
+    const disk = newHistoryDisk(true);
+    return { open: (limit) => new FakeHistoryStore(disk, limit) };
+  });
+});
+
+describe('history with encryption unavailable', () => {
+  historyStoreSuite(t, () => {
+    const disk = newHistoryDisk(false);
+    return { open: (limit) => new FakeHistoryStore(disk, limit) };
+  });
+});
+
+modelStoreSuite(t, () => ({ store: new FakeModelStore(), downloadable: 'small-q5_1', builtIn: 'base-q5_1' }));
