@@ -25,7 +25,7 @@ export function scrubValue(v: unknown, scrub: (t: string) => string): LogValue |
   if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
   if (typeof v === 'string') {
     const s = scrub(v);
-    return s.length > MAX_STRING ? `${s.slice(0, MAX_STRING)}…` : s;
+    return s.length > MAX_STRING ? `${s.slice(0, MAX_STRING)}â€¦` : s;
   }
   return undefined;
 }
@@ -48,13 +48,18 @@ export function allowlistFields(
 }
 
 /**
- * Stack frames only: lines that start with "at ". The first line ("Name: message") and any continuation of a
- * multi-line message are dropped, so a message can never be smuggled in through the stack (rule §2.1).
+ * Stack frames only. The header ("Name: message", one line per line of the message) is skipped by line count
+ * first, so a message line that looks like a frame ("    at SECRET") cannot get through; then only lines that
+ * start with "at " are kept (rule §2.1).
  */
 export function stackFrames(err: unknown, scrub: (t: string) => string): string {
   if (!(err instanceof Error) || typeof err.stack !== 'string') return '';
-  return err.stack
-    .split('\n')
+  const headerLines = String(err.message).split('\n').length;
+  return framesOf(err.stack.split('\n').slice(headerLines), scrub);
+}
+
+function framesOf(lines: string[], scrub: (t: string) => string): string {
+  return lines
     .map((l) => l.trim())
     .filter((l) => l.startsWith('at '))
     .slice(0, MAX_FRAMES)
@@ -62,7 +67,22 @@ export function stackFrames(err: unknown, scrub: (t: string) => string): string 
     .join('\n');
 }
 
+/**
+ * For a stack that arrives as a bare string (no message to measure the header by): everything before the first
+ * "at " line is header and is dropped, then only "at " lines are kept.
+ */
+export function stackFramesFromString(stack: string, scrub: (t: string) => string): string {
+  const lines = stack.split('\n');
+  const first = lines.findIndex((l) => l.trim().startsWith('at '));
+  return first < 0 ? '' : framesOf(lines.slice(first), scrub);
+}
+
+const NAME_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+
+export function safeName(name: unknown): string {
+  return typeof name === 'string' && NAME_RE.test(name) ? name : 'Unknown';
+}
+
 export function errorName(err: unknown): string {
-  if (err instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(err.name)) return err.name;
-  return 'Unknown';
+  return err instanceof Error ? safeName(err.name) : 'Unknown';
 }

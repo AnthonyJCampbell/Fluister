@@ -32,6 +32,12 @@ describe('allowlist', () => {
 });
 
 describe('stack frames', () => {
+  it('drops a message line that looks like a frame, using the real stack', () => {
+    const e = new Error('ok\n    at SECRET');
+    const s = stackFrames(e, scrub);
+    expect(s).not.toContain('SECRET');
+    expect(s).toContain('at ');
+  });
   it('keeps frames and never the message line, even a multi-line one', () => {
     const e = new Error('SECRET line one\nSECRET line two');
     e.stack = `Error: SECRET line one\nSECRET line two\n    at f (C:\\Users\\jan\\a.ts:1:1)\n    at g (b.ts:2:2)`;
