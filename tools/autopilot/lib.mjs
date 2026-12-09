@@ -55,7 +55,7 @@ export function writeState(state) {
 
 // `claude agents --json --all` reports each background agent's `state` (e.g. "failed"). Anything not known to be
 // finished or idle counts as busy, so capacity errs on the safe side.
-const NOT_BUSY = new Set(['idle', 'failed', 'done', 'completed', 'complete', 'stopped', 'crashed', 'exited', 'finished', 'cancelled', 'canceled', 'killed', 'removed']);
+const NOT_BUSY = new Set(['idle', 'failed', 'done', 'completed', 'complete', 'stopped', 'crashed', 'exited', 'finished', 'cancelled', 'canceled', 'killed', 'removed', 'blocked']);
 
 /** Background agents started from this repository: { id, sessionId, name, state, busy, ... }. */
 export function fluisterAgents() {

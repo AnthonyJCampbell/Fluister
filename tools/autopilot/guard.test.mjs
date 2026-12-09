@@ -160,3 +160,49 @@ test('unknown tools pass; missing autonomy file means the strictest level', () =
   assert.equal(decide({ tool_name: 'WebFetch', tool_input: { url: 'https://nodejs.org' } }, ctx()).decision, 'allow');
   assert.deepEqual(readAutonomy('Z:/does/not/exist.json'), { merge: 'none', pushToMain: false });
 });
+
+test('"claude" as a word is text; as a command it starts a session', () => {
+  const w = worker();
+  assert.equal(bash('git commit -q -m "S1d: start\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && git push -q -u origin HEAD', w), 'allow');
+  assert.equal(bash('grep -n "other Claude sessions" -B15 .claude/hooks/guard.mjs', w), 'allow');
+  assert.equal(bash("printf 'Co-Authored-By: %s Opus\\n' Claude > spikes/s1b/.commitmsg", w), 'allow');
+  assert.equal(bash('gh pr create --draft --title "S1d: x" --body "Built with Claude Code"', w), 'allow');
+  assert.equal(bash('git log --author=claude --oneline', w), 'allow');
+  assert.equal(bash('claude --bg "build S05"', w), 'deny');
+  assert.equal(bash('bash -c "claude -p hi"', w), 'deny');
+  assert.equal(bash('cmd /c claude -p hi', w), 'deny');
+  assert.equal(bash('echo hi | claude -p', w), 'deny');
+  assert.equal(bash('cd app; claude -p hi', w), 'deny');
+  assert.equal(bash('env FOO=1 claude -p hi', w), 'deny');
+  assert.equal(bash('npx claude -p hi', w), 'deny');
+  assert.equal(bash('git commit -m "$(claude -p msg)"', w), 'deny');
+  assert.equal(bash('git commit -m "`claude -p msg`"', w), 'deny');
+  assert.equal(ps("& 'C:\\Users\\u\\.local\\bin\\claude.exe' -p hi", w), 'deny');
+  assert.equal(bash('claude agents --json --all'), 'allow');
+  assert.equal(bash('bash -c "claude --dangerously-skip-permissions -p hi"'), 'deny');
+  assert.equal(bash('C:/Users/u/.local/bin/claude.exe mcp add x'), 'deny');
+});
+
+test("a background agent may write its own scratch folder, nobody else's", () => {
+  const w = worker({ sessionId: '3a9345d7-6b10-4aa0-876b-ec7608008094' });
+  assert.equal(file('Write', 'C:\\Users\\u\\.claude\\jobs\\3a9345d7\\tmp\\pr-body.md', w), 'allow');
+  assert.equal(file('Write', 'C:/Users/u/.claude/jobs/9952ff6d/tmp/msg.txt', w), 'deny');
+  assert.equal(file('Write', 'C:/Users/u/.claude/jobs/3a9345d7/state.json', w), 'deny');
+  assert.equal(file('Write', 'C:/Users/u/.claude/jobs/3a9345d7/tmp/../../../settings.json', w), 'deny');
+  assert.equal(file('Write', 'C:/Users/u/.claude/jobs/3a9345d7/tmp/x.md'), 'deny');
+});
+
+test('".." cannot walk out of an allowed folder', () => {
+  assert.equal(file('Write', 'C:/dev/fluister/../../Users/u/Desktop/x.txt'), 'deny');
+  assert.equal(file('Read', 'C:/dev/fluister/app/../../../Users/u/Documents/Private/x.md'), 'deny');
+  assert.equal(file('Write', 'C:/dev/fluister/app/../.claude/settings.json'), 'deny');
+  assert.equal(file('Write', 'C:/dev/fluister/app/../docs/x.md'), 'allow');
+});
+
+test('a redirect to the null device is not a write', () => {
+  assert.equal(bash('node tools/autopilot/launch.mjs status >/dev/null'), 'allow');
+  assert.equal(bash('node tools/autopilot/gate.mjs > /dev/null 2>&1'), 'allow');
+  assert.equal(ps('node tools/autopilot/gate.mjs > $null'), 'allow');
+  assert.equal(bash('node tools/autopilot/gate.mjs >/dev/null; echo {} > tools/autopilot/routing.json'), 'deny');
+  assert.equal(bash('echo x > tools/autopilot/routing.json'), 'deny');
+});
