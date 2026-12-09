@@ -173,6 +173,8 @@ export function settingsStoreSuite(
 export interface HistoryStoreHarness {
   /** A store over this harness's disk, with the given limit; a new instance each call. */
   open(limit: HistoryLimit): Promise<HistoryStore> | HistoryStore;
+  /** Optional: makes every write to the history file fail with this error (null: stop failing). */
+  failWrites?(error: 'disk_full' | 'io' | null): Promise<void> | void;
   cleanup?(): Promise<void> | void;
 }
 
@@ -272,6 +274,28 @@ export function historyStoreSuite(t: SuiteApi, create: () => Promise<HistoryStor
     );
 
     t.it(
+      'a failed write returns the error and leaves list() unchanged',
+      withHarness(async (h) => {
+        if (h.failWrites === undefined) return;
+        const s = await loaded(h);
+        if (!s.available()) return; // nothing is written without encryption
+        for (const n of [1, 2]) checkOk(await s.add(historyEntry(n)), `add(${n})`);
+        const before = s.list();
+        await h.failWrites('disk_full');
+        checkError(await s.add(historyEntry(3)), 'disk_full', 'add() with writes failing');
+        checkEqual(s.list(), before, 'list() after a failed add');
+        await h.failWrites('io');
+        checkError(await s.remove('id-1'), 'io', 'remove() with writes failing');
+        checkEqual(s.list(), before, 'list() after a failed remove');
+        checkError(await s.clear(), 'io', 'clear() with writes failing');
+        checkEqual(s.list(), before, 'list() after a failed clear');
+        await h.failWrites(null);
+        checkOk(await s.add(historyEntry(3)), 'add() once writes work again');
+        checkEqual(ids(s), ['id-3', 'id-2', 'id-1'], 'list() after recovery');
+      }),
+    );
+
+    t.it(
       'list() returns a copy',
       withHarness(async (h) => {
         const s = await loaded(h);
@@ -291,6 +315,10 @@ export interface ModelStoreHarness {
   downloadable: string;
   /** A built-in catalogue id. */
   builtIn: string;
+  /** Optional: makes the next download of `downloadable` end this way (the real store: a wrong hash, a full disk). */
+  failNextDownload?(outcome: 'hash_mismatch' | 'disk_full'): Promise<void> | void;
+  /** Optional: the `.part` files left on disk right now. */
+  partFiles?(): Promise<string[]> | string[];
   cleanup?(): Promise<void> | void;
 }
 
@@ -361,6 +389,28 @@ export function modelStoreSuite(t: SuiteApi, create: () => Promise<ModelStoreHar
         checkEqual(await h.store.isInstalled(h.downloadable), false, 'installed after cancel');
       }),
     );
+
+    for (const outcome of ['hash_mismatch', 'disk_full'] as const) {
+      t.it(
+        `a download that ends in ${outcome} leaves nothing installed and no .part file`,
+        withHarness(async (h) => {
+          if (h.failNextDownload === undefined) return;
+          await h.failNextDownload(outcome);
+          checkError(
+            await h.store.download(h.downloadable, { signal: signal(), onProgress: () => undefined }),
+            outcome,
+            `download() ending in ${outcome}`,
+          );
+          checkEqual(await h.store.isInstalled(h.downloadable), false, 'installed after the failure');
+          checkEqual(
+            (await h.store.installed()).some((m) => m.id === h.downloadable),
+            false,
+            'listed as installed after the failure',
+          );
+          if (h.partFiles !== undefined) checkEqual(await h.partFiles(), [], '.part files after the failure');
+        }),
+      );
+    }
 
     t.it(
       'downloads with rising progress that ends at 1, then deletes',

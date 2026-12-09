@@ -16,6 +16,7 @@ import {
   FakeSettingsStore,
   MemoryFileStore,
   newHistoryDisk,
+  newModelDisk,
   newSettingsDisk,
   toneFrame,
 } from './index';
@@ -58,15 +59,38 @@ settingsStoreSuite(t, () => {
 describe('history with encryption available', () => {
   historyStoreSuite(t, () => {
     const disk = newHistoryDisk(true);
-    return { open: (limit) => new FakeHistoryStore(disk, limit) };
+    return {
+      open: (limit) => new FakeHistoryStore(disk, limit),
+      failWrites: (error) => {
+        if (error === null) delete disk.failWrites;
+        else disk.failWrites = error;
+      },
+    };
   });
 });
 
 describe('history with encryption unavailable', () => {
   historyStoreSuite(t, () => {
     const disk = newHistoryDisk(false);
-    return { open: (limit) => new FakeHistoryStore(disk, limit) };
+    return {
+      open: (limit) => new FakeHistoryStore(disk, limit),
+      failWrites: (error) => {
+        if (error === null) delete disk.failWrites;
+        else disk.failWrites = error;
+      },
+    };
   });
 });
 
-modelStoreSuite(t, () => ({ store: new FakeModelStore(), downloadable: 'small-q5_1', builtIn: 'base-q5_1' }));
+modelStoreSuite(t, () => {
+  const disk = newModelDisk();
+  return {
+    store: new FakeModelStore(undefined, undefined, disk),
+    downloadable: 'small-q5_1',
+    builtIn: 'base-q5_1',
+    failNextDownload: (outcome) => {
+      disk.outcome.set('small-q5_1', outcome);
+    },
+    partFiles: () => [], // the fake never writes .part files
+  };
+});
