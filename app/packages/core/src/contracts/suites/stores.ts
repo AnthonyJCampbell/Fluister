@@ -11,6 +11,15 @@ import { check, checkEqual, checkError, checkOk, type SuiteApi } from './harness
 export interface SettingsStoreHarness {
   /** A store over this harness's disk; every call returns a new instance (a restart). */
   open(): Promise<SettingsStore> | SettingsStore;
+  /** Optional hooks; a suite case that needs a missing hook is skipped. */
+  /** Puts an unreadable settings file on the disk. */
+  plantCorrupt?(): Promise<void> | void;
+  /** Puts a settings file from a newer version on the disk. */
+  plantNewerVersion?(): Promise<void> | void;
+  /** Makes every write to the settings file fail with this error (null: stop failing). */
+  failWrites?(error: 'disk_full' | 'io' | null): Promise<void> | void;
+  /** A comparable picture of the settings file as it is on disk right now. */
+  diskSnapshot?(): Promise<string> | string;
   cleanup?(): Promise<void> | void;
 }
 
@@ -87,6 +96,56 @@ export function settingsStoreSuite(
         const copy = s.get();
         copy.speech.language = 'nl';
         checkEqual(s.get().speech.language, defaultSettings.speech.language, 'store changed through a returned object');
+      }),
+    );
+
+    t.it(
+      'a corrupt file loads as corrupt with the defaults',
+      withHarness(async (h) => {
+        if (h.plantCorrupt === undefined) return;
+        await h.plantCorrupt();
+        const s = await h.open();
+        const info = await s.load();
+        checkEqual(info.corrupt, true, 'corrupt');
+        checkEqual(info.newerVersion, false, 'newerVersion');
+        checkEqual(s.get(), defaultSettings, 'settings after a corrupt load');
+      }),
+    );
+
+    t.it(
+      'a newer-version file loads with the defaults and an update never changes the file',
+      withHarness(async (h) => {
+        if (h.plantNewerVersion === undefined) return;
+        await h.plantNewerVersion();
+        const before = await h.diskSnapshot?.();
+        const s = await h.open();
+        const info = await s.load();
+        checkEqual(info.newerVersion, true, 'newerVersion');
+        checkEqual(info.corrupt, false, 'corrupt');
+        checkEqual(s.get(), defaultSettings, 'settings after a newer-version load');
+        const next = checkOk(await s.update({ sounds: false }), 'update after a newer-version load');
+        checkEqual(next.sounds, false, 'in-memory change');
+        checkEqual(s.get().sounds, false, 'get() after update');
+        if (h.diskSnapshot !== undefined) checkEqual(await h.diskSnapshot(), before, 'file after update');
+      }),
+    );
+
+    t.it(
+      'a failed write returns the error and leaves get() unchanged',
+      withHarness(async (h) => {
+        if (h.failWrites === undefined) return;
+        const s = await loaded(h);
+        const before = s.get();
+        let heard = 0;
+        s.onChange(() => heard++);
+        for (const error of ['disk_full', 'io'] as const) {
+          await h.failWrites(error);
+          checkError(await s.update({ sounds: false }), error, `update() with writes failing (${error})`);
+          checkEqual(s.get(), before, `get() after a failed write (${error})`);
+        }
+        checkEqual(heard, 0, 'onChange calls after failed writes');
+        await h.failWrites(null);
+        checkOk(await s.update({ sounds: false }), 'update() once writes work again');
       }),
     );
 

@@ -39,7 +39,20 @@ recorderSuite(t, () => {
 
 settingsStoreSuite(t, () => {
   const disk = newSettingsDisk();
-  return { open: () => new FakeSettingsStore(disk) };
+  return {
+    open: () => new FakeSettingsStore(disk),
+    plantCorrupt: () => {
+      disk.corrupt = true;
+    },
+    plantNewerVersion: () => {
+      disk.newerVersion = true;
+    },
+    failWrites: (error) => {
+      if (error === null) delete disk.failWrites;
+      else disk.failWrites = error;
+    },
+    diskSnapshot: () => JSON.stringify({ saved: disk.saved, writes: disk.writes }),
+  };
 });
 
 describe('history with encryption available', () => {
