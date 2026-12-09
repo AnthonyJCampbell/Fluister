@@ -63,6 +63,10 @@ describe('Segmenter properties', () => {
             seg.advance(chunk, msToSamples(chunk[chunk.length - 1]!.atMs));
           }
           seg.advance([], total);
+          if (total === 0) {
+            expect(seg.cuts).toEqual([]); // nothing recorded: no segment at all
+            return;
+          }
           const bounds = [0, ...seg.cuts, total];
           let covered = 0;
           for (let i = 1; i < bounds.length; i++) {
