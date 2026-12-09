@@ -659,6 +659,32 @@ describe('§4.1 stale dictationId', () => {
     expect(h.logger.events('recording_started')).toEqual([]);
   });
 
+  it('a rejecting recorder.cancel on Esc is logged as internal, ends idle, and is not unhandled', async () => {
+    const h = setup();
+    await recording(h);
+    h.recorder.cancel = () => Promise.reject(new Error('cancel failed'));
+    expect(h.esc()).toBe(true);
+    await flush();
+    expect(h.m.state()).toBe('idle');
+    expect(h.logger.errors()).toEqual(['internal']);
+  });
+
+  it('a rejecting recorder.cancel on a stale start is logged as internal and ends idle', async () => {
+    const h = setup();
+    let resolveStart: (v: Awaited<ReturnType<typeof h.recorder.start>>) => void = () => undefined;
+    h.recorder.start = (id, device) => {
+      h.recorder.calls.push({ method: 'start', dictationId: id, device });
+      return new Promise((r) => (resolveStart = r));
+    };
+    h.m.dictateDown();
+    h.esc();
+    h.recorder.cancel = () => Promise.reject(new Error('cancel failed'));
+    resolveStart({ ok: true, value: { usedFallback: false, fallbackLabel: null } });
+    await flush();
+    expect(h.m.state()).toBe('idle');
+    expect(h.logger.errors()).toEqual(['internal']);
+  });
+
   it('a stale recorder start does not close the microphone of a newer recording', async () => {
     const h = setup();
     const pending: ((v: Awaited<ReturnType<typeof h.recorder.start>>) => void)[] = [];

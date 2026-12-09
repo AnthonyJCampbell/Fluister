@@ -206,7 +206,9 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
   ): void {
     if (!isCurrent(d.id, 'recording')) {
       // Cancelled before the microphone opened: close it again, unless another dictation is using it now.
-      if (r.ok && cur?.id !== d.id && state !== 'recording') void recorder.cancel();
+      if (r.ok && cur?.id !== d.id && state !== 'recording') {
+        recorder.cancel().catch((err: unknown) => logger.error('internal', err));
+      }
       return ignore('recorderStarted', true);
     }
     if (!r.ok) {
@@ -279,7 +281,7 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
   /** recording → idle without transcribing: the microphone closes and the audio is dropped. */
   function cancelRecording(d: Dictation, reason: CancelReason): void {
     clearTimers(d);
-    void recorder.cancel();
+    recorder.cancel().catch((err: unknown) => logger.error('internal', err));
     transcriber.abort();
     logger.event('recording_stopped', {
       dictationId: d.id,
