@@ -214,6 +214,23 @@ describe('FakeRecorder', () => {
     expect(await rec.listDevices()).toEqual([{ id: 'default', label: 'Fake microphone' }]);
   });
 
+  it('stop after loseMic returns the audio so far; without frames it is no_audio', async () => {
+    const rec = new FakeRecorder();
+    await rec.start('d1', { id: null, label: null });
+    for (let i = 0; i < 10; i++) rec.feed(toneFrame(100, 8000));
+    rec.loseMic();
+    const stopped = await rec.stop();
+    expect(stopped.ok).toBe(true);
+    if (stopped.ok) {
+      expect(stopped.value.durationMs).toBeCloseTo(1000, 0);
+      expect(stopped.value.peakDbfs).toBeCloseTo(-12.25, 1);
+    }
+    expect(await rec.stop()).toEqual({ ok: false, error: 'no_audio' });
+    await rec.start('d2', { id: null, label: null });
+    rec.loseMic();
+    expect(await rec.stop()).toEqual({ ok: false, error: 'no_audio' });
+  });
+
   it('levels are peak dBFS', async () => {
     const rec = new FakeRecorder();
     const levels: number[] = [];

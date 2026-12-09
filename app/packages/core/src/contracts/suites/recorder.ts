@@ -7,6 +7,8 @@ export interface RecorderHarness {
   recorder: Recorder;
   /** Makes the recorder deliver about `ms` of audio, then resolves once those frames have been delivered. */
   produce(ms: number): Promise<void>;
+  /** Simulates the microphone disconnecting mid-recording (the fake: loseMic()). Omit if the harness cannot. */
+  loseMic?(): Promise<void> | void;
   cleanup?(): Promise<void> | void;
 }
 
@@ -92,6 +94,18 @@ export function recorderSuite(t: SuiteApi, create: () => Promise<RecorderHarness
         await h.produce(200);
         await h.recorder.stop();
         checkEqual(frames, 0, 'frames to an unsubscribed listener');
+      }),
+    );
+
+    t.it(
+      'stop after the microphone is lost returns the audio recorded so far',
+      withRecorder(async (h) => {
+        if (h.loseMic === undefined) return;
+        checkOk(await h.recorder.start('contract-7', DEVICE), 'start()');
+        await h.produce(500);
+        await h.loseMic();
+        const stopped = checkOk(await h.recorder.stop(), 'stop() after loseMic');
+        check(Math.abs(stopped.durationMs - 500) <= 150, `durationMs ${stopped.durationMs} for 500 ms`);
       }),
     );
 

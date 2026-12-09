@@ -71,9 +71,12 @@ export class FakeRecorder implements Recorder {
 
   async stop(): Promise<Result<{ durationMs: number; peakDbfs: number }, 'no_audio'>> {
     this.calls.push({ method: 'stop' });
-    const had = this.recording ? this.samples : 0;
+    // After loseMic() the samples recorded so far are kept, so stop() still returns them.
+    const had = this.samples;
     const peak = this.peak;
     this.halt();
+    this.samples = 0;
+    this.peak = 0;
     if (had === 0) return { ok: false, error: 'no_audio' };
     return { ok: true, value: { durationMs: had / SAMPLES_PER_MS, peakDbfs: toDbfs(peak) } };
   }
@@ -81,6 +84,8 @@ export class FakeRecorder implements Recorder {
   async cancel(): Promise<void> {
     this.calls.push({ method: 'cancel' });
     this.halt();
+    this.samples = 0;
+    this.peak = 0;
   }
 
   /** Delivers one frame as the real recorder would (ignored when not recording). */

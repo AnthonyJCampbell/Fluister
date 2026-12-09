@@ -30,6 +30,7 @@ recorderSuite(t, () => {
   const recorder = new FakeRecorder();
   return {
     recorder,
+    loseMic: () => recorder.loseMic(),
     produce: async (ms) => {
       for (let done = 0; done < ms; done += 100) recorder.feed(toneFrame(100, 8000));
     },
