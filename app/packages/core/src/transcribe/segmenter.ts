@@ -97,6 +97,11 @@ export class Segmenter {
     return overlap(this.regions(), from, to);
   }
 
+  /** Like `speechIn`, but only regions the VAD has ended (an open region may still end earlier than the position). */
+  closedSpeechIn(from: number, to: number): number {
+    return overlap(this.closed, from, to);
+  }
+
   private checkUntil(t: number, made: number[]): void {
     if (!this.live) return;
     for (;;) {

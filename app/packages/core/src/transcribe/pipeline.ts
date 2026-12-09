@@ -7,7 +7,7 @@ import type { Clock, Logger, Transcriber, Vad, VadStream } from '../contracts/po
 import type { Language, Result } from '../contracts/types';
 import { PIPELINE } from '../settings/defaults';
 import { msToSamples, padRegions, peakDbfs, SampleBuffer, samplesToMs, shortenSilences, quietestCut } from './audio';
-import { SerialQueue, type QueueEvents } from './queue';
+import { SerialQueue, type QueueEvents, type QueueTask } from './queue';
 import { Segmenter } from './segmenter';
 
 export type PipelineParams = { [K in keyof typeof PIPELINE]: number };
@@ -81,6 +81,9 @@ class Session {
   readonly segmenter: Segmenter;
   readonly queue: SerialQueue<SegmentResult>;
   readonly jobs: Job[] = [];
+  /** Live jobs held back until the recording so far passes the pre-checks (step 4). */
+  readonly held: QueueTask<SegmentResult>[] = [];
+  released = false;
   readonly cancel = new AbortController();
   stream: VadStream | null = null;
   /** Resolves when the VAD stream is ready (or failed, or there is none). */
@@ -211,6 +214,7 @@ class Pipeline implements Transcriber {
     if (peakDbfs(s.buffer.peak) < this.p.silencePeakDbfs || (speechMs ?? audioMs) < this.p.minSpeechMs) {
       return { ok: false, error: 'no_speech' };
     }
+    this.release(s);
 
     // The tail (live) or the whole recording (live off).
     const padded = padRegions(speech, msToSamples(this.p.vadPaddingMs), total);
@@ -268,6 +272,24 @@ class Pipeline implements Transcriber {
       this.enqueue(s, from, cut);
       from = cut;
     }
+    if (!s.released && this.passesPreChecks(s)) this.release(s);
+  }
+
+  /**
+   * Both values only grow while recording, so once true this stays true. Only speech the VAD has ended counts: an
+   * open region runs to the current position and may still shrink to its real end.
+   */
+  private passesPreChecks(s: Session): boolean {
+    return (
+      peakDbfs(s.buffer.peak) >= this.p.silencePeakDbfs &&
+      samplesToMs(s.segmenter.closedSpeechIn(0, s.buffer.length)) >= this.p.minSpeechMs
+    );
+  }
+
+  /** The recording passed the pre-checks: start the held live jobs, in order. */
+  private release(s: Session): void {
+    s.released = true;
+    for (const task of s.held.splice(0)) s.queue.add(task);
   }
 
   /** Queues `[from, to)` as a segment unless it holds no speech (silence makes engines invent text). */
@@ -281,7 +303,7 @@ class Pipeline implements Transcriber {
     s.jobs.push({ index, samples });
     s.jobProgress[index] = 0;
     const timeoutMs = this.timeoutFor(samples.length);
-    s.queue.add({
+    const task: QueueTask<SegmentResult> = {
       timeoutMs,
       run: async (signal, progress) => {
         const t0 = this.deps.clock.now();
@@ -294,7 +316,9 @@ class Pipeline implements Transcriber {
           value: { transcript: r.value, audioSamples: samples.length, engineMs: this.deps.clock.now() - t0 },
         };
       },
-    });
+    };
+    if (s.released) s.queue.add(task);
+    else s.held.push(task);
   }
 
   /** One segment, with the auto-language rerun (step 6). */
