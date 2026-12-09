@@ -53,8 +53,11 @@ export async function downloadEntry(
       });
       if (!res.ok) return await fail('download_failed');
       const hash = hasher.sha256();
+      let received = 0;
       for await (const chunk of res.value) {
         if (opts.signal.aborted) return await fail('cancelled');
+        received += chunk.length;
+        if (received > file.size) return await fail('hash_mismatch');
         hash.update(chunk);
         await files.append(part, chunk);
       }

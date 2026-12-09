@@ -58,6 +58,20 @@ describe('downloadEntry', () => {
     expect((await run(deps)).res).toEqual({ ok: false, error: 'hash_mismatch' });
     expect(files.paths()).toEqual([]);
   });
+  it('a body larger than the pinned size → hash_mismatch, and the .part never exceeds the size', async () => {
+    const { files, http, deps } = setup();
+    http.route('https://x.example/b', { body: enc('b'.repeat(5000)), chunkSize: 100 });
+    let largest = 0;
+    const append = files.append.bind(files);
+    files.append = async (path, data) => {
+      await append(path, data);
+      if (path.endsWith('tokens.txt.part')) largest = Math.max(largest, (await files.size(path)) ?? 0);
+    };
+    expect((await run(deps)).res).toEqual({ ok: false, error: 'hash_mismatch' });
+    expect(files.paths()).toEqual([]);
+    expect(largest).toBeGreaterThan(0);
+    expect(largest).toBeLessThanOrEqual(B.length);
+  });
   it.each(['network', 'http_status', 'redirect_not_https'] as const)('http %s → download_failed', async (error) => {
     const { files, http, deps } = setup();
     http.route('https://x.example/a', { error });
