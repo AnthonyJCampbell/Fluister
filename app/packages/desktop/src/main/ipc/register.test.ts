@@ -138,7 +138,7 @@ describe('registerDomain', () => {
       isOurs,
       {
         get: () => {
-          throw new Error('SECRET C:\Users\someone\file');
+          throw new Error('SECRET C://Users/someone/file');
         },
       },
       (e) => refused.push(e),
