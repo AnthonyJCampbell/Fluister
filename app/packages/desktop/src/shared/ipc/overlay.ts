@@ -22,7 +22,7 @@ export type OverlayView = z.infer<typeof overlayView>;
 export const overlayChannels = {
   view: event('overlay:view', overlayView),
   /** Waveform input while recording, at most 30 per second. */
-  level: event('overlay:level', z.strictObject({ peakDbfs: z.number().max(0) })),
+  level: event('overlay:level', z.strictObject({ peakDbfs: z.union([z.number().max(0), z.literal(-Infinity)]) })),
   /** The overlay page has loaded and listens. */
   ready: send('overlay:ready', none),
 } as const;

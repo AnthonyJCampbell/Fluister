@@ -72,6 +72,20 @@ describe('IPC channels', () => {
     ).toBe(false);
   });
 
+  it('silence is -Infinity dBFS: recorder:stopped, recorder:level and overlay:level accept it', () => {
+    const { stopped, level } = domains.recorder;
+    expect(
+      stopped.payload.safeParse({
+        dictationId: 'd',
+        result: { ok: true, value: { durationMs: 10, peakDbfs: -Infinity } },
+      }).success,
+    ).toBe(true);
+    expect(level.payload.safeParse({ dictationId: 'd', peakDbfs: -Infinity }).success).toBe(true);
+    expect(domains.overlay.level.payload.safeParse({ peakDbfs: -Infinity }).success).toBe(true);
+    expect(level.payload.safeParse({ dictationId: 'd', peakDbfs: Infinity }).success).toBe(false);
+    expect(level.payload.safeParse({ dictationId: 'd', peakDbfs: Number.NaN }).success).toBe(false);
+  });
+
   it('overlay: messages are codes from §5.7', () => {
     const view = domains.overlay.view;
     expect(view.payload.safeParse({ kind: 'message', code: 'no_speech' }).success).toBe(true);

@@ -31,7 +31,10 @@ export const recorderChannels = {
   ),
   firstFrame: send('recorder:firstFrame', z.strictObject({ dictationId })),
   frames: send('recorder:frames', z.strictObject({ dictationId, samples: pcmFrame })),
-  level: send('recorder:level', z.strictObject({ dictationId, peakDbfs: z.number().max(0) })),
+  level: send(
+    'recorder:level',
+    z.strictObject({ dictationId, peakDbfs: z.union([z.number().max(0), z.literal(-Infinity)]) }),
+  ),
   lost: send('recorder:lost', z.strictObject({ dictationId })),
   stopped: send(
     'recorder:stopped',
@@ -40,7 +43,10 @@ export const recorderChannels = {
       result: z.discriminatedUnion('ok', [
         z.strictObject({
           ok: z.literal(true),
-          value: z.strictObject({ durationMs: z.number().nonnegative(), peakDbfs: z.number().max(0) }),
+          value: z.strictObject({
+            durationMs: z.number().nonnegative(),
+            peakDbfs: z.union([z.number().max(0), z.literal(-Infinity)]),
+          }),
         }),
         z.strictObject({ ok: z.literal(false), error: z.literal('no_audio') }),
       ]),
