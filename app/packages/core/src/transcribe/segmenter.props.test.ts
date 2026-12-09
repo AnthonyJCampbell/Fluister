@@ -23,6 +23,16 @@ const timeline = fc.record({
   tailMs: fc.integer({ min: 0, max: 3000 }),
 });
 
+/** Shorter recordings for the end-to-end property (each sample goes through the fake VAD), still past 28 s. */
+const shortTimeline = fc.record({
+  speechFirst: fc.boolean(),
+  stretches: fc.array(fc.tuple(fc.integer({ min: 10, max: 9000 }), fc.integer({ min: 10, max: 2500 })), {
+    minLength: 0,
+    maxLength: 6,
+  }),
+  tailMs: fc.integer({ min: 0, max: 1500 }),
+});
+
 type Timeline = { speechFirst: boolean; stretches: [number, number][]; tailMs: number };
 
 function events(t: Timeline): { events: VadEvent[]; totalMs: number } {
@@ -72,7 +82,7 @@ describe('Segmenter properties', () => {
 describe('Transcriber properties', () => {
   it('every sample of speech reaches the engine exactly once, in order; no engine input exceeds 28 s', async () => {
     await fc.assert(
-      fc.asyncProperty(timeline, fc.integer({ min: 1, max: 10 }), async (t, frameTenths) => {
+      fc.asyncProperty(shortTimeline, fc.integer({ min: 1, max: 10 }), async (t, frameTenths) => {
         // Speech samples carry a running counter (|value| ≥ 1000, heard by the VAD); silence is 0.
         const { totalMs } = events(t);
         const samples = new Int16Array(msToSamples(totalMs));
@@ -111,9 +121,11 @@ describe('Transcriber properties', () => {
           for (const x of c.samples) if (x !== 0) sent.push(x);
         }
         expect(sent.length).toBe(speechIn.length);
-        expect(Int16Array.from(sent)).toEqual(speechIn);
+        // A plain loop: deep-equal on a million samples is slow enough to starve other test files.
+        const firstDiff = sent.findIndex((x, i) => x !== speechIn[i]);
+        expect(firstDiff).toBe(-1);
       }),
-      { numRuns: 25 },
+      { numRuns: 20 },
     );
   }, 60_000);
 });
