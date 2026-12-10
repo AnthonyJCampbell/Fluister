@@ -149,6 +149,16 @@ Sonnet for the rest; AUTOPILOT.md §5).
   (fast-check: no sample lost or duplicated across segments; no segment over 28 s). Coverage ≥ 90/85.
 - **Where:** cloud. **Needs:** S3. **~3 h.**
 
+### S30b. Always segment (D21)
+- **Owns:** `core/src/transcribe/**`.
+- **Goal:** §4.4.2 rule 3 as amended by D21: with live segmentation off, cut the recording at release with the same
+  rules as live and transcribe the segments in order (no longer the whole recording in one piece); with VAD off,
+  cut only by the 28 s rule at the quietest 100 ms of raw audio level. Remove the "silences shortened to 1 s" path.
+- **Done when:** `pipeline.test.ts` updated: live off sends more than one engine call for the long fixture and
+  the same segments as live on; VAD off cuts a 70 s recording into segments of at most 28 s; no sample lost or
+  duplicated (`segmenter.props.test.ts` extended to VAD off). Coverage stays ≥ 90/85.
+- **Where:** cloud. **Needs:** S30. **~1 h.** **Review:** light.
+
 ### S7. Text formatter
 - **Owns:** `core/src/text/format/**`.
 - **Done when:** `format.table.test.ts` (≥ 40 cases incl. URLs, emails, versions, abbreviations, Dutch commands,
@@ -336,7 +346,7 @@ Push as wide as the dependency graph and the laptop allow.
 | bench | S1a bench, S1b checklist | other local agents paused; Anthony ~45 min |
 | 1 | S3 | the auditor checks the contracts against §3.3; Anthony sees only deviations |
 | 2 | S4, S5, S6, S7, S8, S9, S10, S30, then S16a | as wide as capacity allows; S16a after S6 and S30 |
-| 3 | S12, S13, S14, then S17, S24, S11 | local, three at a time; critical ones first |
+| 3 | S30b, S12, S13, S14, then S17, S24, S11 | local, three at a time; critical ones first |
 | 4 | S16 | the first working app |
 | 5 | S15, S18, S22, S23, S25, S27 | S22, S23, S25 wait for S18 |
 | 6 | S19, S20, S21, S26, S28 | |
