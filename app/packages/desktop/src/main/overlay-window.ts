@@ -73,6 +73,15 @@ export function createOverlay(ctx: WindowContext, deps: OverlayDeps): Overlay {
   /** Where the pointer was when this dictation started (§5.2): the pill stays on that display. */
   let anchor = screen.getCursorScreenPoint();
   let shown: OverlayView['kind'] = 'hidden';
+  /** From the start of a dictation until the tick after idle: its messages stay where its recording was. */
+  let inDictation = false;
+  let dictation = 0;
+
+  function startDictation(): void {
+    anchor = screen.getCursorScreenPoint();
+    inDictation = true;
+    dictation += 1;
+  }
 
   function place(view: OverlayView): boolean {
     const position = deps.position();
@@ -87,12 +96,20 @@ export function createOverlay(ctx: WindowContext, deps: OverlayDeps): Overlay {
 
   const model = createOverlayModel(deps.clock ?? realClock, (view) => {
     if (win.isDestroyed()) return;
-    if (shown === 'hidden' || (view.kind === 'recording' && shown !== 'recording')) {
-      anchor = screen.getCursorScreenPoint();
+    // A recording nobody announced with begin() starts a dictation; a message outside one is on its own.
+    if (!inDictation) {
+      if (view.kind === 'recording') startDictation();
+      else if (view.kind === 'message') anchor = screen.getCursorScreenPoint();
+      else if (view.kind === 'writing') inDictation = true;
     }
     shown = view.kind;
     emit(win.webContents, overlayChannels.view, view);
-    if (!place(view)) {
+    if (view.kind === 'hidden') {
+      // The machine goes idle and then sends the end message in the same tick: wait for it before hiding.
+      setImmediate(() => {
+        if (!win.isDestroyed() && shown === 'hidden') win.hide();
+      });
+    } else if (!place(view)) {
       win.hide();
     } else if (!win.isVisible()) {
       win.setAlwaysOnTop(true, 'screen-saver');
@@ -117,9 +134,18 @@ export function createOverlay(ctx: WindowContext, deps: OverlayDeps): Overlay {
 
   return {
     window: win,
-    begin: () => model.begin(),
+    begin() {
+      startDictation();
+      model.begin();
+    },
     show: (view, showMs) => model.show(view, showMs),
-    idle: () => model.idle(),
+    idle() {
+      model.idle();
+      const ended = dictation;
+      setImmediate(() => {
+        if (dictation === ended) inDictation = false;
+      });
+    },
     level(peakDbfs) {
       if (!win.isDestroyed() && shown === 'recording') emit(win.webContents, overlayChannels.level, { peakDbfs });
     },
