@@ -68,6 +68,23 @@ async function start(options: Options = {}) {
   };
 }
 
+describe('a model that is installed but does not load', () => {
+  it('shows engine_failed at start-up and after the next dictation, never model_missing', async () => {
+    const t = await start({ arrange: (f) => (f.engine.loadError = 'model_invalid') });
+    expect(t.names()).toEqual(['engine_failed']);
+    expect(t.logger.events('engine_selftest').map((e) => e.fields['ok'])).toEqual([false]);
+    expect(t.logger.errors()).toContain('model_invalid');
+
+    await t.press();
+    await t.advance(1000);
+    await t.press();
+    await t.advance(500);
+    expect(t.names().at(-1)).toBe('engine_failed');
+    expect(t.names()).not.toContain('model_missing');
+    await t.app.quit();
+  });
+});
+
 describe('overlay: a base view under a timed message', () => {
   it('shows Writing again when busy expires and the engine is still working', async () => {
     const t = await start({ arrange: (f) => (f.engine.hang = true) });

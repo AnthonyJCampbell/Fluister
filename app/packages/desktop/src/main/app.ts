@@ -77,20 +77,18 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
   const overlay = createOverlayDriver(deps.overlay, clock);
   const modelId = deps.settings.get().speech.model;
   const model = await deps.findModel(modelId);
-  let modelReady = false;
   if (model !== null) {
     const load = await engine.load(model);
-    if (load.ok) {
-      const test = await engine.selfTest();
-      logger.event('engine_selftest', {
-        ok: test.ok,
-        cpuVariant: test.ok ? test.value.cpuVariant : null,
-        ms: test.ok ? test.value.ms : null,
-      });
-      modelReady = test.ok;
-      if (!test.ok) logger.error(test.error);
-    } else {
-      logger.error(load.error);
+    const test = load.ok ? await engine.selfTest() : load;
+    logger.event('engine_selftest', {
+      ok: test.ok,
+      cpuVariant: test.ok ? test.value.cpuVariant : null,
+      ms: test.ok ? test.value.ms : null,
+    });
+    // §4.4.3/§4.4.4: a failure shows engine_failed. The model is installed, so it is never model_missing.
+    if (!test.ok) {
+      logger.error(test.error);
+      overlay.message({ kind: 'message', code: 'engine_failed' }, DICTATION_TIMING.errorShowMs);
     }
   }
 
@@ -123,7 +121,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
     logger,
     history: deps.history,
     settings: () => deps.settings.get(),
-    hasModel: () => modelReady,
+    hasModel: () => model !== null,
     newId: deps.newId,
     emit: (effect) => onEffect(effect),
   });
