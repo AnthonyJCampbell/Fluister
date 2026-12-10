@@ -21,7 +21,8 @@ SPEC §3.7 fuses on, all windows sandboxed, SPEC §3.7 CSP on every page, render
 | `s1b-auto-2026-12-10T10-46-25-268Z.jsonl` | Anthony, CHECKLIST 0b (`npm run auto` from his own terminal) |
 | `s1b-manual-2026-12-10T10-50-21-709Z.jsonl` | Anthony, CHECKLIST steps 1–13 (manual mode, 514 lines) |
 
-**Status legend:** ✅ verified on this laptop · ❌ failed · ⚠️ finding that changes a later slice.
+**Status legend:** ✅ verified on this laptop · ❌ failed · ⚠️ finding that changes a later slice ·
+👁 seen by Anthony and recorded in his PR #40 comment, **not in the logs** (a row can have both: logged part and seen part).
 **A/B/C** = builder runs; **M** = Anthony's manual log; "step n" = CHECKLIST step.
 
 How Anthony's run departed from the checklist (from his PR comment): Word is not installed, so Google Docs in Firefox
@@ -52,35 +53,35 @@ version pinned").
 |---|---|---|---|
 | `globalShortcut` registers Ctrl+Shift+Space, Ctrl+Alt+Space, Ctrl+Shift+F12 | `true` for all three in A/B/C and in Anthony's 0b. Ctrl+Shift+F12 is unusable on this laptop: F12 is its sleep key (step 1). | `auto.shortcut_register` | ✅ |
 | `in_use` when another app holds the combo | a second process holding the combos (`holder.registered` all `true`) makes `register` return **`false`** for all three; after it exits, `true` again | `auto.in_use`, `auto.after_holder_exit` | ✅ |
-| ⚠️ Another app reacting to the same combo | Handy, set to Ctrl+Shift+Space, fired alongside the spike although `RegisterHotKey` consumed the combo (it reads keys through a low-level keyboard hook) (step 1, Anthony's comment) | M | ✅ observed |
-| Combo consumed | own window: textarea empty after Ctrl+Shift+Space + 5 repeats (A/B/C). Google Docs: nothing appears for Ctrl+Shift+Space and Ctrl+Alt+Space (step 1). Word itself: not available. | `auto.keys.padLength: 0`; M `shortcut.down` | ✅ |
+| ⚠️ Another app reacting to the same combo | Handy, set to Ctrl+Shift+Space, fired alongside the spike although `RegisterHotKey` consumed the combo (it reads keys through a low-level keyboard hook) (step 1) | PR #40 comment | 👁 |
+| Combo consumed | own window: textarea empty after Ctrl+Shift+Space + 5 repeats (A/B/C). Google Docs: nothing appears for Ctrl+Shift+Space and Ctrl+Alt+Space (step 1). Word itself: not available. | `auto.keys.padLength: 0`; M `shortcut.down`; nothing in Docs: PR #40 comment | ✅ own window · 👁 Docs |
 | Key-down latency | shortcut callback 26 / 52 / 25 ms after the injected key-down | `auto.keys.shortcutFiredMs` | ✅ |
 | Auto-repeat | `globalShortcut` **fires again for every repeated key-down**: 5 of 5 in A/B/C; 102 and 55 repeats in 3.7 s and 2.2 s holds (step 2). Repeats must be dropped (SPEC §4.2 says so). | `shortcut.repeat`, `repeatsWhileHeld` | ✅ |
-| Key-up polling (`GetAsyncKeyState`, 30 ms) | physical keys: release order seen as it happened (`released: ["CONTROL"]` after 3688 ms, `["SPACE"]` after 2241 ms; step 2). With Ctrl released first, the still-held Space typed spaces into the app (step 2). Toggle taps: `released: ["SPACE"]` after 100–342 ms. | M `keyup.detected` | ✅ · hold mode only |
+| Key-up polling (`GetAsyncKeyState`, 30 ms) | physical keys: release order seen as it happened (`released: ["CONTROL"]` after 3688 ms, `["SPACE"]` after 2241 ms; step 2). With Ctrl released first, the still-held Space typed spaces into the app (step 2). Toggle taps: `released: ["SPACE"]` after 100–342 ms. | M `keyup.detected`; spaces in the app: PR #40 comment | ✅ · 👁 typed spaces · hold mode only |
 | ⚠️ Key-up with an elevated window in front | `GetAsyncKeyState` reports **no keys down** while an elevated window is in front (`keysDown: []`), so "released" fires 30–39 ms after key-down. Toggle works (the shortcut itself arrives, `fgElevated: true`); hold mode would stop at once. | M `shortcut.down`, `keyup.detected` (step 3) | ✅ |
 | Esc while holding Ctrl+Shift | `Control+Shift+Escape` **cannot be registered** (`false`); Windows keeps it. `Escape` and `Control+Alt+Escape` register. | `auto.extra_register` | ✅ |
-| Esc in toggle mode | from Google Docs: `esc.pressed`, then `rec.cancelled` (step 4). On a first try with the elevated Notepad / Task Manager in front, Esc did not reach the spike at all (cause unknown). | M `esc.pressed`, `rec.cancelled` | ✅ · ⚠️ elevated front window |
-| SendInput Ctrl+V ×20, full SPEC §4.7 cycle | own textarea **20/20 exact** in A and B (in C another window came to the front after 2 pastes and the foreground check skipped the other 18). Notepad, Firefox address bar, Google Docs, Windows Terminal: **20/20** each; the user's clipboard was back afterwards (step 5). | `auto.paste_result`; M 124 non-elevated `paste`, all `restored: written` | ✅ |
-| ⚠️ Paste into an elevated window | elevated Notepad: nothing arrives, yet every `SendInput` returns `sent: 4`, `sendErr: 0` (20 pastes). The failure is silent, so the `target_elevated` check before pasting is the only protection. | M 20 `paste` with `fgElevated: true` | ✅ |
+| Esc in toggle mode | from Google Docs: `esc.pressed`, then `rec.cancelled` (step 4). On a first try with the elevated Notepad / Task Manager in front, Esc did not reach the spike at all (cause unknown). | M `esc.pressed`, `rec.cancelled`; which window was in front: PR #40 comment | ✅ · 👁 ⚠️ elevated front window |
+| SendInput Ctrl+V ×20, full SPEC §4.7 cycle | own textarea **20/20 exact** in A and B (in C another window came to the front after 2 pastes and the foreground check skipped the other 18). Notepad, Firefox address bar, Google Docs, Windows Terminal: **20/20** each; the user's clipboard was back afterwards (step 5). | `auto.paste_result`; M 124 non-elevated `paste`, all `restored: written`; arrival in other apps and the clipboard being back: PR #40 comment | ✅ own window and sends · 👁 arrival |
+| ⚠️ Paste into an elevated window | elevated Notepad: nothing arrives, yet every `SendInput` returns `sent: 4`, `sendErr: 0` (20 pastes). The failure is silent, so the `target_elevated` check before pasting is the only protection. | M 20 `paste` with `fgElevated: true`; nothing arriving: PR #40 comment | ✅ sends · 👁 nothing arrives |
 | Ctrl+V while Shift is held | Chromium textarea: text arrives (A/B). Other apps: not tried (hold mode only; step 6). | `auto.paste_variant shiftHeld` | ✅ own window |
-| Shift+Insert | ⚠️ arrives **only** when Insert is sent with `KEYEVENTF_EXTENDEDKEY`; without it Windows treats it as numpad 0 (A/B). With the flag it pastes in Notepad, Google Docs and Firefox (step 6). | `auto.paste_variant shiftInsert` / `shiftInsertNoExt`; M | ✅ |
-| `KEYEVENTF_UNICODE` "één ideeën café" | exact in the own window (A/B), Notepad, Google Docs, Firefox. ❌ **Windows Terminal: nothing appears**, although `SendInput` reports `sent: 30` and the Terminal is not elevated (step 7). | `auto.unicode_result`; M `type.unicode` ×4 | ✅ · ❌ Terminal |
+| Shift+Insert | ⚠️ arrives **only** when Insert is sent with `KEYEVENTF_EXTENDEDKEY`; without it Windows treats it as numpad 0 (A/B). With the flag it pastes in Notepad, Google Docs and Firefox (step 6). | `auto.paste_variant shiftInsert` / `shiftInsertNoExt`; other apps: PR #40 comment | ✅ own window · 👁 other apps |
+| `KEYEVENTF_UNICODE` "één ideeën café" | exact in the own window (A/B), Notepad, Google Docs, Firefox. ❌ **Windows Terminal: nothing appears**, although `SendInput` reports `sent: 30` and the Terminal is not elevated (step 7). | `auto.unicode_result`; M `type.unicode` ×4; what appeared in other apps: PR #40 comment | ✅ own window · 👁 other apps · 👁 ❌ Terminal |
 | Clipboard API in Electron 45 | the old sync calls (`readHTML`, `readRTF`, `readImage`, `writeBuffer`, `readBuffer`, `availableFormats`) **no longer exist**; the API is async: `read`, `write`, `has`, `readText`, `writeText`, `clear` with `ClipboardItem` | `env.legacyClipboardApi: []` | ✅ |
-| Atomic write with the three opt-out formats via `electron application/osclipboard;format="…"` | one `clipboard.write([new ClipboardItem({'text/plain': text, <3 raw formats>: Blob(DWORD 0)})])` puts all of them on the clipboard together; each reads back as 4 bytes, value 0. Win+V history showed **no** S1b item after the opt-out write and 20 pastes (step 9). | `clipboard.roundtrip.optOut`; M `clipboard.optout_write` | ✅ |
+| Atomic write with the three opt-out formats via `electron application/osclipboard;format="…"` | one `clipboard.write([new ClipboardItem({'text/plain': text, <3 raw formats>: Blob(DWORD 0)})])` puts all of them on the clipboard together; each reads back as 4 bytes, value 0. Win+V history showed **no** S1b item after the opt-out write and 20 pastes (step 9). | `clipboard.roundtrip.optOut`; M `clipboard.optout_write`; Win+V history: PR #40 comment | ✅ formats · 👁 history |
 | Snapshot/restore, content seeded by the spike (text, HTML, RTF, PNG, file list) | **identical bytes** for every watched raw format, nothing missing (A/B/C). A file list reads back as `text/uri-list` + raw `Preferred DropEffect`; writing those back recreates `CF_HDROP`. | `clipboard.roundtrip` | ✅ |
-| ⚠️ Snapshot/restore, real content (step 8) | every case **pastes correctly afterwards** (formatted Docs text into Docs, a Firefox image into Docs, two copied files, a cut file which then **moved**), but the bytes are not always identical: `HTML Format` changed (Docs text, 1 of 2 copies; the image), `PNG`, `CF_DIB`, `CF_DIBV5` changed (image); missing after restore: `application/x-moz-nativeimage` (image), `FileContents`, `FileNameW` (files). Unchanged: `CF_UNICODETEXT`, `CF_HDROP`, `Preferred DropEffect`, `Shell IDList Array`. Likely cause (not verified): Electron rewrites the HTML header and re-encodes images, and only reads formats it can name. | M `clipboard.roundtrip` ×5 | ✅ pastes · ⚠️ bytes |
+| ⚠️ Snapshot/restore, real content (step 8) | every case **pastes correctly afterwards** (formatted Docs text into Docs, a Firefox image into Docs, two copied files, a cut file which then **moved**), but the bytes are not always identical: `HTML Format` changed (Docs text, 1 of 2 copies; the image), `PNG`, `CF_DIB`, `CF_DIBV5` changed (image); missing after restore: `application/x-moz-nativeimage` (image), `FileContents`, `FileNameW` (files). Unchanged: `CF_UNICODETEXT`, `CF_HDROP`, `Preferred DropEffect`, `Shell IDList Array`. Likely cause (not verified): Electron rewrites the HTML header and re-encodes images, and only reads formats it can name. | M `clipboard.roundtrip` ×5; what pasted afterwards: PR #40 comment | 👁 pastes · ⚠️ bytes |
 | Snapshot and write time | snapshot 1–6 ms (12 once), write 1–6 ms, with an empty clipboard (A/B/C) | `paste.snapshotMs`, `writeMs` | ✅ |
 | `GetClipboardSequenceNumber` | changes on every write; unchanged after a paste, so restore runs | `seqChangedByWrite: true`, `seqChangedAfterPaste: false` | ✅ |
 | Foreground window and elevation via koffi | `GetForegroundWindow` + `OpenProcess(QUERY_LIMITED)` + `OpenProcessToken` + `TokenElevation` report `true` for the elevated Notepad and `false` otherwise; the spike itself is not elevated | `paste.fgElevated`, `env.selfElevated: false` | ✅ |
 | ⚠️ Session lock detection | `powerMonitor` events all fire: per cycle `lock-screen` and `unlock-screen` **twice**, `suspend` and `resume` **once** (step 10; all 3 cycles were sleep/wake). The input desktop cannot be opened at the moment of locking (`err: 5`), but reads `Default` again 2 s later while still locked: use the `powerMonitor` events, not the desktop name, as the lock signal. The shortcut re-registered on `resume`. | M `lock-screen`, `suspend`, `resume`, `unlock-screen` (each event is logged twice, at once and 2 s later) | ✅ |
 | `AudioContext({ sampleRate: 16000 })` | **honoured**: context reports 16000 while the microphone track runs at 48000 Hz, 2 channels | `rec.context.actual: 16000`, `rec.started` | ✅ |
 | AudioWorklet from `app://` under the SPEC CSP | loads (`script-src 'self'` covers it), 11–48 ms | `rec.worklet.ok: true` | ✅ |
-| Frames to main every 100 ms | 1600 Int16 samples per frame; gap median 93–110 ms, max ≤ 111 ms (A/B/C). With speech (step 11): 15 980–16 306 samples/s, except one recording at 10 797/s made while Handy was transcribing. | `rec.summary` | ✅ |
+| Frames to main every 100 ms | 1600 Int16 samples per frame; gap median 93–110 ms, max ≤ 111 ms (A/B/C). With speech (step 11): 15 980–16 306 samples/s, except one recording at 10 797/s, made while Handy was transcribing (👁). | `rec.summary`; Handy: PR #40 comment | ✅ |
 | Tracks stopped after stop | all tracks `ended` 3–39 ms after main sent the stop (A/B/C and M) | `rec.stopped` | ✅ |
 | Start → first frame | ❌ far over the 200 ms target; see §3 | `rec.first_sample`, `rec.first_frame` | ❌ |
 | koffi from `app.asar.unpacked` | loads in the packaged app; the `.node` comes from `@koromix/koffi-win32-x64` (an optional dependency), unpacked by `asarUnpack: ["**/*.node"]` | `koffi.loaded`, `env.koffiInAsar`, `koffiNativeUnpacked` | ✅ |
 | Playwright `_electron` against the packaged build | **cannot attach**: `launch` times out after 20 s (inspect fuse off). Against the dev build it attaches in 2 s and `app.isPackaged` is `false`. | `playwright-attach.jsonl` | ✅ |
-| Smart App Control and the unsigned exe | registry `VerifiedAndReputablePolicyState` = 0 in every run; the unsigned packaged exe ran every time; Windows Security shows it **off** (step 13) | `env.smartAppControlState: 0`, `unsignedExeRan: true` | ✅ |
+| Smart App Control and the unsigned exe | registry `VerifiedAndReputablePolicyState` = 0 in every run; the unsigned packaged exe ran every time. What Windows Security shows (step 13) was not reported. | `env.smartAppControlState: 0`, `unsignedExeRan: true` | ✅ |
 | Sticky Keys | on, with Ctrl, Shift, Space pressed one at a time: the shortcut fires and recording starts and stops (`keysDown: ["SPACE"]`, `sticky: true`; step 12) | M `shortcut.down`, `keyup.detected` | ✅ |
 
 ## 3. ❌ Start → first audio frame (packaged; ms)
@@ -119,14 +120,14 @@ nodes together; the two were not timed separately.
 
 **Ctrl+Shift+Space** stays the default.
 
-- It registers, `in_use` is detected when another process holds it, it is consumed (nothing reached Google Docs or
-  the spike's own field), the callback fires in 25–52 ms, and it works with Sticky Keys on.
+- It registers, `in_use` is detected when another process holds it, it is consumed (nothing reached the spike's own
+  field, nor Google Docs 👁), the callback fires in 25–52 ms, and it works with Sticky Keys on.
 - Its one weakness, Ctrl+Shift+Esc belonging to Windows, only matters in hold mode; Anthony wants toggle only
   (PR #40 comment), and there Esc cancels (step 4).
 - **Ctrl+Alt+Space** is the alternative to suggest when the default is in use: it registers and is consumed (step 1).
   Against it: Ctrl+Alt is AltGr on many European layouts.
 - **Ctrl+Shift+F12** is out: F12 is the sleep key on this laptop (Anthony: "Get rid of it").
-- Word itself was not available; Google Docs showed no stray character. The Word check from SPEC §4.2 remains
+- Word itself was not available; Google Docs showed no stray character (👁). The Word check from SPEC §4.2 remains
   open for a machine with Word.
 
 ## 5. What later slices should take from this
@@ -157,6 +158,8 @@ nodes together; the two were not timed separately.
 - Ctrl+V with Shift held in other apps than the spike's own window (skipped as hold-mode only).
 - Paint as a paste target for the image (Google Docs was used).
 - Win+L lock without sleep (every lock cycle in step 10 was a sleep/wake).
+- The Smart App Control state shown in Windows Security (SPEC §9 says S1b confirms it there); only the registry value was
+  read.
 - Why `KEYEVENTF_UNICODE` does not reach Windows Terminal, and why Esc once did not arrive with elevated windows in front.
 - The changed-sequence branch of the paste cycle (`skipped_changed`) was never exercised.
 - The "observed, not recorded" items in §1. Battery power (all runs plugged in).
