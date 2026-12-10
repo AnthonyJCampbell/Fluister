@@ -18,7 +18,8 @@ How agents work: [AGENTS.md](AGENTS.md). Decisions log: [DECISIONS.md](DECISIONS
 
 Press a global shortcut, speak, press it again: the text appears where the cursor was. (Holding the shortcut
 while speaking is an optional second mode.)
-Speech recognition runs on the user's own machine. English and Dutch are first-class.
+Speech recognition runs on the user's own machine by default. An online engine (§4.4.5) that sends recordings to
+OpenAI is available only after the user adds their own API key and agrees to it. English and Dutch are first-class.
 
 - **Transcription goal:** the fastest and most accurate transcription this laptop can do. Engines and models
   are chosen by measurement (§4.4.1), not by habit.
@@ -27,7 +28,8 @@ Speech recognition runs on the user's own machine. English and Dutch are first-c
   Do not copy its code, name, logo, icons or texts.
 - **Demo machine:** Windows 11 Pro x64, Intel i7-10510U (4 cores / 8 threads, no dedicated GPU), 16 GB RAM.
   All performance targets (§7) refer to this machine, plugged in, power mode "Best performance".
-- **Not in scope:** accounts, sync, mobile, teams, speaker separation, cloud transcription, AI clean-up,
+- **Not in scope:** accounts, sync, mobile, teams, speaker separation, cloud transcription other than the
+  opt-in OpenAI engine (§4.4.5), AI clean-up,
   custom dictionary, snippets, per-app tone, voice editing, auto-update, translations of the UI.
 
 **Glossary (use these words in UI text and code names).**
@@ -49,15 +51,24 @@ Each rule has a test (§8.4, §8.5). A pull request that weakens one is rejected
    outcome (success, empty, error, timeout, cancel). Audio touches the disk only if an engine mode needs a file
    (the whisper-cli fallback): then in the dictation's own folder (§3.6), deleted in a `finally`; on start-up
    that audio folder is emptied.
+   With an online model selected (§4.4.5), the speech segments of each dictation are sent to OpenAI from memory;
+   they are never written to disk for that, and nothing else about the dictation is sent.
    The microphone is open only while recording; all tracks stop within 500 ms of stop or cancel.
-4. **Network.** The only internet traffic at run time is a model download the user starts.
+4. **Network.** Internet traffic at run time is only: a model download the user starts; and, only while an online
+   model is selected, the dictation's speech segments sent to `https://api.openai.com` (§4.4.5), plus the key check
+   the user starts with "Test key". With no online model selected, a dictation makes no internet request at all.
    The engine may listen on `127.0.0.1` (§4.4). No telemetry, update checks, crash upload, remote fonts
-   or spellcheck dictionaries. In `packages/`, only `desktop/src/main/adapters/http.ts` and
-   `engines/src/whisper/server-client.ts` may import `http`, `https`, `net` or Electron `net` (lint rule).
+   or spellcheck dictionaries. In `packages/`, only `desktop/src/main/adapters/http.ts`,
+   `engines/src/whisper/server-client.ts` and `engines/src/openai/client.ts` may import `http`, `https`, `net` or
+   Electron `net`, or call the global `fetch` (lint rule).
 5. **Renderers are locked down** as in §3.7. No remote content is ever loaded.
 6. **Engine binary.** Run only the pinned, hash-checked engine from the install folder, never from user data or temp.
 7. **History** is encrypted at rest (§4.8). History limit 0 means no history file exists.
 8. **`crashReporter` is never started.**
+9. **API key.** The OpenAI key lives only in main-process memory and in `<userData>/v2/secrets.bin`, encrypted with
+   `safeStorage` (§4.4.5). It never appears in settings, logs, IPC responses, renderer memory after entry, or any
+   request except the `Authorization` header to `api.openai.com`. If encryption is unavailable, the key is not
+   saved and online models stay unavailable.
 
 ## 3. Architecture
 
@@ -88,9 +99,9 @@ app/
       contracts/          types and ports (S3; frozen after Anthony approves)
       strings/            all user-facing text: messages.ts (S3) + one file per UI area (§5.7)
       dictation/ (S6)  transcribe/ (S30)  text/format/ (S7)  text/filter/ (S8)
-      settings/ (S3 schema + defaults.ts, S5 store)  history/ (S5)  log/ (S4)  models/ (S9)
+      settings/ (S3 schema + defaults.ts, S5 store)  history/ (S5)  log/ (S4)  models/ (S9)  secrets/ (S31)
     platform/src/         fake/ (S3)  windows/ (S12, S13, S23; index.ts assembled by S16)  mac/ (S29)
-    engines/src/          fake/ (S3)  whisper/ (S11)  parakeet/ and vad/ (S24, the speech host)
+    engines/src/          fake/ (S3)  whisper/ (S11)  parakeet/ and vad/ (S24, the speech host)  openai/ (S31)
     desktop/src/
       main/               main.ts, app.ts (composition root), windows.ts (window registry), protocol,
                           security, <kind>-window.ts, ipc/<domain>.ts,
@@ -157,7 +168,8 @@ interface Platform {
 }
 
 // ---- Speech engine: whisper, parakeet, fake ----
-interface InstalledModel { id: string; engine: 'whisper' | 'parakeet'; files: string[]; builtIn: boolean }
+interface InstalledModel { id: string; engine: 'whisper' | 'parakeet' | 'openai'; files: string[]; builtIn: boolean }
+                                                                 // 'openai': files is empty (§4.4.5)
 interface TranscribeOptions {
   language: Language; quality: 'fast' | 'accurate';             // quality: whisper only
   timeoutMs: number; noProgressTimeoutMs: number; onProgress?(fraction: number): void;
@@ -165,9 +177,11 @@ interface TranscribeOptions {
 interface Pcm { samples: Int16Array; sampleRate: 16000 }        // mono
 interface Segment { text: string; noSpeechProb?: number; avgLogprob?: number }
 interface Transcript { language: string; languageProbability?: number; speechMs: number | null; segments: Segment[] }
-type EngineError = 'engine_missing' | 'model_invalid' | 'timeout' | 'no_progress' | 'crashed' | 'cancelled';
+type EngineError = 'engine_missing' | 'model_invalid' | 'timeout' | 'no_progress' | 'crashed' | 'cancelled'
+                 | OnlineError;
+type OnlineError = 'online_offline' | 'online_auth' | 'online_quota' | 'online_rejected';   // openai only (§4.4.5)
 interface SpeechEngine {
-  readonly id: 'whisper' | 'parakeet' | 'fake';
+  readonly id: 'whisper' | 'parakeet' | 'openai' | 'fake';
   load(model: InstalledModel): Promise<Result<void, EngineError>>;
   transcribe(audio: Pcm, options: TranscribeOptions, signal: AbortSignal): Promise<Result<Transcript, EngineError>>;
   selfTest(): Promise<Result<{ cpuVariant: string | null; ms: number }, EngineError>>;
@@ -208,6 +222,12 @@ interface FileStore {             // paths are relative to a root the adapter ow
 }                                  // writes reject with FileError { code: 'disk_full' | 'io' }
 interface Hasher { sha256(): { update(chunk: Uint8Array): void; digest(): string /* lowercase hex */ } }
 interface Crypto { available(): Promise<boolean>; encrypt(s: string): Promise<Uint8Array>; decrypt(b: Uint8Array): Promise<string> }
+interface SecretStore {           // S31; built on Crypto + FileStore; one secret today: the OpenAI key
+  status(): Promise<{ saved: boolean; last4: string | null }>;
+  save(key: string): Promise<Result<void, 'unavailable' | 'invalid_format'>>;
+  get(): Promise<string | null>;  // main process only; never crosses IPC
+  clear(): Promise<void>;
+}
 interface Http { get(url: string, opts: { signal: AbortSignal; onBytes(n: number, total: number | null): void }):
   Promise<Result<AsyncIterable<Uint8Array>, 'network' | 'http_status' | 'redirect_not_https'>> }
 interface Logger { event(name: LogEvent, fields?: Record<string, LogValue>): void; error(code: ErrorCode, err?: unknown): void }
@@ -230,7 +250,8 @@ type ErrorCode = MessageCode | EngineError | PasteError | 'clipboard_busy' | 'st
   The combo rules in §4.2 apply to the other ids.
 - Typed IPC: `desktop/src/shared/ipc/<domain>.ts` declares that domain's channels with zod schemas for request
   and response; `index.ts` merges them. Handlers live in `desktop/src/main/ipc/<domain>.ts`. Domains and owners:
-  dictation (S16), overlay (S17), recorder (S14), settings, shortcut and app (S18), models (S20), history (S22).
+  dictation (S16), overlay (S17), recorder (S14), settings, shortcut and app (S18), models (S20), history (S22),
+  secrets (S31).
   S3 creates every domain file with the channels it can foresee; the owning slice may add channels to its own
   domain only. Every handler checks the sender is one of our windows (§3.7).
 - Each Win32 binding file loads the DLLs it needs with koffi itself; there is no shared loader. S13's paste
@@ -262,6 +283,7 @@ the packaged test.
 | gallery | UI component gallery | dev builds only |
 | speech host | VAD and Parakeet (sherpa-onnx), warm | Electron `utilityProcess`, restarted if it crashes (§4.4.4) |
 | whisper-server (or whisper-cli) | whisper engine, warm | child process, never `detached` (§4.4.3) |
+| (none) | OpenAI engine | runs in main: HTTPS requests through Electron `net`, only while an online model is selected (§4.4.5) |
 
 Every window is created through the registry in `main/windows.ts` (S2), which applies §3.7; security tests
 iterate the registry, so a new window is covered automatically.
@@ -275,7 +297,7 @@ There is no dev server and nothing is loaded with `file://`.
 | appId / AppUserModelID | `com.fluister.desktop` (never change; v1 was `com.fluister.app`) |
 | productName | `Fluister` |
 | version | from `app/package.json`, starting at `2.0.0`; About shows version + git commit |
-| settings, history | `<userData>/v2/` (userData = `%APPDATA%\Fluister` on Windows) |
+| settings, history, secrets | `<userData>/v2/` (userData = `%APPDATA%\Fluister` on Windows) |
 | models (downloaded) | `%LOCALAPPDATA%\Fluister\models\` |
 | models (built-in) | `<resources>/models/` (read-only, cannot be deleted) |
 | engine | `<resources>/whisper/` (whole release folder, unmodified) |
@@ -398,7 +420,8 @@ when the state is recording or transcribing; no transcript text ever reaches the
 **Goal: the fastest and most accurate transcription this laptop can do.** Engines and models are chosen by
 measurement (§4.4.1), not by habit. Both candidate engines are built behind `SpeechEngine`, and the user can
 switch between installed models. Engines stay loaded ("warm") from start-up until quit or a model change,
-because loading a model costs seconds.
+because loading a model costs seconds. An optional third engine sends speech to OpenAI (§4.4.5); it is never the
+default and is never chosen by the bake-off.
 
 #### 4.4.1 Choosing the default (S1a bake-off)
 
@@ -481,6 +504,41 @@ works offline.
 - If the speech host crashes, the dictation fails with `transcribe_failed`, the host restarts and the model reloads.
 - Self-test at start-up: load + 1 s of silence through VAD and Parakeet. Failure → `engine_failed`.
 
+#### 4.4.5 OpenAI, online and opt-in (`engines/src/openai`, S31)
+
+For users who prefer OpenAI's accuracy and accept sending their recordings to OpenAI, paid from their own
+OpenAI account. Off unless the user turns it on; the local engines stay the default and the demo works offline.
+
+- **Turning it on** (Settings › Speech, "Online writing"): the user pastes an API key, presses Save, and ticks
+  "I understand my recordings are sent to OpenAI and billed to my OpenAI account" (stored as `online.consentAt`).
+  Only then do the catalogue's online models (§4.9) appear in the model lists and become selectable. "Test key"
+  sends one request that carries no audio (listing models) and shows the result. Remove key deletes `secrets.bin`,
+  clears `online.consentAt` and, if an online model was selected, switches back to `speech.localModel`.
+- **Key storage** (rule §2.9): `SecretStore` (core) encrypts with the `Crypto` port (`safeStorage`, DPAPI) and
+  writes `<userData>/v2/secrets.bin` atomically. The Settings renderer sends the key once over IPC and afterwards
+  only sees `{ saved, last4 }`. The key field is a password field that is cleared after Save.
+- **Requests.** `POST https://api.openai.com/v1/audio/transcriptions`, multipart, from main through Electron `net`
+  (so system proxy settings apply). The audio part is the segment as 16 kHz mono 16-bit WAV bytes built in memory.
+  Fields: model, language (`en`/`nl`; omitted for `auto`), response format. No prompt (§4.4.2 rule 8), no other
+  fields. Host and scheme are fixed in code; redirects are not followed. In test mode only (§3.4), the base URL comes
+  from `FLUISTER_TEST_OPENAI_URL` and must be a loopback address. Model ids, response format and whether the
+  response reports the language: TBD(S31). OpenAI retires model ids; the catalogue pins them, and S31 documents how
+  to replace one.
+- **Pipeline.** The online engine plugs into §4.4.2 unchanged: VAD and the pre-checks still run locally, so silence
+  and `no_speech` dictations are never uploaded. Live segmentation uploads each segment while the user is still
+  speaking. Segments go one at a time, in order. Timeout per request: TBD(S31) (expected 10 s + 1 s per 10 s of
+  audio); no progress events.
+- **Falling back.** While an online model is selected, the local model in `speech.localModel` stays warm. If a
+  request fails, the remaining segments of that dictation, including the failed one, are written by the local
+  model, and the overlay shows the matching message: no connection or timeout → `online_offline`; 401/403 →
+  `online_auth`; 429 or a billing error → `online_quota`; any other refusal → `online_rejected`. The dictation is
+  never lost to an online failure. After `online_auth` or `online_quota`, further dictations go straight to the
+  local model until the user saves a key or tests it successfully, so a broken key does not add a delay every time.
+- **Visible.** While an online model is selected, the overlay shows a cloud badge with the text "Online" next to the
+  language badge, and the tray status line says "Fluister – ready (online)".
+- **Cost.** The app shows no prices (they change); the consent text and the Models page say that OpenAI bills per
+  minute of audio. Speech-only segments keep the billed minutes down.
+
 ### 4.5 Transcript filter (`core/src/text/filter`)
 
 Applied to the engine's segments, in this order. Every rule has its own test table.
@@ -557,6 +615,9 @@ Applied to the engine's segments, in this order. Every rule has its own test tab
   failure deletes the `.part` file. Hash mismatch → delete and `hash_mismatch`; a full disk → `disk_full`. Resume and a free-space check
   come in S26; until then an interrupted download is an error and starts over.
 - Built-in models (in `<resources>/models/`) show as "Built-in" and cannot be deleted.
+- Online models (S31): catalogue entries with `engine: 'openai'`, a pinned OpenAI model id and no files. They are
+  "installed" exactly when a key is saved and `online.consentAt` is set, are labelled "Online · OpenAI", and have
+  no Download or Delete button.
 - Labels: the default model is "Recommended"; models with measured RTF above 0.5 on the demo laptop say
   "Slow on most laptops"; large models are hidden behind "Show all models".
 
@@ -577,7 +638,9 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 | `audio.vad` | true | silence filtering; live segmentation needs it |
 | `speech.language` | `en` | en, nl, auto |
 | `speech.autoFallback` | `en` | en, nl |
-| `speech.model` | TBD(S1a) | catalogue id |
+| `speech.model` | TBD(S1a) | catalogue id (local or, once allowed, online) |
+| `speech.localModel` | same as `speech.model` | local catalogue id: kept warm for fallback while an online model is selected; set to the previous model when the user picks an online one (S31) |
+| `online.consentAt` | null | ISO time the user ticked the consent box, or null (S31) |
 | `speech.quality` | `fast` | fast, accurate (whisper only) |
 | `speech.liveSegments` | TBD(S1a), expected true | transcribe while speaking (§4.4.2) |
 | `text.format`, `text.spokenCommands`, `text.trailingSpace` | true | |
@@ -621,7 +684,8 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 - Placed on the display nearest the pointer at dictation start. Bottom centre: 16 DIP above the work area's
   bottom. Near pointer: 20 DIP below the pointer, kept inside the work area. Re-placed on display changes.
 - Size 260 × 52 DIP; errors 360 wide, up to 3 lines. 1 px solid border. Root has `role="status"`.
-- Every state has text: "Recording 0:12" + waveform + EN/NL/AUTO badge, "Writing…" (with percent when known),
+- Every state has text: "Recording 0:12" + waveform + EN/NL/AUTO badge (+ "Online" badge with a cloud icon while
+  an online model is selected, §4.4.5), "Writing…" (with percent when known),
   "Done", the copied message, errors, hints. Done shows 1.5 s; errors 6 s or until the next dictation.
 - Animations ≤ 150 ms, none under reduced motion. Forced colours use system colours (CanvasText, Highlight).
 - Out of scope: exclusive full-screen games.
@@ -629,7 +693,8 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 ### 5.3 Tray
 
 Left click opens Settings. Menu, in order: status line (disabled), Copy last dictation (disabled when none),
-Language ▸ (English / Nederlands / Auto), Model ▸ (installed models), History… (from S22), Settings…,
+Language ▸ (English / Nederlands / Auto), Model ▸ (installed models, online ones last and marked "Online"),
+History… (from S22), Settings…,
 Open log folder, Quit Fluister.
 
 ### 5.4 Settings window (S18)
@@ -640,7 +705,8 @@ moves to it on navigation.
 | Page | Contents | States to design |
 |---|---|---|
 | General | shortcut (keycaps + Change), mode, tap threshold (hold only), launch at sign-in, sounds, overlay position | capturing, `hotkey_in_use` inline, `hotkey_invalid` inline |
-| Speech | language, auto fallback, quality (whisper only), transcribe while speaking, current model (link to Models) | |
+| Speech | language, auto fallback, quality (whisper only), transcribe while speaking, current model (link to Models); "Online writing" section from S31: API key (password field, Save, Test key, Remove key), consent checkbox, one line on what is sent and who bills it | |
+| Speech › Online writing (S31) | | no key, key saved (•••• last 4), testing, key works, key refused, encryption unavailable |
 | Microphone | device list, live level meter, silence filtering (VAD) | no microphone, permission denied (button to privacy settings) |
 | Text | formatting, spoken commands, spoken punctuation, trailing space; paste method and delay from S23 | |
 | Models (S20) | catalogue with size, labels, Download / Cancel / Delete / Use | not downloaded, downloading (% + MB + Cancel), verifying, ready, active, failed + Retry, disk full |
@@ -700,6 +766,11 @@ Core emits codes; desktop renders the text.
 | `history_unavailable` | History is off: Windows couldn't protect the file. |
 | `still_running` | Fluister is still running. Find it in the system tray. |
 | `copy_failed` | The clipboard was busy. Use Copy last dictation in the tray. |
+| `online_offline` | Couldn't reach OpenAI. Written on this laptop instead. |
+| `online_auth` | OpenAI didn't accept the API key. Written on this laptop instead – check the key in Settings. |
+| `online_quota` | Your OpenAI account is over its limit or out of credit. Written on this laptop instead. |
+| `online_rejected` | OpenAI couldn't write this one. Written on this laptop instead. |
+| `secrets_unavailable` | Windows couldn't protect the API key, so it wasn't saved. |
 
 ### 5.8 Accessibility
 
@@ -720,7 +791,9 @@ Events: `app_start` (version, commit, os, arch, packaged, testHook), `engine_sel
 `transcription_started` (engine, model, language, quality, liveSegments), `transcription_finished` (ms, rtf, chars,
 segmentsDropped, detectedLanguage, languageProbability), `delivery` (method, result, error, restore,
 waitModifiersMs; restore = restored, skipped_changed, skipped_large or none), `download_started` / `download_finished` (model, bytes, ms, result), `settings_loaded`
-(version, migrated, corrupt, newerVersion), `power` (onBattery, event), `segment_transcribed` (index, audioMs, ms, queueLength), `speech_host_restarted`, `error` (code, name, stack frames).
+(version, migrated, corrupt, newerVersion), `power` (onBattery, event), `segment_transcribed` (index, audioMs, ms, queueLength), `speech_host_restarted`, `error` (code, name, stack frames),
+`online_request` (model, status, ms, audioMs, bytes, result; S31), `online_fallback` (error, localModel; S31),
+`secret_saved` / `secret_cleared` (no fields; S31). Never the key, request headers or bodies, or response text.
 
 ## 7. Performance targets (demo laptop, plugged in, median / p95 of 10 runs)
 
@@ -731,6 +804,7 @@ waitModifiersMs; restore = restored, skipped_changed, skipped_large or none), `d
 | 60 s dictation with pauses, live segmentation on | ≤ 2.0 s median after release |
 | 10 min dictation | the engine keeps up while speaking; ≤ 3 s after release |
 | other models | measured and shown on the Models page; "slow" above 3 s for a 5 s dictation |
+| online models (S31) | measured by Anthony's `bench:online` run on his home connection and shown next to S1a's table; no limit, because the network decides |
 | key-down → first audio frame | ≤ 200 ms |
 | key release → overlay shows "Writing…" | ≤ 100 ms |
 | first dictation after app start | ≤ warm time + 2 s |
@@ -815,6 +889,12 @@ Engine tests compare word error rate against the manifest; most engine-adjacent 
   no content-length. Progress only increases and ends at 1; the final file appears only after the hash check.
 - Delivery: every branch of §4.7 with fake Win32 ports; `type` and `copyOnly` read the clipboard zero times;
   every write carries the three opt-out formats.
+- Online engine (S31), against a fake OpenAI server on `127.0.0.1:0` with routes ok, slow, 401, 429, 500, drop
+  and redirect: each failure falls back to the local (fake) engine with the right message and loses no text;
+  redirects are not followed; the request carries only the fields in §4.4.5; `FLUISTER_TEST_OPENAI_URL` is ignored
+  when packaged and refused when not loopback; a lint fixture proves `fetch` and `net` are banned elsewhere.
+  Rule §2.9: `secrets.bin` never contains a planted key marker in plain text; the key never reaches a renderer
+  (IPC responses are checked) or a log.
 
 ### 8.5 Privacy test (e2e, required)
 
@@ -823,6 +903,9 @@ error message. Run it through success, empty, engine error, timeout, cancel, fai
 Then search the test root (settings, history, logs including rotated ones, audio, temp), crash dumps,
 stdout/stderr and the renderer consoles: no marker may appear in plain text, and no `.wav` may remain.
 With history off, no history file exists.
+From S31, a fourth marker is the API key, saved through the Settings window: it may appear only in the
+`Authorization` header received by the fake OpenAI server. With no online model selected, the fake server receives
+no request at all during the run.
 
 ### 8.6 Manual checks
 
@@ -865,3 +948,4 @@ input source on macOS, and macOS 15 rejects Option-only shortcuts.
 | Catalogue commit and hashes | S9 |
 | VC++ runtime for other machines (app-local DLLs or `vc_redist`) | S21 |
 | macOS default shortcut | S29 |
+| OpenAI model ids, response format, whether the response reports the language, request timeout | S31 |

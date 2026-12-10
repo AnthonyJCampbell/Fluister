@@ -47,3 +47,9 @@ Agents append only for a TBD they own (AGENTS.md §5).
   exceptions.
 - D19 (2026-12-08, Anthony): the PM keeps a build log of how the project was built, including what went wrong and
   where the method changed. (BUILD_LOG.md)
+- D20 (2026-12-10, Anthony; proposed by the PM in a `spec` PR): an opt-in online engine sends speech segments to
+  OpenAI, with the user's own API key and consent (SPEC §4.4.5, slice S31). Local engines stay the default; hard
+  rules §2.3 and §2.4 now allow this one destination, and new rule §2.9 protects the key. Why: OpenAI's
+  transcription is among the most accurate available, and some users will pay for it. v1 had it and dropped it
+  (commit aac82e4) because the local Turbo model was enough; v2 keeps the local default and adds the online engine
+  as a choice, with local fallback so a dictation is never lost to the network.
