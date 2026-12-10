@@ -233,10 +233,11 @@ function createOverlayDriver(sink: OverlaySink, clock: Clock): OverlayDriver {
     },
     idle() {
       base = { kind: 'hidden' };
-      if (message !== null) return; // a message stays for its own time
+      const before = message;
+      if (before !== null && !before.sticky) return; // a timed message stays for its own time
       // The machine sends a following message in the same turn; do not hide just before it.
       queueMicrotask(() => {
-        if (message === null) showBase();
+        if (message === before) showBase();
       });
     },
   };

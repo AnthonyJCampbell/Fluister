@@ -110,6 +110,18 @@ describe('overlay: a base view under a timed message', () => {
     await t.app.quit();
   });
 
+  it('hides cap_warning when a locked session cancels the recording', async () => {
+    const t = await start();
+    await t.press();
+    await t.advance(9 * 60_000 + 31_000);
+    expect(t.names().at(-1)).toBe('cap_warning');
+    t.app.machine.lock();
+    await t.advance(10_000);
+    expect(t.app.machine.state()).toBe('idle');
+    expect(t.views.at(-1)).toEqual({ kind: 'hidden' });
+    await t.app.quit();
+  });
+
   it('keeps long_forecast visible after finish starts, then shows Writing', async () => {
     const t = await start({ rtf: 1000, arrange: (f) => (f.engine.hang = true) });
     await t.press();
