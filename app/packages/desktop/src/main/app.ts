@@ -10,6 +10,7 @@ import type { HistoryStore, SettingsStore } from '@fluister/core/contracts/store
 import type { Language } from '@fluister/core/contracts/types';
 import { createDictationMachine, type DictationEffect, type DictationMachine } from '@fluister/core/dictation/index';
 import type { FlushableLogger } from '@fluister/core/log/index';
+import { DICTATION_TIMING } from '@fluister/core/settings/defaults';
 import { filterTranscript } from '@fluister/core/text/filter/index';
 import { format } from '@fluister/core/text/format/index';
 import { createTranscriber, type FilterInput, type FilterOutput } from '@fluister/core/transcribe/index';
@@ -73,6 +74,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
   logger.event('settings_loaded', { ...loaded });
   await deps.history.load();
 
+  const overlay = createOverlayDriver(deps.overlay, clock);
   const modelId = deps.settings.get().speech.model;
   const model = await deps.findModel(modelId);
   let modelReady = false;
@@ -104,12 +106,15 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
       const t = deps.settings.get().text;
       return t.format ? format(text, t) : text;
     },
+    // Through the driver, so the writing progress that follows does not replace it for its display time.
     onLongForecast: (minutes) =>
-      deps.overlay.show({ kind: 'message', code: 'long_forecast', params: { minutes: String(minutes) } }),
+      overlay.message(
+        { kind: 'message', code: 'long_forecast', params: { minutes: String(minutes) } },
+        DICTATION_TIMING.errorShowMs,
+      ),
     canForceLanguage: engine.id !== 'parakeet',
   });
 
-  const overlay = createOverlayDriver(deps.overlay, clock);
   const machine = createDictationMachine({
     platform,
     recorder: deps.recorder,

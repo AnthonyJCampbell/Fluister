@@ -81,4 +81,16 @@ describe('overlay: a base view under a timed message', () => {
     expect(t.names().at(-1)).toBe('writing');
     await t.app.quit();
   });
+
+  it('keeps long_forecast visible after finish starts, then shows Writing', async () => {
+    const t = await start({ rtf: 1000, arrange: (f) => (f.engine.hang = true) });
+    await t.press();
+    await t.advance(1000);
+    await t.press();
+    await t.advance(100);
+    expect(t.views.at(-1)).toEqual({ kind: 'message', code: 'long_forecast', params: { minutes: '17' } });
+    await t.advance(6000);
+    expect(t.names().at(-1)).toBe('writing');
+    await t.app.quit();
+  });
 });
