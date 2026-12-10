@@ -152,7 +152,10 @@ describe('overlay: a base view under a timed message', () => {
   it('hides cap_warning when a locked session cancels the recording', async () => {
     const t = await start();
     await t.press();
-    await t.advance(9 * 60_000 + 31_000);
+    await t.advance(1000);
+    // No more frames, and one jump to 9:31: minutes of audio would make the test take seconds.
+    t.recorder.micFrames = false;
+    t.clock.advance(9 * 60_000 + 30_000);
     expect(t.names().at(-1)).toBe('cap_warning');
     t.app.machine.lock();
     await t.advance(10_000);
