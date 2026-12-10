@@ -1,13 +1,36 @@
 # S1d report: Parakeet and VAD through sherpa-onnx-node
 
-2026-12-08, demo laptop (i7-10510U, 8 logical cores), Node 26.14.0, sherpa-onnx-node 2.0.3
-(onnxruntime 1.28.2), Electron 45.6.1.
+2026-12-08, private fixtures 2026-12-10. Demo laptop (i7-10510U, 8 logical cores), Node 26.14.0,
+sherpa-onnx-node 2.0.3 (onnxruntime 1.28.2), Electron 45.6.1.
 
 ## Verdict
 
 Parakeet TDT 0.6B v3 int8 and Silero VAD both run on this laptop through sherpa-onnx-node, in Node and in an
-Electron `utilityProcess`. **Parakeet cannot be forced to a language.** The private fixtures were **not**
-run: they have not been recorded yet.
+Electron `utilityProcess`. Both scripts run on `jfk.wav` and the private fixtures. **Parakeet cannot be forced
+to a language**, and **decoding a long recording in one piece can silently drop a sentence.**
+
+## Private fixtures (`results/fixtures.json`)
+
+Real recordings of the §8.3a scripts. "Whole" is one decode of the file (`run.mjs`); "per segment" decodes the
+segments `vad.mjs` reports, as live segmentation would. 4 threads. Their transcripts are not stored.
+
+| Clip | Length | Peak dBFS | Segments | WER whole | WER per segment | Decode ms: whole / last segment |
+|---|---|---|---|---|---|---|
+| `en-5s` | 6.6 s | -4.1 | 1 | 0 | 0 | 1333 / 806 |
+| `nl-5s` | 6.3 s | -2.4 | 1 | 0.077 | 0 | 1591 / 991 |
+| `en-30s` | 18.3 s | -0.8 | 2 | 0.058 | 0.058 | 5696 / 1948 |
+| `nl-30s` | 18.7 s | -1.4 | 2 | 0.036 | 0.018 | 4719 / 1495 |
+| `en-70s-pauses` | 46.9 s | -1.0 | 5 | **0.196** | **0.01** | 12899 / 800 |
+| `silence-10s` | 11.8 s | -29.8 | 0 | 0 | 0 | 2538 / not sent |
+
+- **A whole sentence went missing.** Decoding `en-70s-pauses` in one piece left out "In the afternoon I wrote
+  the summary … at two", in both runs made. The rest read normally, so nothing shows that text is missing. The
+  same audio decoded per segment contains the sentence. 47 s is enough to trigger it.
+- The clips were read faster than their names say (18 s for "30 s", 47 s for "70 s").
+- The last-segment column is roughly what is left to do at key release with live segmentation. It leaves out
+  waiting for earlier segments, and the machine was not idle: S1a decides the timings.
+- The recordings are loud (peaks -0.8 to -4.1 dBFS), so they do not exercise the quiet-speech problem below.
+- The room noise in `silence-10s` (-29.8 dBFS peak) gave no VAD speech and empty text.
 
 ## Use it
 
@@ -17,7 +40,7 @@ npm ci
 npm run fetch                    # about 670 MB into the dev cache, SHA-256 checked
 node run.mjs <wav> --threads 4 --json
 node vad.mjs <wav> --min-pause 500 --min-speech 3000 --json
-node fixtures.mjs                # jfk.wav + the private fixtures; WER, times, cut points
+node fixtures.mjs                # jfk.wav + the private fixtures, whole and per segment; WER, times, cut points
 npm test
 ```
 
@@ -76,9 +99,9 @@ By audio length (4 threads, `jfk.wav` repeated, one run each):
 | Decode ms | 551 | 1301 | 4050 | 10597 | 17992 | 120078 |
 | Peak MB | 764 | 800 | 865 | 1041 | 1430 | 3468 |
 
-Memory grows with the length of one decode, so the 28 s segment cap matters for Parakeet. With live
-segmentation off, a 10-minute dictation must still not reach the engine in one piece (see Spec questions in the
-pull request).
+Memory grows with the length of one decode, so the 28 s segment cap matters for Parakeet. With the dropped
+sentence above, this means a long recording must not reach the engine in one piece even with live segmentation
+off (see Spec questions in the pull request).
 The WER values for 60 s and 180 s in `measure.json` count a trailing partial repeat as errors; ignore them.
 
 The VAD took about 1.5 s for 60–70 s of audio on one thread (about 2 % of real time).
@@ -124,16 +147,15 @@ How the rules of §4.4.2 are read (`lib/cuts.mjs`, tested in `test/cuts.test.mjs
 
 ## Not verified
 
-- **The private fixtures** (`en-5s`, `nl-5s`, `en-30s`, `nl-30s`, `en-70s-pauses`, `silence-10s`): not
-  recorded yet. So nothing is known about the real microphone, quiet-room level, or the §8.3a sentences.
-- `fixtures.mjs` has never completed a run. It was queued behind a second `measure.mjs` run, which was stopped
-  because the system ran critically low on memory; it was not restarted.
+- Quiet speech from a real microphone: the private recordings are all loud.
+- Dutch rests on two private recordings and the FLEURS clips below; one voice.
+- A second `measure.mjs` run on 2026-12-08 was stopped because the system ran critically low on memory; it was
+  not restarted.
 - `results/measure.json` comes from the first complete run, which used the release copy of the VAD file (its
   keys `vadFiles[].chosen` = release, `huggingface` = the file now pinned). The current script swaps those labels
   to `pinned` / `release`.
 - The `utilityProcess` probe was unpackaged. Loading from `app.asar.unpacked` is S15's.
-- English was checked on `jfk.wav` only.
 
 ## Raw data
 
-`results/measure.json`, `results/quiet-vad.json`, `results/electron.json`.
+`results/fixtures.json`, `results/measure.json`, `results/quiet-vad.json`, `results/electron.json`.

@@ -1,11 +1,14 @@
 // node fixtures.mjs  →  both scripts on jfk.wav and the private fixtures (SPEC §8.3), results/fixtures.json.
 // Missing private recordings are reported as ENVIRONMENT-SKIPPED, never as passed.
 // Their transcripts are printed here but not stored: the repository is public.
+// Each clip is decoded twice: whole (run.mjs) and per live segment.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PRIVATE_FIXTURES, SPIKE_DIR } from './lib/paths.mjs';
+import { createParakeet } from './lib/parakeet.mjs';
 import { JFK_TEXT, jfkPath } from './lib/samples.mjs';
+import { peakDbfs, readWav16k } from './lib/wav.mjs';
 import { wer } from './lib/wer.mjs';
 
 // The texts of SPEC §8.3a.
@@ -41,6 +44,20 @@ const results = clips.map((clip) => {
     ...(clip.private ? {} : { text: asr.text }),
   };
 });
+
+// The same recordings decoded segment by segment, as live segmentation (§4.4.2) would send them.
+// Compared with the whole-file run above, this shows what one long decode loses.
+const parakeet = createParakeet({ threads: 4 });
+for (const [i, clip] of clips.entries()) {
+  const result = results[i];
+  if (result.status !== 'ran') continue;
+  const samples = readWav16k(clip.file);
+  const parts = result.segments.map((s) => parakeet.transcribe(samples.slice(s.startMs * 16, s.endMs * 16)));
+  const text = parts.map((p) => p.text).filter(Boolean).join(' ');
+  result.peakDbfs = Number(peakDbfs(samples).toFixed(1));
+  result.segmented = { wer: wer(clip.text, text), ms: parts.map((p) => p.ms), ...(clip.private ? {} : { text }) };
+  console.log(`${clip.name} in ${parts.length} segments: WER ${result.segmented.wer}, peak ${result.peakDbfs} dBFS\n  ${text}`);
+}
 
 mkdirSync(join(SPIKE_DIR, 'results'), { recursive: true });
 writeFileSync(join(SPIKE_DIR, 'results', 'fixtures.json'), `${JSON.stringify({ when: new Date().toISOString(), results }, null, 1)}\n`);
