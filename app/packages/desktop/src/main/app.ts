@@ -147,6 +147,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
         return;
       case 'state':
         // Back to idle with no message hides the pill; messages arrive after the state change.
+        if (effect.state === 'recording') overlay.newDictation();
         if (effect.state === 'idle') overlay.idle();
         return;
       case 'openSettings': // Settings window: S18.
@@ -185,7 +186,12 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
 }
 
 interface OverlayDriver {
-  /** The base view while a dictation runs. Progress updates do not replace a message that is up. */
+  /** A new dictation started: whatever message is still up gives way to its first view. */
+  newDictation(): void;
+  /**
+   * The base view while a dictation runs. A timed message of this dictation stays over it, except that releasing
+   * the key (the first writing view) shows at once.
+   */
   activity(view: Extract<OverlayView, { kind: 'recording' | 'writing' }>): void;
   /** Shows a message over the base view; with showMs null it stays until the next overlay change. */
   message(view: OverlayView, showMs: number | null): void;
@@ -195,6 +201,8 @@ interface OverlayDriver {
 
 interface ShownMessage {
   sticky: boolean;
+  /** Left over from an earlier dictation. */
+  stale: boolean;
   cancelExpiry: () => void;
 }
 
@@ -214,15 +222,18 @@ function createOverlayDriver(sink: OverlaySink, clock: Clock): OverlayDriver {
     if (base.kind !== 'hidden' || shown.kind !== 'hidden') show(base);
   }
   return {
+    newDictation() {
+      if (message !== null) message.stale = true;
+    },
     activity(view) {
-      const progress = view.kind === 'writing' && base.kind === 'writing';
+      const released = view.kind === 'writing' && base.kind !== 'writing';
       base = view;
-      if (progress && message !== null && !message.sticky) return;
+      if (message !== null && !message.sticky && !message.stale && !released) return;
       showBase();
     },
     message(view, showMs) {
       message?.cancelExpiry();
-      const next: ShownMessage = { sticky: showMs === null, cancelExpiry: () => undefined };
+      const next: ShownMessage = { sticky: showMs === null, stale: false, cancelExpiry: () => undefined };
       message = next;
       if (showMs !== null) {
         next.cancelExpiry = clock.setTimeout(() => {

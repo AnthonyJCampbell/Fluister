@@ -110,6 +110,45 @@ describe('overlay: a base view under a timed message', () => {
     await t.app.quit();
   });
 
+  it('keeps mic_fallback for its display time before the recording view takes over', async () => {
+    const t = await start({
+      arrange: (f) => (f.recorder.startResult = { ok: true, value: { usedFallback: true, fallbackLabel: 'Desk' } }),
+    });
+    await t.press();
+    await t.advance(1000);
+    expect(t.names().at(-1)).toBe('mic_fallback');
+    await t.advance(5500);
+    expect(t.names().at(-1)).toBe('recording');
+    await t.app.quit();
+  });
+
+  it('shows Writing at key release even while mic_fallback is up', async () => {
+    const t = await start({
+      arrange: (f) => {
+        f.engine.hang = true;
+        f.recorder.startResult = { ok: true, value: { usedFallback: true, fallbackLabel: 'Desk' } };
+      },
+    });
+    await t.press();
+    await t.advance(1000);
+    await t.press();
+    expect(t.names().at(-1)).toBe('writing');
+    await t.app.quit();
+  });
+
+  it('replaces the previous dictation’s Done with the recording view of the next one', async () => {
+    const t = await start();
+    await t.press();
+    await t.advance(1000);
+    await t.press();
+    await t.advance(500);
+    expect(t.names().at(-1)).toBe('done');
+    await t.press();
+    await t.advance(200);
+    expect(t.names().at(-1)).toBe('recording');
+    await t.app.quit();
+  });
+
   it('hides cap_warning when a locked session cancels the recording', async () => {
     const t = await start();
     await t.press();
