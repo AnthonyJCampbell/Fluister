@@ -47,3 +47,10 @@ Agents append only for a TBD they own (AGENTS.md §5).
   exceptions.
 - D19 (2026-12-08, Anthony): the PM keeps a build log of how the project was built, including what went wrong and
   where the method changed. (BUILD_LOG.md)
+- D23 (2026-12-10, Anthony): the microphone is not left on between dictations. The audio engine stays running
+  without it, and S14 brings the microphone start as low as it can; about 400 ms is acceptable only as a fallback.
+  Why: S1b measured 1.5 to 3.9 s to the first frame, most of it from restarting the audio engine. (SPEC §4.3, §7)
+- D24 (2026-12-10, Anthony): toggle only, no hold mode in v2.0. Ctrl+Shift+F12 is not a suggested or default
+  shortcut: on the demo laptop F12 puts the machine to sleep. (SPEC §4.2)
+- D25 (2026-12-10, Anthony): dictations may appear in the local Windows clipboard history, as a setting that is on
+  by default; the cloud clipboard stays excluded. This changes hard rule §2.2. (SPEC §2, §4.7, §4.10)
