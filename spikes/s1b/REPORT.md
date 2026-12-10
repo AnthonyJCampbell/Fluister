@@ -72,7 +72,7 @@ version pinned").
 | Snapshot and write time | snapshot 1–6 ms (12 once), write 1–6 ms, with an empty clipboard (A/B/C) | `paste.snapshotMs`, `writeMs` | ✅ |
 | `GetClipboardSequenceNumber` | changes on every write; unchanged after a paste, so restore runs | `seqChangedByWrite: true`, `seqChangedAfterPaste: false` | ✅ |
 | Foreground window and elevation via koffi | `GetForegroundWindow` + `OpenProcess(QUERY_LIMITED)` + `OpenProcessToken` + `TokenElevation` report `true` for the elevated Notepad and `false` otherwise; the spike itself is not elevated | `paste.fgElevated`, `env.selfElevated: false` | ✅ |
-| ⚠️ Session lock detection | `powerMonitor` `lock-screen` / `unlock-screen` / `suspend` / `resume` all fire, **each twice** (3 sleep/wake cycles, step 10). The input desktop cannot be opened at the moment of locking (`err: 5`), but reads `Default` again 2 s later while still locked: use the `powerMonitor` events, not the desktop name, as the lock signal. The shortcut re-registered on `resume`. | M `power.event`, `power.event_later` | ✅ |
+| ⚠️ Session lock detection | `powerMonitor` events all fire: per cycle `lock-screen` and `unlock-screen` **twice**, `suspend` and `resume` **once** (step 10; all 3 cycles were sleep/wake). The input desktop cannot be opened at the moment of locking (`err: 5`), but reads `Default` again 2 s later while still locked: use the `powerMonitor` events, not the desktop name, as the lock signal. The shortcut re-registered on `resume`. | M `lock-screen`, `suspend`, `resume`, `unlock-screen` (each event is logged twice, at once and 2 s later) | ✅ |
 | `AudioContext({ sampleRate: 16000 })` | **honoured**: context reports 16000 while the microphone track runs at 48000 Hz, 2 channels | `rec.context.actual: 16000`, `rec.started` | ✅ |
 | AudioWorklet from `app://` under the SPEC CSP | loads (`script-src 'self'` covers it), 11–48 ms | `rec.worklet.ok: true` | ✅ |
 | Frames to main every 100 ms | 1600 Int16 samples per frame; gap median 93–110 ms, max ≤ 111 ms (A/B/C). With speech (step 11): 15 980–16 306 samples/s, except one recording at 10 797/s made while Handy was transcribing. | `rec.summary` | ✅ |
@@ -144,7 +144,7 @@ nodes together; the two were not timed separately.
   the opt-out formats; real content restores so that it pastes, but not byte for byte, and some formats
   (`FileContents`, `FileNameW`, Firefox's native image) are lost (list them in `app/README.md`, S21); paste into an
   elevated window fails silently; send Insert with `KEYEVENTF_EXTENDEDKEY`; the `INPUT` struct is 40 bytes on x64;
-  use `powerMonitor` lock events (fired twice) rather than the input desktop name.
+  use `powerMonitor` lock events (`lock-screen` and `unlock-screen` fire twice) rather than the input desktop name.
 - **S14:** do not suspend the AudioContext between dictations (the cheap fix, not yet measured); time
   `getUserMedia`, `resume()`, graph start and first frame separately, with both a 48 kHz stereo and a 16 kHz mono input
   track (§3); post the first frame early; do not resample in the worklet (Chromium delivers 16 kHz).
@@ -156,6 +156,7 @@ nodes together; the two were not timed separately.
 - Word itself (not installed); Chrome itself (Firefox stood in).
 - Ctrl+V with Shift held in other apps than the spike's own window (skipped as hold-mode only).
 - Paint as a paste target for the image (Google Docs was used).
+- Win+L lock without sleep (every lock cycle in step 10 was a sleep/wake).
 - Why `KEYEVENTF_UNICODE` does not reach Windows Terminal, and why Esc once did not arrive with elevated windows in front.
 - The changed-sequence branch of the paste cycle (`skipped_changed`) was never exercised.
 - The "observed, not recorded" items in §1. Battery power (all runs plugged in).
