@@ -18,6 +18,17 @@ const NOTICES: ReadonlySet<Message['code']> = new Set([
   'long_forecast',
 ]);
 
+/** The IPC schema's limit on a parameter; a device label may be longer (512). */
+const PARAM_MAX = 200;
+
+const cut = (params: NonNullable<Message['params']>): NonNullable<Message['params']> =>
+  Object.fromEntries(
+    Object.entries(params).map(([key, value]) => [
+      key,
+      typeof value === 'string' && value.length > PARAM_MAX ? `${value.slice(0, PARAM_MAX - 1)}…` : value,
+    ]),
+  );
+
 /** What may be asked for. A `notice` cannot: the model adds it itself, from a message sent during the dictation. */
 export type OverlayRequest = OverlayView extends infer V ? (V extends unknown ? Omit<V, 'notice'> : never) : never;
 
@@ -64,7 +75,7 @@ export function createOverlayModel(clock: Clock, onChange: (view: OverlayView) =
       if (view.kind === 'message') {
         clearMessage();
         if (!NOTICES.has(view.code)) base = null;
-        message = view.params === undefined ? { code: view.code } : { code: view.code, params: view.params };
+        message = view.params === undefined ? { code: view.code } : { code: view.code, params: cut(view.params) };
         if (showMs !== null) {
           cancelTimer = clock.setTimeout(() => {
             clearMessage();

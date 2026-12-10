@@ -103,13 +103,14 @@ export function createOverlay(ctx: WindowContext, deps: OverlayDeps): Overlay {
       else if (view.kind === 'writing') inDictation = true;
     }
     shown = view.kind;
-    emit(win.webContents, overlayChannels.view, view);
+    const sent = emit(win.webContents, overlayChannels.view, view);
     if (view.kind === 'hidden') {
       // The machine goes idle and then sends the end message in the same tick: wait for it before hiding.
       setImmediate(() => {
         if (!win.isDestroyed() && shown === 'hidden') win.hide();
       });
-    } else if (!place(view)) {
+    } else if (!sent || !place(view)) {
+      // Not sent: the page still shows the previous status, which must not be put on screen.
       win.hide();
     } else if (!win.isVisible()) {
       win.setAlwaysOnTop(true, 'screen-saver');

@@ -106,6 +106,25 @@ describe('overlay window', () => {
     expect(display()).toBe('A');
   });
 
+  it('sends and shows a fallback notice for a device name longer than the IPC limit, cut', () => {
+    const overlay = overlayAt();
+    overlay.begin();
+    overlay.show({ kind: 'message', code: 'mic_fallback', params: { name: 'x'.repeat(300) } }, 6000);
+    expect(fake.state.sent.at(-1)).toEqual({
+      kind: 'message',
+      code: 'mic_fallback',
+      params: { name: `${'x'.repeat(199)}…` },
+    });
+    expect(fake.state.visible).toBe(true);
+  });
+
+  it('does not put the window on screen when the view cannot be sent', () => {
+    const overlay = overlayAt();
+    overlay.show({ kind: 'writing', percent: 140 });
+    expect(fake.state.sent).toEqual([]);
+    expect(fake.state.visible).toBe(false);
+  });
+
   it('hides after idle when no message follows', async () => {
     const overlay = overlayAt();
     overlay.show(recording);
