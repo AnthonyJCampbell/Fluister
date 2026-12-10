@@ -7,7 +7,7 @@ sherpa-onnx-node 2.0.3 (onnxruntime 1.28.2), Electron 45.6.1.
 
 Parakeet TDT 0.6B v3 int8 and Silero VAD both run on this laptop through sherpa-onnx-node, in Node and in an
 Electron `utilityProcess`. Both scripts run on `jfk.wav` and the private fixtures. **Parakeet cannot be forced
-to a language**, and **decoding a long recording in one piece can silently drop a sentence.**
+to a language**, and **decoding a long raw recording in one piece can silently drop a sentence.**
 
 ## Private fixtures (`results/fixtures.json`)
 
@@ -23,9 +23,12 @@ segments `vad.mjs` reports, as live segmentation would. 4 threads. Their transcr
 | `en-70s-pauses` | 46.9 s | -1.0 | 5 | **0.196** | **0.01** | 12899 / 800 |
 | `silence-10s` | 11.8 s | -29.8 | 0 | 0 | 0 | 2538 / not sent |
 
-- **A whole sentence went missing.** Decoding `en-70s-pauses` in one piece left out "In the afternoon I wrote
-  the summary … at two", in both runs made. The rest read normally, so nothing shows that text is missing. The
-  same audio decoded per segment contains the sentence. 47 s is enough to trigger it.
+- **A whole sentence went missing.** Decoding the raw 47 s file `en-70s-pauses` in one piece left out "In the
+  afternoon I wrote the summary … at two", in both runs made. The rest read normally, so nothing shows that text
+  is missing. The same audio decoded per segment contains the sentence.
+- This is not the input of §4.4.2 with live segmentation off: that shortens silences longer than 1 s to 1 s
+  first (an estimated 36 s for this clip, from the VAD regions). That input was not decoded, so it is not known
+  whether the live-off path loses the sentence.
 - The clips were read faster than their names say (18 s for "30 s", 47 s for "70 s").
 - The last-segment column is roughly what is left to do at key release with live segmentation. It leaves out
   waiting for earlier segments, and the machine was not idle: S1a decides the timings.
@@ -99,9 +102,10 @@ By audio length (4 threads, `jfk.wav` repeated, one run each):
 | Decode ms | 551 | 1301 | 4050 | 10597 | 17992 | 120078 |
 | Peak MB | 764 | 800 | 865 | 1041 | 1430 | 3468 |
 
-Memory grows with the length of one decode, so the 28 s segment cap matters for Parakeet. With the dropped
-sentence above, this means a long recording must not reach the engine in one piece even with live segmentation
-off (see Spec questions in the pull request).
+Memory grows with the length of one decode, so the 28 s segment cap matters for Parakeet. With live
+segmentation off, a long recording would still reach the engine in one piece (silences shortened); the sentence
+lost from the raw file above does not show whether that input loses text too (see Spec questions in the pull
+request).
 The WER values for 60 s and 180 s in `measure.json` count a trailing partial repeat as errors; ignore them.
 
 The VAD took about 1.5 s for 60–70 s of audio on one thread (about 2 % of real time).
