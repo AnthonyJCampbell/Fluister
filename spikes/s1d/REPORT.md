@@ -138,10 +138,11 @@ How the rules of §4.4.2 are read (`lib/cuts.mjs`, tested in `test/cuts.test.mjs
 3. **Pass `false` for external buffers** (`front`, `resample`, `readWave`). Plain Node accepts the default;
    Electron throws `External buffers are not allowed` (`results/electron.json`).
 4. **Quiet speech can vanish at the VAD.** `jfk.wav` scaled to a given peak: speech found 7784 ms at -3 dBFS,
-   7752 at -10, 6792 at -20, **1458 at -30, 0 at -40**, while Parakeet still transcribed the quieted clip
-   correctly (`measure.json` → `quiet`). The -50 dBFS pre-check would not catch this; the 250 ms speech
-   pre-check would answer `no_speech`. Four Dutch clips barely changed at the same levels. Normalising the gain
-   before the VAD restored all of it; threshold 0.2 or `silero_vad_v5.onnx` lost less (`quiet-vad.json`).
+   7752 at -10, 6792 at -20, **1458 at -30, 0 at -40** (`quiet-vad.json`: pinned file, threshold 0.5).
+   Parakeet still transcribed the clip correctly when it was turned down by up to 50 dB (`measure.json` →
+   `quiet`, which gives gains, not peaks). The -50 dBFS pre-check would not catch this; the 250 ms speech
+   pre-check would answer `no_speech`. Four Dutch clips barely changed at the same peak levels. Normalising the
+   gain before the VAD restored all of it; threshold 0.2 or `silero_vad_v5.onnx` lost less (`quiet-vad.json`).
    Not decided here: it needs real microphone recordings.
 5. **Parakeet can invent text from near-silence:** noise at -60 dBFS gave "Más perguntas." The VAD found no
    speech in it, so the pre-check covers that case. Digital silence and louder noise gave empty text.
