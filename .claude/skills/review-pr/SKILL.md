@@ -20,7 +20,9 @@ Post to GitHub with `gh`; nothing personal or outside this project goes into a c
    CLEAN → skip to step 6 (for `light`, stop here with PASS).
 5. **Fix:** label `status:fixing`; run `review-fixer` with the fix list. Post its report as a PR comment.
 6. **Final:** run `final-reviewer` with the fix list and the fixer's report. Post its output.
-   - PASS → label the PR `ready-to-merge` and the slice issue `status:ready-to-merge`.
+   - PASS → update the PR description's **Summary** (docs/v2/AGENTS.md §1): keep it to 5–8 sentences and make sure
+     it also covers what the review found and how it was resolved. Then label the PR `ready-to-merge` and the
+     slice issue `status:ready-to-merge`. Same for `report` and `light` PRs that pass.
    - FAIL in round 1 → round 2: steps 5 and 6 once more with the open items as the fix list.
    - FAIL in round 2 → ESCALATE: label `needs-anthony`, and write a three-line summary comment (what is open,
      why the agents could not settle it, the recommended decision).

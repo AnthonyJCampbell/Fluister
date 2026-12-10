@@ -1,0 +1,5 @@
+{
+  // Solution file for editors. `npm run typecheck` checks both projects below.
+  "files": [],
+  "references": [{ "path": "./tsconfig.core.json" }, { "path": "./tsconfig.node.json" }]
+}

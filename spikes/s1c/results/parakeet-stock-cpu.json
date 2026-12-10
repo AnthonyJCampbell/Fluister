@@ -1,0 +1,143 @@
+{
+  "candidate": "stock-cpu",
+  "runs": 5,
+  "host": {
+    "at": "2026-12-08T18:16:57.454Z",
+    "otherCpuPercent": 25,
+    "freeMemoryMb": 4128
+  },
+  "loadMs": 4766,
+  "firstRequestMs": 784,
+  "latency": {
+    "jfk-5s.wav": {
+      "medianMs": 1040,
+      "allMs": [
+        866,
+        1040,
+        1050,
+        1008,
+        1104
+      ]
+    },
+    "jfk.wav": {
+      "medianMs": 2235,
+      "allMs": [
+        2235,
+        2132,
+        2127,
+        2276,
+        3547
+      ]
+    },
+    "jfk-28s.wav": {
+      "medianMs": 5832,
+      "allMs": [
+        6325,
+        5963,
+        5050,
+        5832,
+        5529
+      ]
+    }
+  },
+  "clips": [
+    {
+      "name": "jfk",
+      "lang": "en",
+      "ms": 2399,
+      "errors": 0,
+      "words": 22,
+      "text": "And so, my fellow Americans, ask not what your country can do for you. Ask what you can do for your country."
+    },
+    {
+      "name": "en_us-0",
+      "lang": "en",
+      "ms": 1661,
+      "errors": 2,
+      "words": 15,
+      "text": "When you call someone who is thousands of miles away, you're using a satellite."
+    },
+    {
+      "name": "en_us-1",
+      "lang": "en",
+      "ms": 3153,
+      "errors": 5,
+      "words": 33,
+      "text": "Now widely available throughout the Archipelago, Japanese cuisines features an array of simply seasoned dishes, the predominant flavorings, the Japanese favor being peanuts, chilies, sugar, especially Japanese coconut sugar, and various aromatic spices."
+    },
+    {
+      "name": "en_us-2",
+      "lang": "en",
+      "ms": 1515,
+      "errors": 2,
+      "words": 21,
+      "text": "The UN also hopes to finalize a fund to help countries affected by global warming to cope with the impacts."
+    },
+    {
+      "name": "en_us-3",
+      "lang": "en",
+      "ms": 861,
+      "errors": 2,
+      "words": 10,
+      "text": "Then Laka Singh took the lead in singing the Bajans."
+    },
+    {
+      "name": "en_us-4",
+      "lang": "en",
+      "ms": 1150,
+      "errors": 0,
+      "words": 8,
+      "text": "The major religion in Moldova is Orthodox Christian."
+    },
+    {
+      "name": "nl_nl-0",
+      "lang": "nl",
+      "ms": 1909,
+      "errors": 1,
+      "words": 15,
+      "text": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel."
+    },
+    {
+      "name": "nl_nl-1",
+      "lang": "nl",
+      "ms": 1533,
+      "errors": 1,
+      "words": 14,
+      "text": "Vakers dragen de ziekte bij zich en dragen het via muggen over op mensen."
+    },
+    {
+      "name": "nl_nl-2",
+      "lang": "nl",
+      "ms": 3188,
+      "errors": 0,
+      "words": 24,
+      "text": "Bij een verkeersstroom wordt gekeken naar de bewegingen van individuele bestuurders en voertuigen tussen twee punten en de interacties die plaatsvinden tussen de individuen."
+    },
+    {
+      "name": "nl_nl-3",
+      "lang": "nl",
+      "ms": 2148,
+      "errors": 3,
+      "words": 21,
+      "text": "Vanaf boekja 2005 financiële het congres het initiatief tegen obsceniteit en verklaarde dat de FBI 10 agenten moet inzetten op volwassenenpornografie."
+    },
+    {
+      "name": "nl_nl-4",
+      "lang": "nl",
+      "ms": 1567,
+      "errors": 2,
+      "words": 21,
+      "text": "Des te miner stress, des te positiever de aanwezige levenskracht. Iedere mens is in staat tevredenheid en totale rust te bereiken."
+    }
+  ],
+  "wer": {
+    "en": 10.1,
+    "nl": 7.4
+  },
+  "gpu": {
+    "gpuSeconds": 0,
+    "samples": 197
+  },
+  "peakMemoryMb": 1685,
+  "backendLog": []
+}

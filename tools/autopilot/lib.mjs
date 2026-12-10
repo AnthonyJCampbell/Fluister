@@ -16,7 +16,8 @@ export const DEV_DIR = join(process.env.LOCALAPPDATA || join(homedir(), '.local'
 export const STATE_DIR = join(DEV_DIR, 'autopilot');
 export const STATE_FILE = join(STATE_DIR, 'state.json');
 export const LOCK_FILE = join(STATE_DIR, 'tick.lock');
-export const GUARD_LOG = join(STATE_DIR, 'guard.log');
+// The guard's log lives in ~/.fluister-dev, where background agents and the PM both see it (guard.mjs, CONTROL_DIR).
+export const GUARD_LOG = join(homedir(), '.fluister-dev', 'guard.log');
 export const worktreePath = (name) => join(MAIN_REPO, '.claude', 'worktrees', name);
 
 // Sessions started before a tool was installed keep a stale PATH, so look in the usual places first,
@@ -55,7 +56,7 @@ export function writeState(state) {
 
 // `claude agents --json --all` reports each background agent's `state` (e.g. "failed"). Anything not known to be
 // finished or idle counts as busy, so capacity errs on the safe side.
-const NOT_BUSY = new Set(['idle', 'failed', 'done', 'completed', 'complete', 'stopped', 'crashed', 'exited', 'finished', 'cancelled', 'canceled', 'killed', 'removed']);
+const NOT_BUSY = new Set(['idle', 'failed', 'done', 'completed', 'complete', 'stopped', 'crashed', 'exited', 'finished', 'cancelled', 'canceled', 'killed', 'removed', 'blocked']);
 
 /** Background agents started from this repository: { id, sessionId, name, state, busy, ... }. */
 export function fluisterAgents() {

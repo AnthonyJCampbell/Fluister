@@ -1,0 +1,12 @@
+{
+  "name": "spike-s1c",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "fetch": "node fetch.mjs"
+  },
+  "dependencies": {
+    "sherpa-onnx-node": "2.0.3"
+  }
+}

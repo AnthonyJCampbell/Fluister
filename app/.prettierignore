@@ -1,0 +1,12 @@
+node_modules/
+**/dist/
+**/release/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+package-lock.json
+# Deliberately unusual code, linted under virtual paths by lint-rules.test.ts.
+test-support/lint-fixtures/
+# Text that must match the spec word for word.
+fixtures/audio/SCRIPTS.md

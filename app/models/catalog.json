@@ -1,0 +1,132 @@
+[
+  {
+    "id": "tiny-q5_1",
+    "engine": "whisper",
+    "name": "Tiny",
+    "files": [
+      {
+        "name": "ggml-tiny-q5_1.bin",
+        "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny-q5_1.bin",
+        "sha256": "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7",
+        "size": 32152673
+      }
+    ],
+    "large": false
+  },
+  {
+    "id": "base-q5_1",
+    "engine": "whisper",
+    "name": "Base",
+    "files": [
+      {
+        "name": "ggml-base-q5_1.bin",
+        "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",
+        "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+        "size": 59707625
+      }
+    ],
+    "large": false
+  },
+  {
+    "id": "small-q5_1",
+    "engine": "whisper",
+    "name": "Small",
+    "files": [
+      {
+        "name": "ggml-small-q5_1.bin",
+        "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin",
+        "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+        "size": 190085487
+      }
+    ],
+    "large": false
+  },
+  {
+    "id": "medium-q5_0",
+    "engine": "whisper",
+    "name": "Medium",
+    "files": [
+      {
+        "name": "ggml-medium-q5_0.bin",
+        "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-medium-q5_0.bin",
+        "sha256": "19fea4b380c3a618ec4723c3eef2eb785ffba0d0538cf43f8f235e7b3b34220f",
+        "size": 539212467
+      }
+    ],
+    "large": true
+  },
+  {
+    "id": "large-v3-q5_0",
+    "engine": "whisper",
+    "name": "Large v3",
+    "files": [
+      {
+        "name": "ggml-large-v3-q5_0.bin",
+        "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-q5_0.bin",
+        "sha256": "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1",
+        "size": 1081140203
+      }
+    ],
+    "large": true
+  },
+  {
+    "id": "large-v3-turbo-q5_0",
+    "engine": "whisper",
+    "name": "Large v3 Turbo",
+    "files": [
+      {
+        "name": "ggml-large-v3-turbo-q5_0.bin",
+        "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin",
+        "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+        "size": 574041195
+      }
+    ],
+    "large": true
+  },
+  {
+    "id": "parakeet-tdt-0.6b-v3-int8",
+    "engine": "parakeet",
+    "name": "Parakeet TDT 0.6B v3 (int8)",
+    "files": [
+      {
+        "name": "encoder.int8.onnx",
+        "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/encoder.int8.onnx",
+        "sha256": "1afbe69c1ffdabee94755f42e4daf1d93549131a3da11356bda84fcef0f2c479",
+        "size": 652282294
+      },
+      {
+        "name": "decoder.int8.onnx",
+        "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/decoder.int8.onnx",
+        "sha256": "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
+        "size": 11845274
+      },
+      {
+        "name": "joiner.int8.onnx",
+        "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/joiner.int8.onnx",
+        "sha256": "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
+        "size": 6355277
+      },
+      {
+        "name": "tokens.txt",
+        "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/tokens.txt",
+        "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+        "size": 93939
+      }
+    ],
+    "large": false
+  },
+  {
+    "id": "silero-vad",
+    "engine": "vad",
+    "name": "Silero VAD",
+    "files": [
+      {
+        "name": "silero_vad.onnx",
+        "url": "https://huggingface.co/csukuangfj/vad/resolve/fba88cd2e921609e7675c3aaf51e0b9b295da4bc/silero_vad.onnx",
+        "sha256": "a35ebf52fd3ce5f1469b2a36158dba761bc47b973ea3382b3186ca15b1f5af28",
+        "size": 1807522
+      }
+    ],
+    "large": false
+  }
+]

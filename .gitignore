@@ -1,5 +1,5 @@
-# Build artifacts
-build/
+# Build artifacts (Swift app; anchored so app/build/ stays tracked)
+/build/
 *.xcuserdata
 DerivedData/
 
@@ -33,3 +33,23 @@ vendor/whisper.cpp.bak/
 # Claude Code: agent worktrees and personal settings
 .claude/worktrees/
 .claude/settings.local.json
+
+# Fluister v2 (app/)
+app/node_modules/
+app/packages/*/node_modules/
+app/packages/*/dist/
+app/packages/*/release/
+app/coverage/
+app/test-results/
+app/playwright-report/
+app/blob-report/
+app/.vite/
+*.tsbuildinfo
+
+# Audio: only public fixtures are committed (SPEC §2.3, §8.3)
+*.wav
+!app/fixtures/audio/jfk.wav
+
+# Secrets
+.env
+.env.*

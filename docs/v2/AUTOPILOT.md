@@ -28,8 +28,10 @@ every 2 h ─▶ scheduled task "fluister-autopilot" (Claude app, Opus)
   worktree. Agents run independently of the tick, so a tick takes minutes even when agents work for hours.
   `claude agents` lists them; `claude attach <id>` and `claude logs <id>` show one.
 - **State:** GitHub (issues, labels, PRs, the status issue) is the truth. `%LOCALAPPDATA%\Fluister-dev\autopilot\`
-  holds only what GitHub cannot: which agent runs which slice, attempts per slice, the gate's last fingerprint,
-  and the guard's log.
+  holds only what GitHub cannot: which agent runs which slice, attempts per slice, the gate's last fingerprint.
+  The guard's shared files (the autonomy switch, the private-name list, the denial log) live in
+  `%USERPROFILE%\.fluister-dev\`: the Claude app is MSIX-packaged, so the PM and the tick see a private copy of
+  `%LOCALAPPDATA%` while background agents see the real one, and only a folder outside AppData is the same for both.
 - **Why background agents and not app sessions:** the Claude app does not let an automated run start new sessions,
   so a PM that dispatched through app sessions would stall on the first night. Background agents have no such
   limit and survive the tick that started them.
@@ -68,7 +70,7 @@ approves, and it fails closed: if it cannot decide, the call is blocked.
 | What | Why |
 |---|---|
 | Outside connectors (mail, calendar, documents, browsers, the desktop) and app settings; only the few app tools the PM needs pass | Account-wide connectors load in every session; agents reading a public repo must not reach them |
-| Reading or writing personal folders (Documents, Desktop, Downloads and the like, except the Fluister repository and fixtures), any extra private names listed in `%LOCALAPPDATA%\Fluister-dev\private.json`, SSH keys, Claude and GitHub credentials, browser profiles | Same; the private names live outside this public repository |
+| Reading or writing personal folders (Documents, Desktop, Downloads and the like, except the Fluister repository and fixtures), any extra private names listed in `%USERPROFILE%\.fluister-dev\private.json`, SSH keys, Claude and GitHub credentials, browser profiles | Same; the private names live outside this public repository |
 | Writing outside the repository, `%LOCALAPPDATA%\Fluister-dev` and temp | Agents stay in their lane |
 | Writing the guard, `.claude/settings.json`, `tools/autopilot/` or the autonomy switch | Agents cannot raise their own trust |
 | Force pushes, deleting remote branches, changing remotes | Published history is never rewritten |
@@ -77,9 +79,9 @@ approves, and it fails closed: if it cannot decide, the call is blocked.
 | Builders and reviewers starting agents, merging, or pushing to `main` | Only the PM coordinates |
 | Windows security settings (Defender, registry, firewall) | AGENTS.md §6 |
 
-**The autonomy switch** is `%LOCALAPPDATA%\Fluister-dev\autonomy.json`, outside the repository. Only Anthony edits
+**The autonomy switch** is `%USERPROFILE%\.fluister-dev\autonomy.json`, outside the repository. Only Anthony edits
 it; the guard stops every agent from writing it. To open it:
-`notepad $env:LOCALAPPDATA\Fluister-dev\autonomy.json`
+`notepad $env:USERPROFILE\.fluister-dev\autonomy.json`
 
 | Setting | Value | Effect |
 |---|---|---|

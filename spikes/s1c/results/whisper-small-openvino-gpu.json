@@ -1,0 +1,147 @@
+{
+  "candidate": "openvino-gpu",
+  "model": "small",
+  "modelFile": "ggml-small-q5_1.bin",
+  "runs": 3,
+  "host": {
+    "at": "2026-12-08T18:37:53.436Z",
+    "otherCpuPercent": 13,
+    "freeMemoryMb": 5398
+  },
+  "loadMs": 8023,
+  "firstRequestMs": 2236,
+  "latency": {
+    "jfk-5s.wav": {
+      "medianMs": 2267,
+      "allMs": [
+        2224,
+        2267,
+        2311
+      ]
+    },
+    "jfk.wav": {
+      "medianMs": 3144,
+      "allMs": [
+        3195,
+        3111,
+        3144
+      ]
+    },
+    "jfk-28s.wav": {
+      "medianMs": 4658,
+      "allMs": [
+        4592,
+        4679,
+        4658
+      ]
+    }
+  },
+  "clips": [
+    {
+      "name": "jfk",
+      "lang": "en",
+      "ms": 3198,
+      "errors": 0,
+      "words": 22,
+      "text": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country."
+    },
+    {
+      "name": "en_us-0",
+      "lang": "en",
+      "ms": 2782,
+      "errors": 2,
+      "words": 15,
+      "text": "When you call someone who is thousands of miles away, you're using a satellite."
+    },
+    {
+      "name": "en_us-1",
+      "lang": "en",
+      "ms": 3790,
+      "errors": 6,
+      "words": 33,
+      "text": "Now widely available throughout the Archi Polago, Japanese cuisine features an array of simply seasoned dishes, the predominant flavorings, the Japanese favor being peanuts, chilies, sugar, especially Japanese coconut sugar and various aromatic spices."
+    },
+    {
+      "name": "en_us-2",
+      "lang": "en",
+      "ms": 3021,
+      "errors": 2,
+      "words": 21,
+      "text": "The UN also hopes to finalize a fund to help countries affected by global warming to cope with the impacts."
+    },
+    {
+      "name": "en_us-3",
+      "lang": "en",
+      "ms": 3482,
+      "errors": 5,
+      "words": 10,
+      "text": "Then like a sing to the lead in singing the basjams."
+    },
+    {
+      "name": "en_us-4",
+      "lang": "en",
+      "ms": 2578,
+      "errors": 0,
+      "words": 8,
+      "text": "The major religion in Moldova is Orthodox Christian."
+    },
+    {
+      "name": "nl_nl-0",
+      "lang": "nl",
+      "ms": 3216,
+      "errors": 3,
+      "words": 15,
+      "text": "Volgens Engel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuen model."
+    },
+    {
+      "name": "nl_nl-1",
+      "lang": "nl",
+      "ms": 2987,
+      "errors": 0,
+      "words": 14,
+      "text": "Varkens dragen de ziekte bij zich en dragen het via muggen over op mensen."
+    },
+    {
+      "name": "nl_nl-2",
+      "lang": "nl",
+      "ms": 3977,
+      "errors": 4,
+      "words": 24,
+      "text": "Bij een verkeerstroom wordt gekeken naar de bewegingen van individuele bestuurders en voertuigen tussen twee punten en de interactie die plaatsvinden tussen de individuele duwen."
+    },
+    {
+      "name": "nl_nl-3",
+      "lang": "nl",
+      "ms": 3907,
+      "errors": 4,
+      "words": 21,
+      "text": "Vanaf boek jaar 2005 financieerde het Congres het initiatief tegen obsceniteit en verklaarde dat de FBI 10 agenten moet inzetten op volwassenenpornografie."
+    },
+    {
+      "name": "nl_nl-4",
+      "lang": "nl",
+      "ms": 3725,
+      "errors": 6,
+      "words": 21,
+      "text": "Deste minder stress, desto positiever de aanwezige levenskracht.\n Ieder mens is in staat de vredenheid en totale rust te bereiken."
+    }
+  ],
+  "wer": {
+    "en": 13.8,
+    "nl": 17.9
+  },
+  "gpu": {
+    "gpuSeconds": 22.4,
+    "samples": 186
+  },
+  "backendLog": [
+    "load_backend: loaded CPU backend from …/ggml-cpu-haswell.dll",
+    "whisper_backend_init_gpu: device 0: CPU (type: 0)",
+    "whisper_backend_init_gpu: no GPU found",
+    "whisper_ctx_init_openvino_encoder_with_state: loading OpenVINO model from '…/ggml-small-q5_1-encoder-openvino.xml'",
+    "whisper_ctx_init_openvino_encoder_with_state: first run on a device may take a while ...",
+    "whisper_openvino_init: path_model = …/ggml-small-q5_1-encoder-openvino-cache",
+    "whisper_ctx_init_openvino_encoder_with_state: OpenVINO model loaded",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | "
+  ]
+}
