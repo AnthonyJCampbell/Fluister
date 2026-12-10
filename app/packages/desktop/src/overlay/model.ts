@@ -18,9 +18,12 @@ const NOTICES: ReadonlySet<Message['code']> = new Set([
   'long_forecast',
 ]);
 
+/** What may be asked for. A `notice` cannot: the model adds it itself, from a message sent during the dictation. */
+export type OverlayRequest = OverlayView extends infer V ? (V extends unknown ? Omit<V, 'notice'> : never) : never;
+
 export interface OverlayModel {
   /** `showMs` applies to messages: null keeps it until the next change. */
-  show(view: OverlayView, showMs?: number | null): void;
+  show(view: OverlayRequest, showMs?: number | null): void;
   /** The machine is idle again: forget recording and writing. A message that is up on its own stays. */
   idle(): void;
   current(): OverlayView;
