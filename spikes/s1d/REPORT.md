@@ -24,8 +24,8 @@ segments `vad.mjs` reports, as live segmentation would. 4 threads. Their transcr
 | `silence-10s` | 11.8 s | -29.8 | 0 | 0 | 0 | 2538 / not sent |
 
 - **A whole sentence went missing.** Decoding the raw 47 s file `en-70s-pauses` in one piece left out "In the
-  afternoon I wrote the summary … at two", in both runs made. The rest read normally, so nothing shows that text
-  is missing. The same audio decoded per segment contains the sentence.
+  afternoon I wrote the summary … at two". The rest read normally, so nothing shows that text is missing. The
+  same audio decoded per segment contains the sentence.
 - This is not the input of §4.4.2 with live segmentation off: that shortens silences longer than 1 s to 1 s
   first (an estimated 36 s for this clip, from the VAD regions). That input was not decoded, so it is not known
   whether the live-off path loses the sentence.
@@ -92,8 +92,7 @@ Other agents were working on the machine (77 % CPU load when sampled), so **S1a'
 | 6 | 4677 (3339–7549) | 866 MB |
 | 8 | 5247 (3710–6769) | 868 MB |
 
-Model load: 8.1–12.2 s in these runs (6.1 s in one earlier, quieter run). One earlier 4-thread decode took
-2614 ms.
+Model load: 8.1–12.2 s in these runs.
 
 By audio length (4 threads, `jfk.wav` repeated, one run each):
 
@@ -135,8 +134,9 @@ How the rules of §4.4.2 are read (`lib/cuts.mjs`, tested in `test/cuts.test.mjs
    one call, so the recorder's 100 ms frames must be re-chunked.
 2. **Set `maxSpeechDuration` high.** The default (20 s) makes sherpa raise its threshold to 0.9 and split by
    itself, which would pre-empt the 28 s rule.
-3. **Pass `false` for external buffers** (`front`, `resample`, `readWave`). Plain Node accepts the default;
-   Electron throws `External buffers are not allowed` (`results/electron.json`).
+3. **Pass `false` for external buffers.** Plain Node accepts the default; in Electron `front` throws
+   `External buffers are not allowed` (`results/electron.json`). `resample` and `readWave` take the same option
+   but were not tried in Electron.
 4. **Quiet speech can vanish at the VAD.** `jfk.wav` scaled to a given peak: speech found 7784 ms at -3 dBFS,
    7752 at -10, 6792 at -20, **1458 at -30, 0 at -40** (`quiet-vad.json`: pinned file, threshold 0.5).
    Parakeet still transcribed the clip correctly when it was turned down by up to 50 dB (`measure.json` →
