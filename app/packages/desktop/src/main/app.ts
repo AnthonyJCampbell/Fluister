@@ -162,7 +162,14 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
   });
   const comboText = [...combo.mods, combo.key].join('+');
   if (registered.ok) logger.event('hotkey_registered', { id: 'dictate', combo: comboText });
-  else logger.event('hotkey_failed', { id: 'dictate', combo: comboText, error: registered.error });
+  else {
+    logger.event('hotkey_failed', { id: 'dictate', combo: comboText, error: registered.error });
+    // §4.2: the app keeps running and says so. Opening Settings › General waits for the Settings window (S18).
+    overlay.message(
+      { kind: 'message', code: 'hotkey_in_use', params: { shortcut: comboText } },
+      DICTATION_TIMING.errorShowMs,
+    );
+  }
 
   return {
     machine,

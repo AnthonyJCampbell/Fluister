@@ -85,6 +85,17 @@ describe('a model that is installed but does not load', () => {
   });
 });
 
+describe('a dictate shortcut another app holds', () => {
+  it('keeps the app running and shows hotkey_in_use with the shortcut', async () => {
+    const t = await start({
+      arrange: (f) => f.platform.control.takenCombos.push({ mods: ['ctrl', 'shift'], key: 'Space' }),
+    });
+    expect(t.views).toEqual([{ kind: 'message', code: 'hotkey_in_use', params: { shortcut: 'ctrl+shift+Space' } }]);
+    expect(t.logger.events('hotkey_failed')).toHaveLength(1);
+    await t.app.quit();
+  });
+});
+
 describe('overlay: a base view under a timed message', () => {
   it('shows Writing again when busy expires and the engine is still working', async () => {
     const t = await start({ arrange: (f) => (f.engine.hang = true) });
