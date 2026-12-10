@@ -1,0 +1,87 @@
+{"t":408,"ev":"koffi.loaded","ok":true}
+{"t":782,"ev":"rec.window_ready","workletReady":false,"secureContext":true,"protocol":"app:"}
+{"t":945,"ev":"window.loaded","name":"test","ok":true}
+{"t":948,"ev":"auto.begin"}
+{"t":1167,"ev":"env","isPackaged":true,"electron":"45.6.0","chrome":"156.0.8078.114","unsignedExeRan":true,"selfElevated":false,"smartAppControlState":0,"clipboardHistoryEnabled":true,"stickyKeys":{"ok":true,"on":false,"available":true,"hotkeyActive":true,"flags":510},"inputStructSize":40,"koffiVersion":"3.4.1","koffiInAsar":true,"koffiNativeUnpacked":true,"legacyClipboardApi":[],"newClipboardApi":["read","write","has","readText","writeText","clear"],"inputDesktop":{"name":"Default"}}
+{"t":1171,"ev":"auto.shortcut_register","Control+Shift+Space":true,"Control+Alt+Space":true,"Control+Shift+F12":true}
+{"t":1173,"ev":"auto.extra_register","combo":"Escape","ok":true}
+{"t":1176,"ev":"auto.extra_register","combo":"Control+Shift+Escape","ok":false}
+{"t":1179,"ev":"auto.extra_register","combo":"Control+Alt+Escape","ok":true}
+{"t":1390,"ev":"rec.context","requested":16000,"actual":16000,"ms":603}
+{"t":1408,"ev":"rec.worklet","ok":true,"url":"app:","ms":18}
+{"t":1827,"ev":"auto.in_use","holderReady":true,"registerWhileHeld":{"Control+Shift+Space":false,"Control+Alt+Space":false,"Control+Shift+F12":false}}
+{"t":2342,"ev":"auto.after_holder_exit","Control+Shift+Space":true,"Control+Alt+Space":true,"Control+Shift+F12":true}
+{"t":2857,"ev":"auto.foreground","selfIsForeground":true}
+{"t":2875,"ev":"shortcut.down","combo":"Control+Shift+Space","fgIsSelf":true,"fgElevated":false,"keysDown":["CONTROL","SHIFT","SPACE"]}
+{"t":3010,"ev":"shortcut.repeat","combo":"Control+Shift+Space","n":1}
+{"t":3059,"ev":"shortcut.repeat","combo":"Control+Shift+Space","n":2}
+{"t":3109,"ev":"shortcut.repeat","combo":"Control+Shift+Space","n":3}
+{"t":3155,"ev":"shortcut.repeat","combo":"Control+Shift+Space","n":4}
+{"t":3201,"ev":"shortcut.repeat","combo":"Control+Shift+Space","n":5}
+{"t":3412,"ev":"keyup.detected","combo":"Control+Shift+Space","heldMs":533,"released":["CONTROL"],"repeatsWhileHeld":5,"fgElevated":false,"sticky":false}
+{"t":3665,"ev":"auto.keys","combo":"Control+Shift+Space","shortcutFiredMs":98,"repeatsWhileHeld":5,"keyupDetected":{"released":["CONTROL"],"ms":5},"padLength":0,"padHasSpace":false,"padHasNbsp":false}
+{"t":4022,"ev":"paste","i":1,"keys":"ctrlv","fgIsSelf":true,"fgElevated":false,"elevFailedAt":null,"desktop":"Default","modWaitMs":0,"snapshotMs":7,"snapshotBytes":109,"writeMs":3,"sent":4,"expected":4,"sendErr":0,"seqChangedByWrite":true,"seqChangedAfterPaste":false,"restored":"written"}
+{"t":4361,"ev":"paste","i":2,"keys":"ctrlv","fgIsSelf":true,"fgElevated":false,"elevFailedAt":null,"desktop":"Default","modWaitMs":0,"snapshotMs":16,"snapshotBytes":121,"writeMs":2,"sent":4,"expected":4,"sendErr":0,"seqChangedByWrite":true,"seqChangedAfterPaste":false,"restored":"written"}
+{"t":4371,"ev":"paste","i":3,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4375,"ev":"paste","i":4,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4390,"ev":"paste","i":5,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4410,"ev":"paste","i":6,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4435,"ev":"paste","i":7,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4461,"ev":"paste","i":8,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4506,"ev":"paste","i":9,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4521,"ev":"paste","i":10,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4528,"ev":"paste","i":11,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4586,"ev":"paste","i":12,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4654,"ev":"paste","i":13,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4718,"ev":"paste","i":14,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4802,"ev":"paste","i":15,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4846,"ev":"paste","i":16,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4857,"ev":"paste","i":17,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4892,"ev":"paste","i":18,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":4967,"ev":"paste","i":19,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":5006,"ev":"paste","i":20,"keys":"ctrlv","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":5024,"ev":"paste.batch_done","count":20}
+{"t":5067,"ev":"auto.paste_result","target":"own textarea","pad":"S1b-01 S1b-02 ","pastesFound":2,"expected":20,"exactText":false}
+{"t":5076,"ev":"paste","i":0,"keys":"shiftHeld","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":5305,"ev":"auto.paste_variant","keys":"shiftHeld","arrived":false,"padLength":0}
+{"t":5334,"ev":"paste","i":0,"keys":"shiftInsert","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":5558,"ev":"auto.paste_variant","keys":"shiftInsert","arrived":false,"padLength":0}
+{"t":5563,"ev":"paste","i":0,"keys":"shiftInsertNoExt","result":"ENVIRONMENT-SKIPPED","why":"own window not in front","fgIsNull":false,"fgElevated":false}
+{"t":5798,"ev":"auto.paste_variant","keys":"shiftInsertNoExt","arrived":false,"padLength":0}
+{"t":5834,"ev":"type.unicode","result":"ENVIRONMENT-SKIPPED"}
+{"t":6161,"ev":"auto.unicode_result","exact":false,"length":0,"expectedLength":15}
+{"t":6178,"ev":"clipboard.seed","label":"text","via":"electron","formats":["CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"]}
+{"t":6242,"ev":"clipboard.roundtrip","label":"text","electronItems":1,"electronTypes":["text/plain:28"],"rawBefore":["CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"],"rawAfterWrite":["CanIncludeInClipboardHistory","CanUploadToCloudClipboard","ExcludeClipboardContentFromMonitorProcessing","CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"],"rawAfter":["CanIncludeInClipboardHistory","CanUploadToCloudClipboard","ExcludeClipboardContentFromMonitorProcessing","CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"],"missingAfterRestore":[],"changedBytes":[],"sameBytes":["CF_UNICODETEXT"],"restore":"written","seqChangedByWrite":true,"writeMs":1,"ourTextOnClipboard":true,"optOut":{"ExcludeClipboardContentFromMonitorProcessing":"present(4B,0)","CanIncludeInClipboardHistory":"present(4B,0)","CanUploadToCloudClipboard":"present(4B,0)"}}
+{"t":6275,"ev":"clipboard.seed","label":"html","via":"electron","formats":["HTML Format","CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"]}
+{"t":6311,"ev":"clipboard.roundtrip","label":"html","electronItems":1,"electronTypes":["text/plain:8","text/html:15"],"rawBefore":["HTML Format","CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"],"rawAfterWrite":["CanIncludeInClipboardHistory","CanUploadToCloudClipboard","ExcludeClipboardContentFromMonitorProcessing","CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"],"rawAfter":["CanIncludeInClipboardHistory","CanUploadToCloudClipboard","ExcludeClipboardContentFromMonitorProcessing","HTML Format","CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"],"missingAfterRestore":[],"changedBytes":[],"sameBytes":["CF_UNICODETEXT","HTML Format"],"restore":"written","seqChangedByWrite":true,"writeMs":2,"ourTextOnClipboard":true,"optOut":{"ExcludeClipboardContentFromMonitorProcessing":"present(4B,0)","CanIncludeInClipboardHistory":"present(4B,0)","CanUploadToCloudClipboard":"present(4B,0)"}}
+{"t":6324,"ev":"clipboard.seed","label":"rtf","via":"electron","formats":["Rich Text Format","CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"]}
+{"t":6375,"ev":"clipboard.roundtrip","label":"rtf","electronItems":1,"electronTypes":["text/plain:7","text/rtf:26"],"rawBefore":["Rich Text Format","CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"],"rawAfterWrite":["CanIncludeInClipboardHistory","CanUploadToCloudClipboard","ExcludeClipboardContentFromMonitorProcessing","CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"],"rawAfter":["CanIncludeInClipboardHistory","CanUploadToCloudClipboard","ExcludeClipboardContentFromMonitorProcessing","Rich Text Format","CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"],"missingAfterRestore":[],"changedBytes":[],"sameBytes":["CF_UNICODETEXT","Rich Text Format"],"restore":"written","seqChangedByWrite":true,"writeMs":3,"ourTextOnClipboard":true,"optOut":{"ExcludeClipboardContentFromMonitorProcessing":"present(4B,0)","CanIncludeInClipboardHistory":"present(4B,0)","CanUploadToCloudClipboard":"present(4B,0)"}}
+{"t":6386,"ev":"clipboard.seed","label":"png","via":"electron","formats":["PNG","CF_DIBV5","CF_BITMAP","CF_DIB"]}
+{"t":6424,"ev":"clipboard.roundtrip","label":"png","electronItems":1,"electronTypes":["image/png:98"],"rawBefore":["PNG","CF_DIBV5","CF_BITMAP","CF_DIB"],"rawAfterWrite":["CanIncludeInClipboardHistory","CanUploadToCloudClipboard","ExcludeClipboardContentFromMonitorProcessing","CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"],"rawAfter":["CanIncludeInClipboardHistory","CanUploadToCloudClipboard","ExcludeClipboardContentFromMonitorProcessing","PNG","CF_DIBV5","CF_BITMAP","CF_DIB"],"missingAfterRestore":[],"changedBytes":[],"sameBytes":["PNG","CF_DIB","CF_DIBV5"],"restore":"written","seqChangedByWrite":true,"writeMs":2,"ourTextOnClipboard":true,"optOut":{"ExcludeClipboardContentFromMonitorProcessing":"present(4B,0)","CanIncludeInClipboardHistory":"present(4B,0)","CanUploadToCloudClipboard":"present(4B,0)"}}
+{"t":6466,"ev":"clipboard.seed","label":"files","via":"win32","formats":["CF_HDROP","Preferred DropEffect"]}
+{"t":6502,"ev":"clipboard.roundtrip","label":"files","electronItems":1,"electronTypes":["text/uri-list:98","electron application/osclipboard;format=\"Preferred DropEffect\":4"],"rawBefore":["CF_HDROP","Preferred DropEffect"],"rawAfterWrite":["CanIncludeInClipboardHistory","CanUploadToCloudClipboard","ExcludeClipboardContentFromMonitorProcessing","CF_UNICODETEXT","CF_LOCALE","CF_TEXT","CF_OEMTEXT"],"rawAfter":["CanIncludeInClipboardHistory","CanUploadToCloudClipboard","ExcludeClipboardContentFromMonitorProcessing","Preferred DropEffect","CF_HDROP"],"missingAfterRestore":[],"changedBytes":[],"sameBytes":["CF_HDROP","Preferred DropEffect"],"restore":"written","seqChangedByWrite":true,"writeMs":1,"ourTextOnClipboard":true,"optOut":{"ExcludeClipboardContentFromMonitorProcessing":"present(4B,0)","CanIncludeInClipboardHistory":"present(4B,0)","CanUploadToCloudClipboard":"present(4B,0)"}}
+{"t":6514,"ev":"clipboard.raw_write","name":"CF_HDROP","ok":true,"formats":["CF_HDROP"]}
+{"t":6534,"ev":"clipboard.raw_write","name":"FileNameW","ok":true,"formats":["FileNameW"]}
+{"t":6552,"ev":"clipboard.raw_write","name":"Preferred DropEffect","ok":true,"formats":["Preferred DropEffect"]}
+{"t":6560,"ev":"clipboard.has_raw","name":"Preferred DropEffect","has":true}
+{"t":6764,"ev":"rec.mic_access","status":"granted"}
+{"t":7896,"ev":"permission.request","permission":"media","fromRecorder":true,"granted":true}
+{"t":8130,"ev":"rec.started","kind":"cold","contextMs":0,"getUserMediaMs":354,"totalMs":355,"trackSampleRate":48000,"channelCount":2,"contextRate":16000}
+{"t":8142,"ev":"rec.first_sample","kind":"cold","msSinceStartCmd":366}
+{"t":8240,"ev":"rec.first_frame","kind":"cold","trigger":"auto-cold","ms":466}
+{"t":9789,"ev":"rec.summary","kind":"cold","trigger":"auto-cold","firstFrameMs":466,"frames":16,"samples":25600,"rate":16000,"seconds":2.02,"samplesPerSecSinceFirst":16521,"gapMedianMs":90,"gapP95Ms":111,"gapMaxMs":111,"peakMax":0.048}
+{"t":9799,"ev":"rec.stopped","tracks":1,"allEnded":true,"ms":2,"sinceStopSentMs":10}
+{"t":10644,"ev":"permission.request","permission":"media","fromRecorder":true,"granted":true}
+{"t":10970,"ev":"rec.started","kind":"warm","contextMs":0,"getUserMediaMs":168,"totalMs":364,"trackSampleRate":48000,"channelCount":2,"contextRate":16000}
+{"t":10976,"ev":"rec.first_sample","kind":"warm","msSinceStartCmd":367}
+{"t":11062,"ev":"rec.first_frame","kind":"warm","trigger":"auto-warm","ms":457}
+{"t":12612,"ev":"rec.summary","kind":"warm","trigger":"auto-warm","firstFrameMs":457,"frames":16,"samples":25600,"rate":16000,"seconds":2.01,"samplesPerSecSinceFirst":16521,"gapMedianMs":90,"gapP95Ms":110,"gapMaxMs":110,"peakMax":0.052}
+{"t":12625,"ev":"rec.stopped","tracks":1,"allEnded":true,"ms":1,"sinceStopSentMs":14}
+{"t":13477,"ev":"permission.request","permission":"media","fromRecorder":true,"granted":true}
+{"t":13761,"ev":"rec.started","kind":"warm","contextMs":0,"getUserMediaMs":142,"totalMs":320,"trackSampleRate":48000,"channelCount":2,"contextRate":16000}
+{"t":13769,"ev":"rec.first_sample","kind":"warm","msSinceStartCmd":322}
+{"t":13841,"ev":"rec.first_frame","kind":"warm","trigger":"auto-warm","ms":400}
+{"t":15445,"ev":"rec.summary","kind":"warm","trigger":"auto-warm","firstFrameMs":400,"frames":17,"samples":27200,"rate":16000,"seconds":2,"samplesPerSecSinceFirst":16960,"gapMedianMs":100,"gapP95Ms":101,"gapMaxMs":101,"peakMax":0.042}
+{"t":15451,"ev":"rec.stopped","tracks":1,"allEnded":true,"ms":1,"sinceStopSentMs":6}
+{"t":16256,"ev":"session.input_desktop","name":"Default"}
+{"t":16259,"ev":"auto.end","logFile":"s1b-auto-2026-12-10T10-46-25-268Z.jsonl"}
