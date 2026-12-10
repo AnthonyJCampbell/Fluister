@@ -47,8 +47,8 @@ Agents append only for a TBD they own (AGENTS.md §5).
   exceptions.
 - D19 (2026-12-08, Anthony): the PM keeps a build log of how the project was built, including what went wrong and
   where the method changed. (BUILD_LOG.md)
-- D21 (2026-12-10, Anthony): every recording reaches the engine in segments cut at pauses (28 s cap), also with
+- D22 (2026-12-10, Anthony): every recording reaches the engine in segments cut at pauses (28 s cap), also with
   live segmentation off; "off" only delays transcription until release. With VAD off, only the 28 s rule cuts.
   Why: S1d measured Parakeet silently dropping a whole sentence from a 47 s recording decoded in one piece
   (WER 0.196 against 0.01 in segments, PR #39). Anthony's instruction: whatever gives the best experience and the
-  lowest error rate. (Numbered D21 because the open spec PR #56 proposes D20.)
+  lowest error rate.

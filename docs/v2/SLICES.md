@@ -149,9 +149,9 @@ Sonnet for the rest; AUTOPILOT.md §5).
   (fast-check: no sample lost or duplicated across segments; no segment over 28 s). Coverage ≥ 90/85.
 - **Where:** cloud. **Needs:** S3. **~3 h.**
 
-### S30b. Always segment (D21)
+### S30b. Always segment (D22)
 - **Owns:** `core/src/transcribe/**`.
-- **Goal:** §4.4.2 rule 3 as amended by D21: with live segmentation off, cut the recording at release with the same
+- **Goal:** §4.4.2 rule 3 as amended by D22: with live segmentation off, cut the recording at release with the same
   rules as live and transcribe the segments in order (no longer the whole recording in one piece); with VAD off,
   cut only by the 28 s rule at the quietest 100 ms of raw audio level. Remove the "silences shortened to 1 s" path.
 - **Done when:** `pipeline.test.ts` updated: live off sends more than one engine call for the long fixture and

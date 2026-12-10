@@ -431,7 +431,7 @@ works offline.
    of at least 500 ms follows at least 3 s of speech (both TBD(S1a)), the speech since the last cut becomes a
    segment. A segment never exceeds 28 s: with no pause by then, cut at the quietest 100 ms of its last 3 s.
    Why: S1d found Parakeet silently dropping a whole sentence from a 47 s recording decoded in one piece
-   (WER 0.196), while the same audio in pause-separated segments came out at WER 0.01 (D21).
+   (WER 0.196), while the same audio in pause-separated segments came out at WER 0.01 (D22).
    **Live segmentation** (setting `speech.liveSegments`, default TBD(S1a)) only decides *when* segments go to the
    engine: on, each is queued as soon as it is cut, and the engine works through the queue one segment at a time
    while recording continues, so at key release only the tail is left and long dictations finish almost as fast
