@@ -18,7 +18,7 @@ SPEC §3.7 fuses on, all windows sandboxed, SPEC §3.7 CSP on every page, render
 | `s1b-holder-*.jsonl` | the helper instance that holds the combos for the `in_use` test |
 | `playwright-attach.jsonl`, `s1b-attach-*.jsonl` | Playwright `_electron.launch` against packaged and dev builds |
 | `electron-version-check.txt` | renderer start per Electron version in the agent session (`scripts/mini/main.js`) |
-| `s1b-auto-2026-12-10T10-46-25-268Z.jsonl` | Anthony, CHECKLIST 0b (`npm run auto` from his own terminal) |
+| `s1b-auto-2026-12-10T10-46-25-268Z.jsonl` | Anthony, CHECKLIST 0b (`npm run auto` from his own terminal; another window took the foreground after 2 pastes, so 22 probes were skipped (21 pastes and the typing probe) and the unicode result is not exact) |
 | `s1b-manual-2026-12-10T10-50-21-709Z.jsonl` | Anthony, CHECKLIST steps 1–13 (manual mode, 514 lines) |
 
 **Status legend:** ✅ verified on this laptop · ❌ failed · ⚠️ finding that changes a later slice ·
@@ -55,13 +55,13 @@ version pinned").
 | `in_use` when another app holds the combo | a second process holding the combos (`holder.registered` all `true`) makes `register` return **`false`** for all three; after it exits, `true` again | `auto.in_use`, `auto.after_holder_exit` | ✅ |
 | ⚠️ Another app reacting to the same combo | Handy, set to Ctrl+Shift+Space, fired alongside the spike although `RegisterHotKey` consumed the combo (it reads keys through a low-level keyboard hook) (step 1) | PR #40 comment | 👁 |
 | Combo consumed | own window: textarea empty after Ctrl+Shift+Space + 5 repeats (A/B/C). Google Docs: nothing appears for Ctrl+Shift+Space and Ctrl+Alt+Space (step 1). Word itself: not available. | `auto.keys.padLength: 0`; M `shortcut.down`; nothing in Docs: PR #40 comment | ✅ own window · 👁 Docs |
-| Key-down latency | shortcut callback 26 / 52 / 25 ms after the injected key-down | `auto.keys.shortcutFiredMs` | ✅ |
+| Key-down latency | shortcut callback 26 / 52 / 25 ms after the injected key-down (A/B/C); 98 ms in Anthony's 0b | `auto.keys.shortcutFiredMs` | ✅ |
 | Auto-repeat | `globalShortcut` **fires again for every repeated key-down**: 5 of 5 in A/B/C; 102 and 55 repeats in 3.7 s and 2.2 s holds (step 2). Repeats must be dropped (SPEC §4.2 says so). | `shortcut.repeat`, `repeatsWhileHeld` | ✅ |
 | Key-up polling (`GetAsyncKeyState`, 30 ms) | physical keys: release order seen as it happened (`released: ["CONTROL"]` after 3688 ms, `["SPACE"]` after 2241 ms; step 2). With Ctrl released first, the still-held Space typed spaces into the app (step 2). Toggle taps: `released: ["SPACE"]` after 100–342 ms. | M `keyup.detected`; spaces in the app: PR #40 comment | ✅ · 👁 typed spaces · hold mode only |
 | ⚠️ Key-up with an elevated window in front | `GetAsyncKeyState` reports **no keys down** while an elevated window is in front (`keysDown: []`), so "released" fires 30–39 ms after key-down. Toggle works (the shortcut itself arrives, `fgElevated: true`); hold mode would stop at once. | M `shortcut.down`, `keyup.detected` (step 3) | ✅ |
 | Esc while holding Ctrl+Shift | `Control+Shift+Escape` **cannot be registered** (`false`); Windows keeps it. `Escape` and `Control+Alt+Escape` register. | `auto.extra_register` | ✅ |
 | Esc in toggle mode | from Google Docs: `esc.pressed`, then `rec.cancelled` (step 4). On a first try with the elevated Notepad / Task Manager in front, Esc did not reach the spike at all (cause unknown). | M `esc.pressed`, `rec.cancelled`; which window was in front: PR #40 comment | ✅ · 👁 ⚠️ elevated front window |
-| SendInput Ctrl+V ×20, full SPEC §4.7 cycle | own textarea **20/20 exact** in A and B (in C another window came to the front after 2 pastes and the foreground check skipped the other 18). Notepad, Firefox address bar, Google Docs, Windows Terminal: **20/20** each; the user's clipboard was back afterwards (step 5). | `auto.paste_result`; M 124 non-elevated `paste`, all `restored: written`; arrival in other apps and the clipboard being back: PR #40 comment | ✅ own window and sends · 👁 arrival |
+| SendInput Ctrl+V ×20, full SPEC §4.7 cycle | own textarea **20/20 exact** in A and B (in C another window came to the front after 2 pastes and the foreground check skipped the other 18; the same happened in 0b). Notepad, Firefox address bar, Google Docs, Windows Terminal: **20/20** each; the user's clipboard was back afterwards (step 5). | `auto.paste_result`; M 124 non-elevated `paste`, all `restored: written`; arrival in other apps and the clipboard being back: PR #40 comment | ✅ own window and sends · 👁 arrival |
 | ⚠️ Paste into an elevated window | elevated Notepad: nothing arrives, yet every `SendInput` returns `sent: 4`, `sendErr: 0` (20 pastes). The failure is silent, so the `target_elevated` check before pasting is the only protection. | M 20 `paste` with `fgElevated: true`; nothing arriving: PR #40 comment | ✅ sends · 👁 nothing arrives |
 | Ctrl+V while Shift is held | Chromium textarea: text arrives (A/B). Other apps: not tried (hold mode only; step 6). | `auto.paste_variant shiftHeld` | ✅ own window |
 | Shift+Insert | ⚠️ arrives **only** when Insert is sent with `KEYEVENTF_EXTENDEDKEY`; without it Windows treats it as numpad 0 (A/B). With the flag it pastes in Notepad, Google Docs and Firefox (step 6). | `auto.paste_variant shiftInsert` / `shiftInsertNoExt`; other apps: PR #40 comment | ✅ own window · 👁 other apps |
@@ -121,7 +121,7 @@ nodes together; the two were not timed separately.
 **Ctrl+Shift+Space** stays the default.
 
 - It registers, `in_use` is detected when another process holds it, it is consumed (nothing reached the spike's own
-  field, nor Google Docs 👁), the callback fires in 25–52 ms, and it works with Sticky Keys on.
+  field, nor Google Docs 👁), the callback fires in 25–98 ms, and it works with Sticky Keys on.
 - Its one weakness, Ctrl+Shift+Esc belonging to Windows, only matters in hold mode; Anthony wants toggle only
   (PR #40 comment), and there Esc cancels (step 4).
 - **Ctrl+Alt+Space** is the alternative to suggest when the default is in use: it registers and is consumed (step 1).
