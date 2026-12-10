@@ -115,6 +115,9 @@ test('a press while writing shows busy and does not start a second dictation', a
     .toBe('idle');
 
   expect(await messages(app)).toEqual(['busy', 'done']);
+  // Busy stays up over the writing progress, and nothing is hidden between it and Done.
+  const views = await hook(app, 'overlayViews');
+  expect(views.map((v) => (v.kind === 'message' ? v.code : v.kind))).toEqual(['recording', 'writing', 'busy', 'done']);
   expect(await hook(app, 'pastedTexts')).toHaveLength(1);
   const log = await readLog(launched);
   expect(log.records.filter((r) => r.event === 'recording_started')).toHaveLength(1);

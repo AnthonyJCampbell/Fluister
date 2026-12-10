@@ -129,13 +129,13 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
         if (deps.settings.get().sounds) deps.playCue?.(effect.cue);
         return;
       case 'recording':
-        overlay.show({ kind: 'recording', language: effect.language, startedAt: effect.startedAt }, null);
+        overlay.activity({ kind: 'recording', language: effect.language, startedAt: effect.startedAt });
         return;
       case 'writing':
-        overlay.show({ kind: 'writing', progress: effect.progress }, null);
+        overlay.activity({ kind: 'writing', progress: effect.progress });
         return;
       case 'message':
-        overlay.show(
+        overlay.message(
           effect.params === undefined
             ? { kind: 'message', code: effect.code }
             : { kind: 'message', code: effect.code, params: effect.params },
@@ -143,8 +143,8 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
         );
         return;
       case 'state':
-        // Cancelling back to idle with no message hides the pill; messages arrive after the state change.
-        if (effect.state === 'idle') overlay.hideIfBusy();
+        // Back to idle with no message hides the pill; messages arrive after the state change.
+        if (effect.state === 'idle') overlay.idle();
         return;
       case 'openSettings': // Settings window: S18.
       case 'ignored': // debug level; the Logger has no debug events (§6).
@@ -175,33 +175,59 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
 }
 
 interface OverlayDriver {
-  /** Shows a view; with showMs it hides itself after that time unless something else was shown meanwhile. */
-  show(view: OverlayView, showMs: number | null): void;
-  /** Hides a recording or writing view (a message stays for its own time). */
-  hideIfBusy(): void;
+  /** The base view while a dictation runs. Progress updates do not replace a message that is up. */
+  activity(view: Extract<OverlayView, { kind: 'recording' | 'writing' }>): void;
+  /** Shows a message over the base view; with showMs null it stays until the next overlay change. */
+  message(view: OverlayView, showMs: number | null): void;
+  /** The machine went idle: there is no base view any more. */
+  idle(): void;
 }
 
+interface ShownMessage {
+  sticky: boolean;
+  cancelExpiry: () => void;
+}
+
+/** Keeps a base view (recording or writing) apart from a timed message, which gives way to the base again. */
 function createOverlayDriver(sink: OverlaySink, clock: Clock): OverlayDriver {
-  let current: OverlayView = { kind: 'hidden' };
-  let cancelHide: (() => void) | null = null;
-  function set(view: OverlayView): void {
-    cancelHide?.();
-    cancelHide = null;
-    current = view;
+  let base: OverlayView = { kind: 'hidden' };
+  let message: ShownMessage | null = null;
+  let shown: OverlayView = base;
+  function show(view: OverlayView): void {
+    shown = view;
     sink.show(view);
   }
+  function showBase(): void {
+    message?.cancelExpiry();
+    message = null;
+    // A hidden overlay is not hidden again.
+    if (base.kind !== 'hidden' || shown.kind !== 'hidden') show(base);
+  }
   return {
-    show(view, showMs) {
-      set(view);
+    activity(view) {
+      const progress = view.kind === 'writing' && base.kind === 'writing';
+      base = view;
+      if (progress && message !== null && !message.sticky) return;
+      showBase();
+    },
+    message(view, showMs) {
+      message?.cancelExpiry();
+      const next: ShownMessage = { sticky: showMs === null, cancelExpiry: () => undefined };
+      message = next;
       if (showMs !== null) {
-        cancelHide = clock.setTimeout(() => {
-          cancelHide = null;
-          if (current === view) set({ kind: 'hidden' });
+        next.cancelExpiry = clock.setTimeout(() => {
+          if (message === next) showBase();
         }, showMs);
       }
+      show(view);
     },
-    hideIfBusy() {
-      if (current.kind === 'recording' || current.kind === 'writing') set({ kind: 'hidden' });
+    idle() {
+      base = { kind: 'hidden' };
+      if (message !== null) return; // a message stays for its own time
+      // The machine sends a following message in the same turn; do not hide just before it.
+      queueMicrotask(() => {
+        if (message === null) showBase();
+      });
     },
   };
 }
