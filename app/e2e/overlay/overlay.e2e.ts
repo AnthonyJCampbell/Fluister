@@ -101,8 +101,10 @@ test('the time counts on and the waveform follows the level', async () => {
 });
 
 test('a notice shows under the recording and goes away again', async () => {
+  // The machine's order: the fallback is known when the microphone opens, `recording` only at the first frame.
+  await overlay.call('begin');
+  await overlay.call('show', { kind: 'message', code: 'mic_fallback', params: { name: 'USB mic' } }, 1500);
   await overlay.call('show', { kind: 'recording', elapsedMs: 0, language: 'en' });
-  await overlay.call('show', { kind: 'message', code: 'mic_fallback', params: { name: 'USB mic' } }, 500);
   await expect(overlay.page.getByText(/'USB mic' was disconnected/)).toBeVisible();
   await expect(overlay.page.getByText(/Recording/)).toBeVisible();
   await expect(overlay.page.getByText(/disconnected/)).toBeHidden();

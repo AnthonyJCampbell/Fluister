@@ -1,6 +1,6 @@
 // The overlay window (SPEC §5.2): one hidden, click-through, never-focused window that is reused for every status.
 // S16 calls registerOverlayWindow() before ready, createOverlay() after it, and maps the state machine's effects to
-// show(), idle() and level().
+// begin(), show(), idle() and level().
 import type { Clock } from '@fluister/core/contracts/ports';
 import type { Settings } from '@fluister/core/contracts/settings';
 import { screen, type BrowserWindow } from 'electron';
@@ -45,6 +45,8 @@ export interface OverlayDeps {
 }
 
 export interface Overlay {
+  /** Call when the machine enters recording (`state`), before the microphone opens. */
+  begin(): void;
   /** `showMs` applies to messages (the effect's `showMs`): null keeps it until the next change. */
   show(view: OverlayRequest, showMs?: number | null): void;
   /** Call when the machine enters idle. */
@@ -115,6 +117,7 @@ export function createOverlay(ctx: WindowContext, deps: OverlayDeps): Overlay {
 
   return {
     window: win,
+    begin: () => model.begin(),
     show: (view, showMs) => model.show(view, showMs),
     idle: () => model.idle(),
     level(peakDbfs) {

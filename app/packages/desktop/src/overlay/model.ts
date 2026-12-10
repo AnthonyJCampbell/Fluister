@@ -22,6 +22,8 @@ const NOTICES: ReadonlySet<Message['code']> = new Set([
 export type OverlayRequest = OverlayView extends infer V ? (V extends unknown ? Omit<V, 'notice'> : never) : never;
 
 export interface OverlayModel {
+  /** A dictation starts: whatever the last one left on screen goes. */
+  begin(): void;
   /** `showMs` applies to messages: null keeps it until the next change. */
   show(view: OverlayRequest, showMs?: number | null): void;
   /** The machine is idle again: forget recording and writing. A message that is up on its own stays. */
@@ -53,6 +55,11 @@ export function createOverlayModel(clock: Clock, onChange: (view: OverlayView) =
   const changed = () => onChange(current());
 
   return {
+    begin() {
+      clearMessage();
+      base = null;
+      changed();
+    },
     show(view, showMs = null) {
       if (view.kind === 'message') {
         clearMessage();
@@ -66,7 +73,14 @@ export function createOverlayModel(clock: Clock, onChange: (view: OverlayView) =
         }
       } else {
         // A refresh of the same state (progress, elapsed time) leaves a notice up; a new state replaces it.
-        if (view.kind !== base?.kind) clearMessage();
+        // The microphone fallback notice comes before the first audio frame, so before `recording`: it stays.
+        const early =
+          base === null &&
+          view.kind === 'recording' &&
+          message !== null &&
+          NOTICES.has(message.code) &&
+          cancelTimer !== null;
+        if (view.kind !== base?.kind && !early) clearMessage();
         if (view.kind === 'recording') {
           base = { kind: 'recording', startedAt: clock.now() - view.elapsedMs, language: view.language };
         } else if (view.kind === 'writing') {

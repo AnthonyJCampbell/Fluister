@@ -20,6 +20,7 @@ export interface OverlayState {
 }
 
 interface Harness {
+  begin(): void;
   show(view: OverlayRequest, showMs?: number | null): void;
   idle(): void;
   level(db: number): void;

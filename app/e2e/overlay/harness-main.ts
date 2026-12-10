@@ -43,6 +43,7 @@ void app.whenReady().then(() => {
   overlay = createOverlay(ctx, { position: () => position });
 
   const harness = {
+    begin: () => overlay.begin(),
     show: (view: OverlayRequest, showMs: number | null = null) => overlay.show(view, showMs),
     idle: () => overlay.idle(),
     level: (db: number) => overlay.level(db),
@@ -82,6 +83,7 @@ void app.whenReady().then(() => {
     setInterval(() => overlay.level(-60 + Math.random() * 55), 100);
     const next = () => {
       const [view, showMs] = DEMO[step++ % DEMO.length]!;
+      if (view.kind === 'recording') overlay.begin();
       if (view.kind === 'message' && view.code !== 'cap_warning') overlay.idle();
       overlay.show(view, showMs);
     };

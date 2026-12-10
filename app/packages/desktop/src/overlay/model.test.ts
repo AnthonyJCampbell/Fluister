@@ -81,6 +81,28 @@ describe('overlay model', () => {
     expect(model.current()).toEqual(rec);
   });
 
+  it('keeps a notice that arrives before the first frame, under the recording, until its time is up', () => {
+    const { model, advance } = setup();
+    model.begin();
+    model.show({ kind: 'message', code: 'mic_fallback', params: { name: 'USB' } }, 6000);
+    advance(200);
+    model.show(rec);
+    expect(model.current()).toMatchObject({ kind: 'recording', notice: { code: 'mic_fallback' } });
+    advance(5800);
+    expect(model.current()).toEqual({ kind: 'recording', elapsedMs: 5800, language: 'nl' });
+  });
+
+  it('begin clears what the previous dictation left, so recording starts clean', () => {
+    for (const code of ['mic_lost', 'busy'] as const) {
+      const { model } = setup();
+      model.show(msg(code), 6000);
+      model.begin();
+      expect(model.current()).toEqual({ kind: 'hidden' });
+      model.show(rec);
+      expect(model.current()).toEqual(rec);
+    }
+  });
+
   it('replaces recording with a message that ends the dictation, and the next dictation replaces an error', () => {
     const { model, advance } = setup();
     model.show(rec);
