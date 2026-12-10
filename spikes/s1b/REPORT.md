@@ -87,7 +87,8 @@ version pinned").
 
 Measured from main's start command (in the app: the shortcut callback). The AudioContext and worklet are created at
 start-up. The spike **suspends the AudioContext after every recording** and resumes it at the next start
-(`src/renderer/recorder.js`); that resume turned out to be the main cost.
+(`src/renderer/recorder.js`). The "resume + graph" column covers `ctx.resume()` and building the source and worklet
+nodes together; the two were not timed separately.
 
 | | getUserMedia | resume + graph (`totalMs − getUserMediaMs`) | first sample in the worklet | first 100 ms frame in main |
 |---|---|---|---|---|
@@ -98,9 +99,15 @@ start-up. The spike **suspends the AudioContext after every recording** and resu
 
 - `getUserMedia` itself costs 116–490 ms on this laptop. That alone puts the SPEC §7 target (≤ 200 ms) out of reach
   while the microphone may only be open during recording (rule §2.3).
-- In Anthony's session, with minutes between dictations, resuming the suspended AudioContext took 0.7–3.3 s (it
-  reopens the audio output device). In the builder's runs, with under a second between recordings, it took ≤ 164 ms.
-  A first recording with a never-suspended context had no such cost (490 ms to first frame).
+- Resume + graph, by the microphone track's format:
+  - 48 kHz, 2 channels: 178–196 ms in Anthony's `npm run auto` (CHECKLIST 0b) and 696–769 ms in his manual run
+    (M, the 3 later recordings before the first sleep).
+  - 16 kHz, 1 channel (M, the 7 later recordings after the first sleep): 1132–3334 ms, also when only 2–8 s had passed
+    since the previous recording.
+
+  The track format changed after the first sleep, and the slow starts are on the new format. The cause of the delay is
+  **not isolated**. In the builder's runs (48 kHz, 2 channels, about 1 s between recordings) it took ≤ 164 ms, and a
+  first recording, whose context had not been suspended, took 1 ms (M; 490 ms to first frame).
 - Audio from key-down until the first sample is **not captured**: speech in that gap is missing from the recording
   (one recording in step 11 kept 2.4 s of 6.3 s; it was the slowest start, 3863 ms).
 - Anthony's decision on this (PR #40 comment, with his personal sign-off; for the PM to turn into a spec PR, not
@@ -138,8 +145,9 @@ start-up. The spike **suspends the AudioContext after every recording** and resu
   (`FileContents`, `FileNameW`, Firefox's native image) are lost (list them in `app/README.md`, S21); paste into an
   elevated window fails silently; send Insert with `KEYEVENTF_EXTENDEDKEY`; the `INPUT` struct is 40 bytes on x64;
   use `powerMonitor` lock events (fired twice) rather than the input desktop name.
-- **S14:** never suspend the AudioContext between dictations; measure `getUserMedia`, graph start and first frame
-  separately; post the first frame early; do not resample in the worklet (Chromium delivers 16 kHz).
+- **S14:** do not suspend the AudioContext between dictations (the cheap fix, not yet measured); time
+  `getUserMedia`, `resume()`, graph start and first frame separately, with both a 48 kHz stereo and a 16 kHz mono input
+  track (§3); post the first frame early; do not resample in the worklet (Chromium delivers 16 kHz).
 - **S16:** the packaged-build test must use the log (Playwright cannot attach), as SPEC §3.4 says.
 - **S23 (type mode):** `KEYEVENTF_UNICODE` did not reach Windows Terminal; find out why before offering type mode there.
 
