@@ -70,6 +70,8 @@ interface Binding {
 const realNative: NativeHotkeyApi = { register: keyboard.registerHotKey, unregister: keyboard.unregisterHotKey };
 /** RegisterHotKey ids for applications are 0x0000–0xBFFF. */
 const NATIVE_ID_BASE = 0x5100;
+/** Numpad keys that double as navigation keys. */
+const NUMPAD_DUAL = /^Numpad([0-9]|Decimal)$/;
 
 const ok: Result<void, never> = { ok: true, value: undefined };
 const err = (error: RegisterError): Result<void, RegisterError> => ({ ok: false, error });
@@ -152,7 +154,16 @@ export function createWindowsHotkeys(deps: WindowsHotkeysDeps): WindowsHotkeys {
 
   function validFor(id: HotkeyId, combo: KeyCombo): boolean {
     if (id === 'cancel') return combo.mods.length === 0 && combo.key === CANCEL_COMBO.key;
-    return isValidCombo(combo) && keyByCode(combo.key) !== undefined;
+    return isValidCombo(combo) && keyByCode(combo.key) !== undefined && canFire(combo);
+  }
+
+  /** False for combos Windows accepts and then never delivers, because the key arrives as another virtual key. */
+  function canFire({ mods, key }: KeyCombo): boolean {
+    // Ctrl+Pause arrives as VK_CANCEL (Ctrl+Break).
+    if (key === 'Pause') return !mods.includes('ctrl');
+    // With Shift held, a numpad digit or decimal point arrives as a navigation key. Without Shift these keys work
+    // only with NumLock on.
+    return !(NUMPAD_DUAL.test(key) && mods.includes('shift'));
   }
 
   return {

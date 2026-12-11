@@ -222,8 +222,22 @@ describe('Windows hotkeys', () => {
 
   it('with modifiers, Pause carries the modifier flags', () => {
     const { hotkeys, n } = setup();
-    hotkeys.register('pasteLast', { mods: ['ctrl', 'alt'], key: 'Pause' }, handlers());
-    expect([...n.held.values()][0]!.mods).toBe(0x4000 | 0x2 | 0x1);
+    hotkeys.register('pasteLast', { mods: ['alt', 'shift'], key: 'Pause' }, handlers());
+    expect([...n.held.values()][0]).toMatchObject({ mods: 0x4000 | 0x4 | 0x1, vk: 0x13 });
+  });
+
+  it('refuses combos Windows would never deliver: Ctrl+Pause, Shift with a numpad digit or decimal', () => {
+    const { hotkeys, s, n } = setup();
+    const invalid = { ok: false, error: 'invalid' };
+    expect(hotkeys.register('dictate', { mods: ['ctrl'], key: 'Pause' }, handlers())).toEqual(invalid);
+    expect(hotkeys.register('dictate', { mods: ['ctrl', 'alt'], key: 'Pause' }, handlers())).toEqual(invalid);
+    for (const key of [...Array.from({ length: 10 }, (_, i) => `Numpad${i}`), 'NumpadDecimal'])
+      expect(hotkeys.register('dictate', { mods: ['ctrl', 'shift'], key }, handlers())).toEqual(invalid);
+    expect(n.held.size).toBe(0);
+    expect(s.gs.register).not.toHaveBeenCalled();
+    // Without Shift the numpad keys register (they fire with NumLock on); the operator keys take Shift.
+    expect(hotkeys.register('dictate', { mods: ['ctrl'], key: 'Numpad1' }, handlers()).ok).toBe(true);
+    expect(hotkeys.register('pasteLast', { mods: ['shift'], key: 'NumpadAdd' }, handlers()).ok).toBe(true);
   });
 
   it('reregisterAll registers every shortcut again and reports per id (resume, §4.2)', () => {
