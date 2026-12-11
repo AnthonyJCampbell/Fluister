@@ -86,6 +86,8 @@ export interface FluisterTestHook {
   speechHostPid(): number | null;
   /** Electron's overlay window was created (it is created on first use). */
   overlayWindowCreated(): boolean;
+  /** From now on quit gets stuck: its clean-up never resolves and app.quit() does not end the process. */
+  hangQuit(): void;
 }
 
 export interface TestAppOptions {
@@ -100,6 +102,7 @@ export interface TestAppOptions {
   trayItems(): { id: string; label: string; enabled: boolean }[];
   secondInstances(): number;
   speechHostPid(): number | null;
+  hangQuit(): void;
 }
 
 export interface TestApp {
@@ -278,6 +281,7 @@ export async function startTestApp(options: TestAppOptions): Promise<TestApp> {
     secondInstances: () => options.secondInstances(),
     speechHostPid: () => options.speechHostPid(),
     overlayWindowCreated: () => real !== null,
+    hangQuit: () => options.hangQuit(),
   };
   Object.defineProperty(globalThis, TEST_HOOK_KEY, { value: hook, enumerable: false });
   return { app: running, clock };

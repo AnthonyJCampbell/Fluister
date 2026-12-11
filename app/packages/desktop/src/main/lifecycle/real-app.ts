@@ -38,7 +38,9 @@ const VAD_ID = 'silero-vad';
 export interface RunningApp {
   app: FluisterApp;
   installedModels(): Promise<{ id: string; name: string }[]>;
-  /** Kills the engine and closes the windows; after app.quit(). */
+  /** Disposes the recorder window, which closes the microphone. Quit calls it first (rule §2.3). */
+  closeMicrophone(): void;
+  /** Kills the engine and closes the other windows; after app.quit(). */
   dispose(): Promise<void>;
 }
 
@@ -161,11 +163,11 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
         .filter((m) => m.engine === 'parakeet')
         .map((m) => ({ id: m.id, name: catalog.find((e) => e.id === m.id)?.name ?? m.id }));
     },
+    closeMicrophone: () => recorderWindow.dispose(),
     async dispose() {
       host.stop();
       await platform.paste.idle();
       overlay?.dispose();
-      recorderWindow.dispose();
     },
   };
 }

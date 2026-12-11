@@ -124,3 +124,29 @@ test('engines killed on quit: the speech host process ends with the app', async 
     await launched.close();
   }
 });
+
+test('a quit that gets stuck still ends the process', async () => {
+  const launched = await launchDictationApp();
+  const child = launched.app.process();
+  try {
+    await hook(launched.app, 'hangQuit');
+    const exited = new Promise<number | null>((resolve) => child.once('exit', resolve));
+    const startedAt = Date.now();
+    await launched.app
+      .evaluate(
+        (_e, key) =>
+          (globalThis as unknown as Record<string, { clickTrayItem(l: string): void }>)[key]!.clickTrayItem(
+            'Quit Fluister',
+          ),
+        SHELL,
+      )
+      .catch(() => undefined);
+    const deadline = new Promise<string>((resolve) => setTimeout(() => resolve('still running'), 20_000).unref());
+    expect(await Promise.race([exited, deadline])).toBe(0);
+    // It really was stuck: only the exit deadline (7 s) ended it.
+    expect(Date.now() - startedAt).toBeGreaterThan(5_000);
+  } finally {
+    if (child.exitCode === null) child.kill();
+    await launched.close();
+  }
+});

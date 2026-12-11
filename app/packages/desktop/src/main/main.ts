@@ -14,6 +14,7 @@ import type { AppStatus, FluisterApp } from './app';
 import { GALLERY_KIND, registerGalleryWindow } from './gallery-window';
 import { purgeAudioFolder } from './lifecycle/audio-folder';
 import { fluisterPaths } from './lifecycle/paths';
+import { runQuit } from './lifecycle/quit';
 import { startRealApp } from './lifecycle/real-app';
 import { createOverlay, registerOverlayWindow } from './overlay-window';
 import { installAppProtocol, registerAppScheme } from './protocol';
@@ -33,8 +34,6 @@ import {
 } from './windows';
 
 const APP_USER_MODEL_ID = 'com.fluister.desktop'; // SPEC §3.6: never change
-/** Quit waits this long for the dictation, engine and logs before it exits anyway. */
-const QUIT_TIMEOUT_MS = 5_000;
 
 const testMode = isTestMode(process.env, app.isPackaged);
 let testRoot: string | null = null;
@@ -89,6 +88,7 @@ if (refused) {
 interface Running {
   app: FluisterApp;
   installedModels(): Promise<{ id: string; name: string }[]>;
+  closeMicrophone(): void;
   dispose(): Promise<void>;
 }
 
@@ -196,6 +196,7 @@ async function startInTestMode(ctx: WindowContext, log: FlushableLogger, userDat
       : null;
   host?.start();
   let overlay: ReturnType<typeof createOverlay> | null = null;
+  let quitHangs = false;
   const { app: fluister } = await startTestApp({
     logger: log,
     userDataV2,
@@ -209,12 +210,19 @@ async function startInTestMode(ctx: WindowContext, log: FlushableLogger, userDat
       ),
     secondInstances: () => secondInstances,
     speechHostPid: () => hostProcess?.pid ?? null,
+    hangQuit() {
+      // Both ways quit can stick: the clean-up never resolves, and app.quit() never ends the process.
+      quitHangs = true;
+      app.on('will-quit', (event) => event.preventDefault());
+    },
   });
   return {
     app: fluister,
     installedModels: async () =>
       process.env['FLUISTER_TEST_NO_MODEL'] === '1' ? [] : [{ id: TEST_MODEL_ID, name: 'Parakeet TDT 0.6B v3' }],
+    closeMicrophone: () => undefined, // the fake recorder has no window
     async dispose() {
+      if (quitHangs) await new Promise<never>(() => undefined);
       host?.stop();
       overlay?.dispose();
     },
@@ -229,17 +237,27 @@ function installQuit(): void {
     event.preventDefault();
     if (phase === 'quitting') return;
     phase = 'quitting';
-    const work = (async () => {
-      await running?.app.quit();
-      await running?.dispose();
-      await logger?.flush();
-    })().catch((err: unknown) => logger?.error('internal', err));
-    const timeout = new Promise<void>((resolve) => setTimeout(resolve, QUIT_TIMEOUT_MS));
-    void Promise.race([work, timeout]).finally(() => {
+    const removeTray = (): void => {
       tray?.destroy();
       tray = null;
-      phase = 'done';
-      app.quit();
+    };
+    runQuit({
+      closeMicrophone: () => running?.closeMicrophone(),
+      async work() {
+        await running?.app.quit();
+        await running?.dispose();
+        await logger?.flush();
+      },
+      finish() {
+        removeTray();
+        phase = 'done';
+        app.quit();
+      },
+      exit() {
+        removeTray();
+        app.exit(0);
+      },
+      onError: (err) => logger?.error('internal', err),
     });
   });
 }
