@@ -316,6 +316,30 @@ describe('Windows paste: clipboard and shiftInsert (§4.7 step 4)', () => {
     expect(lastDelivery(s.logger)).toMatchObject({ result: 'error', error: 'inject_failed', restore: 'restored' });
   });
 
+  it('restores when SendInput throws', async () => {
+    const s = setup();
+    s.keys.send = () => {
+      throw new Error('koffi');
+    };
+    expect(await s.paste.deliver(MARKER, options())).toEqual({ ok: false, error: 'inject_failed' });
+    expect(s.clipboard.content.get('text/plain')).toBe(USER_MARKER);
+    expect(s.logger.errors()).toEqual(['internal']);
+  });
+
+  it('restores at once, without keys, when the sequence number cannot be read', async () => {
+    const s = setup();
+    const seq = s.clipboard.sequenceNumber.bind(s.clipboard);
+    let calls = 0;
+    s.clipboard.sequenceNumber = () => {
+      if (++calls === 1) throw new Error('koffi');
+      return seq();
+    };
+    expect(await s.paste.deliver(MARKER, options())).toEqual({ ok: false, error: 'inject_failed' });
+    expect(s.sent).toEqual([]);
+    expect(s.clipboard.content.get('text/plain')).toBe(USER_MARKER);
+    expect(lastDelivery(s.logger)?.restore).toBe('restored');
+  });
+
   it('does not paste when the clipboard cannot be read', async () => {
     const s = setup();
     s.clipboard.failRead = true;

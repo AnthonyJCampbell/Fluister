@@ -115,14 +115,29 @@ export function createWindowsPaste(deps: WindowsPasteDeps): WindowsPaste {
     if (!(await write([{ type: 'text/plain', data: text }, ...optOutEntries(allowLocalHistory)]))) {
       return fail('inject_failed', 'none', mods.ms);
     }
-    const written = clipboard.sequenceNumber();
-    const sent = keys.send(chord);
+    const putBack = async (): Promise<RestoreOutcome> =>
+      snapshot === null ? 'skipped_large' : (await write([...snapshot, ...optOutEntries(false)])) ? 'restored' : 'none';
+
+    // From here on our text is on the clipboard: a failing Win32 call must still lead to the restore.
+    let written: number;
+    try {
+      written = clipboard.sequenceNumber();
+    } catch (err) {
+      logger.error('internal', err);
+      return fail('inject_failed', await putBack(), mods.ms);
+    }
+    let sent: boolean;
+    try {
+      sent = keys.send(chord);
+    } catch (err) {
+      logger.error('internal', err);
+      sent = false;
+    }
     await sleep(options.restoreDelayMs);
 
     let restore: RestoreOutcome;
-    if (snapshot === null) restore = 'skipped_large';
-    else if (clipboard.sequenceNumber() !== written) restore = 'skipped_changed';
-    else restore = (await write([...snapshot, ...optOutEntries(false)])) ? 'restored' : 'none';
+    if (snapshot !== null && clipboard.sequenceNumber() !== written) restore = 'skipped_changed';
+    else restore = await putBack();
 
     return sent
       ? { result: { ok: true, value: undefined }, restore, waitModifiersMs: mods.ms }
