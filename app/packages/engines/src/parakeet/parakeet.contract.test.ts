@@ -5,7 +5,14 @@ import type { InstalledModel } from '@fluister/core/contracts/engine';
 import { speechEngineSuite } from '@fluister/core/contracts/suites/index';
 import { describe, it } from 'vitest';
 import { clipPath, ENVIRONMENT_SKIPPED, getClip } from '../../../../test-support/fixtures';
-import { cachedSpeechModels, loadSherpa, PARAKEET_FILES, PARAKEET_ID, readWav16k } from '../vad/engine-files.test-util';
+import {
+  cachedSpeechModels,
+  loadSherpa,
+  PARAKEET_FILES,
+  PARAKEET_ID,
+  readWav16k,
+  STUB_VAD_MODEL,
+} from '../vad/engine-files.test-util';
 import { ParakeetEngine } from './engine';
 import { fakeSherpa } from './fake-sherpa.test-util';
 import type { SherpaHostModule, SherpaRecognizer } from './host';
@@ -36,7 +43,7 @@ function harness(sherpa: () => SherpaHostModule, root: string, vad: string | nul
 
 describe('ParakeetEngine with a stand-in for sherpa-onnx', () => {
   const tone = Int16Array.from({ length: 16000 }, (_, i) => Math.round(8000 * Math.sin(i / 5)));
-  speechEngineSuite({ describe, it }, () => harness(() => fakeSherpa(), 'C:\\models', 'C:\\models\\vad.onnx', tone));
+  speechEngineSuite({ describe, it }, () => harness(() => fakeSherpa(), 'C:\\models', STUB_VAD_MODEL, tone));
 });
 
 describe('ParakeetEngine with the real model', () => {

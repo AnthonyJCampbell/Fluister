@@ -7,6 +7,7 @@
 // S1d findings applied: exactly one 512-sample window per call (sherpa combines the decision over everything passed in
 // one call); `maxSpeechDuration` far above our own 28 s rule (sherpa would otherwise split speech by itself);
 // `front(false)` (Electron forbids external buffers).
+import { closeSync, openSync, statSync } from 'node:fs';
 import type { Vad, VadEvent, VadStream } from '@fluister/core/contracts/index';
 import { PIPELINE } from '@fluister/core/settings/defaults';
 
@@ -77,11 +78,25 @@ export interface SherpaVadOptions {
   holdEndMs?: number;
 }
 
+/**
+ * sherpa-onnx-node 2.0.3 does not throw for a model it cannot open: it prints to stderr and returns a dead object. So
+ * a missing or unreadable file is refused before sherpa sees it. The error has no path in it (rule §2.1).
+ */
+function assertReadable(model: string): void {
+  try {
+    if (!statSync(model).isFile()) throw new Error('not a file');
+    closeSync(openSync(model, 'r'));
+  } catch {
+    throw new Error('VAD model is missing or unreadable');
+  }
+}
+
 export class SherpaVad implements Vad {
   constructor(private readonly options: SherpaVadOptions) {}
 
   /** Rejects when the model cannot be loaded. */
   async createStream(): Promise<VadStream> {
+    assertReadable(this.options.model);
     const handle = new this.options.sherpa.Vad(
       {
         sileroVad: { model: this.options.model, ...VAD_SETTINGS },

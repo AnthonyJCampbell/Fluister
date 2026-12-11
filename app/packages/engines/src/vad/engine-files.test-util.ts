@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** The dev cache of SPEC §3.2 (same rule as scripts/fetch-models.mjs). */
 export function devCacheDir(env: Readonly<Record<string, string | undefined>> = process.env): string {
@@ -21,6 +22,8 @@ export function cachedModelFile(id: string, file: string): string | null {
 export const PARAKEET_ID = 'parakeet-tdt-0.6b-v3-int8';
 export const PARAKEET_FILES = ['encoder.int8.onnx', 'decoder.int8.onnx', 'joiner.int8.onnx', 'tokens.txt'] as const;
 export const VAD_ID = 'silero-vad';
+/** A readable file to give a stand-in Vad as its model: SherpaVad refuses a path it cannot read. */
+export const STUB_VAD_MODEL = fileURLToPath(import.meta.url);
 
 /** Root of the cached models, if Parakeet and the VAD are both complete there. */
 export function cachedSpeechModels(): { root: string; vad: string } | null {

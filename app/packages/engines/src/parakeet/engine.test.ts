@@ -6,6 +6,7 @@ import { SerialQueue } from '@fluister/core/transcribe/queue';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ParakeetEngine, parakeetFiles, type SpeechHostLink } from './engine';
 import { FAKE_TEXT, fakeSherpa } from './fake-sherpa.test-util';
+import { STUB_VAD_MODEL } from '../vad/engine-files.test-util';
 import type { SherpaHostModule } from './host';
 import { inProcessHost } from './in-process-host.test-util';
 import type { FromHost, ToHost } from './protocol';
@@ -49,7 +50,7 @@ function setup(
   host.start();
   const engine = new ParakeetEngine(host, {
     resolveFile: (_m, f) => (o.resolve ? o.resolve(f) : `C:\\models\\${f}`),
-    vadModel: o.vad === undefined ? 'C:\\models\\silero_vad.onnx' : o.vad,
+    vadModel: o.vad === undefined ? STUB_VAD_MODEL : o.vad,
     threads: 4,
   });
   return {

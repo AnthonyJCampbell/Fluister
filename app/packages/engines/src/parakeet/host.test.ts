@@ -1,11 +1,12 @@
 // The host loop's answers to every request, including malformed and out-of-order ones.
 import { describe, expect, it } from 'vitest';
+import { STUB_VAD_MODEL } from '../vad/engine-files.test-util';
 import { fakeSherpa, FAKE_TEXT } from './fake-sherpa.test-util';
 import { recognizerConfig, runSpeechHost, type SherpaHostModule } from './host';
 import { type FromHost, toFrames, type ToHost } from './protocol';
 
 const files = { encoder: 'C:\\m\\e.onnx', decoder: 'C:\\m\\d.onnx', joiner: 'C:\\m\\j.onnx', tokens: 'C:\\m\\t.txt' };
-const load: ToHost = { type: 'load', id: 1, files, vadModel: 'C:\\m\\vad.onnx', threads: 4 };
+const load: ToHost = { type: 'load', id: 1, files, vadModel: STUB_VAD_MODEL, threads: 4 };
 
 function start(sherpa: () => SherpaHostModule = () => fakeSherpa()) {
   const out: FromHost[] = [];
@@ -90,6 +91,12 @@ describe('runSpeechHost', () => {
       { type: 'failed', id: 1, error: 'model_invalid' },
       { type: 'failed', id: 2, error: 'not_loaded' },
     ]);
+  });
+
+  it('says model_invalid when the VAD model is missing, though sherpa itself would not complain', async () => {
+    const h = start();
+    h.send({ ...load, vadModel: 'C:\\missing\\silero_vad.onnx' });
+    expect(await h.answers(1)).toEqual([{ type: 'failed', id: 1, error: 'model_invalid' }]);
   });
 
   it('says crashed when a decode throws', async () => {

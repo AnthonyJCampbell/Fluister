@@ -1,5 +1,6 @@
 // Test helper: a stand-in for sherpa-onnx-node with the shape the host uses. The recogniser "hears" any audio that is
-// not silent and answers with a fixed text after `decodeMs`; a model path containing "missing" fails to load.
+// not silent and answers with a fixed text after `decodeMs`; a recogniser path containing "missing" fails to load
+// (the Vad, like the real one, accepts any path).
 // Used by unit and contract tests and by the host-restart e2e's fake worker. Never shipped.
 import type { SherpaVadHandle } from '../vad/sherpa-vad';
 import type { SherpaHostModule, SherpaRecognizer, SherpaStream } from './host';
@@ -40,9 +41,7 @@ export function fakeSherpa(options: FakeSherpaOptions = {}): SherpaHostModule & 
       },
     },
     Vad: class implements SherpaVadHandle {
-      constructor(config: { sileroVad: { model: string } }) {
-        if (config.sileroVad.model.includes('missing')) throw new Error('cannot open model');
-      }
+      // No constructor check: like the real sherpa-onnx-node 2.0.3, a bad model path does not throw here.
       acceptWaveform(): void {}
       isEmpty = () => true;
       isDetected = () => false;
