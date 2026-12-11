@@ -68,6 +68,10 @@ interface Active {
   id: string;
   samples: number;
   peakDbfs: number;
+  /** The start command has gone to the page. */
+  sent: boolean;
+  /** stop() is running: it, not a failing start(), ends this dictation. */
+  stopping: boolean;
   /** Settles a pending start(). */
   settleStart: ((r: StartResult) => void) | null;
   settleStop: (() => void) | null;
@@ -197,11 +201,20 @@ export function createWindowRecorder(deps: WindowRecorderDeps): WindowRecorder {
 
     async start(dictationId, device) {
       if (active !== null) return { ok: false, error: 'mic_unavailable' };
-      const a: Active = { id: dictationId, samples: 0, peakDbfs: -Infinity, settleStart: null, settleStop: null };
+      const a: Active = {
+        id: dictationId,
+        samples: 0,
+        peakDbfs: -Infinity,
+        sent: false,
+        stopping: false,
+        settleStart: null,
+        settleStop: null,
+      };
       active = a;
       const startedAt = clock.now();
       const info = await waitReady(startTimeoutMs);
-      if (active !== a) return { ok: false, error: 'mic_unavailable' }; // cancelled while waiting
+      // Cancelled or stopped while waiting: the page is never told to open the microphone (rule §2.3).
+      if (active !== a) return { ok: false, error: 'mic_unavailable' };
       if (info === null || !info.worklet) {
         active = null;
         return { ok: false, error: 'mic_unavailable' };
@@ -218,11 +231,14 @@ export function createWindowRecorder(deps: WindowRecorderDeps): WindowRecorder {
           a.settleStart = null;
           resolve(r);
         };
+        a.sent = true;
         if (!send('start', { dictationId, device: { id: device.id, label: device.label } })) {
           a.settleStart({ ok: false, error: 'mic_unavailable' });
         }
       });
       if (result.ok) return result;
+      // stop() ended this start: `active` stays until the page has answered the stop.
+      if (a.stopping) return result;
       if (active === a) active = null;
       // §4.3: the Windows privacy switch decides denied. Asked only after a failure: the call blocks main for
       // 55–100 ms on the demo laptop, which on the way in would delay every microphone start by that much.
@@ -239,7 +255,13 @@ export function createWindowRecorder(deps: WindowRecorderDeps): WindowRecorder {
     async stop(): Promise<StopResult> {
       const a = active;
       if (a === null) return { ok: false, error: 'no_audio' };
+      if (!a.sent) {
+        // The page has not been told to start: nothing to stop, and start() sends nothing.
+        active = null;
+        return { ok: false, error: 'no_audio' };
+      }
       // A start still opening the microphone ends as unavailable; its dictation stops here.
+      a.stopping = true;
       a.settleStart?.({ ok: false, error: 'mic_unavailable' });
       await new Promise<void>((resolve) => {
         const cancelTimer = clock.setTimeout(() => {

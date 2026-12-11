@@ -139,10 +139,14 @@ export function createSim(opts: SimOptions = {}): Sim {
     },
   });
 
+  // The page has its listeners from `ready` on; Electron drops what is sent before.
+  let ready = false;
+
   // Main → page: what webContents.send reaches.
   const target = {
     send(channel: string, payload: unknown) {
       sent.push({ channel, payload });
+      if (!ready) return;
       const p = payload as {
         dictationId: string;
         device: { id: string | null; label: string | null };
@@ -174,7 +178,10 @@ export function createSim(opts: SimOptions = {}): Sim {
     ...(opts.startTimeoutMs === undefined ? {} : { startTimeoutMs: opts.startTimeoutMs }),
     ...(opts.stopTimeoutMs === undefined ? {} : { stopTimeoutMs: opts.stopTimeoutMs }),
   });
-  const pageReady = () => ipc.deliver('recorder:ready', { sampleRate: 16_000, worklet: true });
+  const pageReady = () => {
+    ready = true;
+    ipc.deliver('recorder:ready', { sampleRate: 16_000, worklet: true });
+  };
   if (opts.noReady !== true) pageReady();
 
   return {

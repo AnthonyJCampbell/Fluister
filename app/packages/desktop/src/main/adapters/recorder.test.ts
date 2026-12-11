@@ -174,6 +174,33 @@ describe('recorder: microphone lifecycle (rule §2.3)', () => {
     expect(sim.session.active).toBe(null);
   });
 
+  it('stop before the page is ready: no start is sent and no microphone is opened', async () => {
+    const sim = createSim({ noReady: true });
+    const start = sim.recorder.start('d1', DEFAULT);
+    const stop = sim.recorder.stop();
+    sim.pageReady();
+    expect(await stop).toEqual({ ok: false, error: 'no_audio' });
+    expect((await start).ok).toBe(false);
+    await sim.produce(0);
+    expect(sim.sent.map((s) => s.channel)).not.toContain('recorder:start');
+    expect(sim.tracks).toEqual([]);
+    expect((await sim.recorder.start('d2', DEFAULT)).ok).toBe(true);
+  });
+
+  it('stop while the page is opening the microphone answers without the stop timeout', async () => {
+    const sim = createSim({ openDelayMs: 50 });
+    const start = sim.recorder.start('d1', DEFAULT);
+    await sleep(10);
+    const before = performance.now();
+    expect(await sim.recorder.stop()).toEqual({ ok: false, error: 'no_audio' });
+    expect(performance.now() - before).toBeLessThan(100);
+    expect((await start).ok).toBe(false);
+    await sleep(80);
+    await sim.produce(0);
+    expect(sim.tracks.map((t) => t.readyState)).toEqual(['ended']);
+    expect(sim.connected()).toBe(false);
+  });
+
   it('unplugged mid-recording: lost fires after the last frames, stop returns what was recorded', async () => {
     const sim = createSim();
     const events: string[] = [];
