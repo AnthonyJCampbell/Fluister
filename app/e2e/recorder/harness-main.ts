@@ -1,7 +1,6 @@
 // A main process for the recorder e2e test and the manual check: the real shell pieces plus the recorder window.
 // main.ts is S16's, so the recorder is not wired into the app yet. Built by build-harness.mjs; never part of the app.
-// With FLUISTER_RECORDER_MEASURE=<n> it records n short dictations from the real default microphone and prints one
-// JSON line of start timings per dictation (no device labels, no audio), then quits (docs/v2/manual-checks/S14.md).
+// With FLUISTER_RECORDER_RUN=<mode> it runs one of the manual-check modes on the real microphone (see manual() below).
 import path from 'node:path';
 import { app, session } from 'electron';
 import type { CueName, MicTiming } from '../../packages/desktop/src/main/adapters/recorder';
@@ -130,45 +129,91 @@ void app.whenReady().then(async () => {
   };
   Object.defineProperty(globalThis, '__recorderHarness', { value: harness, enumerable: false });
 
-  const runs = Number(process.env['FLUISTER_RECORDER_MEASURE'] ?? '0');
-  if (runs > 0) await measure(harness, runs);
+  const mode = process.env['FLUISTER_RECORDER_RUN'];
+  if (mode !== undefined) await manual(mode, process.env['FLUISTER_RECORDER_ARG'] ?? '');
 });
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const print = (line: Record<string, unknown>) => process.stdout.write(JSON.stringify(line) + '\n');
+const ms = (v: number | null | undefined) => (v === null || v === undefined ? null : Math.round(v));
 
-/** Manual check: n dictations of 1.5 s with 2 s between them; one JSON line per dictation on stdout. */
-async function measure(
-  h: { ready(): Promise<unknown>; start(id: string): Promise<unknown>; stop(): Promise<unknown> },
-  runs: number,
-) {
-  await h.ready();
+/**
+ * Manual check modes (docs/v2/manual-checks/S14.md), on the real microphone. Prints JSON lines: timings, counts and
+ * levels only, never device labels or audio.
+ *   measure <n>    n dictations of 1.5 s, 2 s apart: the parts of each microphone start
+ *   listen <s>     one dictation of s seconds: a level line every second, `lost` if the microphone goes away
+ *   fallback       one 2 s dictation asking for a device that does not exist: reports the fallback
+ *   cues           plays start, stop, done, error, one second apart
+ *   idle           does nothing until closed (for Task Manager)
+ */
+async function manual(mode: string, arg: string): Promise<void> {
+  const r = rec.recorder;
+  await r.whenReady();
   await pause(1000);
-  for (let i = 0; i < runs; i++) {
-    resetStats();
-    const started = await h.start(`m${i}`);
-    const startResolvedMs = Math.round(performance.now() - startCalledAt);
-    await pause(1500);
-    const stopped = await h.stop();
-    await pause(50);
-    const t = stats.timings[0];
-    process.stdout.write(
-      JSON.stringify({
+  if (mode === 'measure') {
+    const runs = Math.max(1, Number(arg) || 10);
+    for (let i = 0; i < runs; i++) {
+      resetStats();
+      startCalledAt = performance.now();
+      startCalledEpoch = Date.now();
+      const started = await r.start(`m${i}`, { id: null, label: null });
+      const startResolvedMs = performance.now() - startCalledAt;
+      await pause(1500);
+      stopCalledAt = performance.now();
+      const stopped = await r.stop();
+      await pause(50);
+      const t = stats.timings[0];
+      print({
         run: i,
-        started: (started as { ok: boolean }).ok,
-        startResolvedMs,
-        firstFrameInMainMs: stats.firstFrameMs === null ? null : Math.round(stats.firstFrameMs),
+        started: started.ok ? true : started.error,
+        firstFrameInMainMs: ms(stats.firstFrameMs),
+        startResolvedMs: ms(startResolvedMs),
         toPageMs: t ? t.commandAt - startCalledEpoch : null,
-        devicesMs: t ? Math.round(t.devicesMs) : null,
-        getUserMediaMs: t ? Math.round(t.getUserMediaMs) : null,
-        graphMs: t ? Math.round(t.graphMs) : null,
-        firstSampleMs: t ? Math.round(t.firstSampleMs) : null,
+        devicesMs: ms(t?.devicesMs),
+        getUserMediaMs: ms(t?.getUserMediaMs),
+        graphMs: ms(t?.graphMs),
+        firstSampleMs: ms(t?.firstSampleMs),
         trackSampleRate: t?.trackSampleRate ?? null,
         trackChannels: t?.trackChannels ?? null,
-        stopped: (stopped as { ok: boolean }).ok,
-        tracksStoppedMs: stats.micClosed[0] ? Math.round(stats.micClosed[0].ms) : null,
-      }) + '\n',
-    );
-    await pause(2000);
+        peakDbfs: stopped.ok ? Math.round(stopped.value.peakDbfs) : stopped.error,
+        tracksStoppedMs: ms(stats.micClosed[0]?.ms),
+      });
+      await pause(2000);
+    }
+  } else if (mode === 'listen' || mode === 'fallback') {
+    const seconds = mode === 'fallback' ? 2 : Math.max(1, Number(arg) || 30);
+    resetStats();
+    const device = mode === 'fallback' ? { id: 'no-such-id', label: 'No such microphone' } : { id: null, label: null };
+    const started = await r.start('listen', device);
+    print({ started: started.ok ? true : started.error, usedFallback: started.ok ? started.value.usedFallback : null });
+    let lastLevels = 0;
+    let peak = -Infinity;
+    const offLevel = r.onLevel((l) => (peak = Math.max(peak, l)));
+    const offLost = r.on('lost', () => print({ event: 'lost', atSecondsRecorded: stats.samples / 16_000 }));
+    for (let s = 1; s <= seconds && started.ok; s++) {
+      await pause(1000);
+      print({ second: s, samples: stats.samples, levels: stats.levels - lastLevels, peakDbfs: Math.round(peak) });
+      lastLevels = stats.levels;
+      peak = -Infinity;
+    }
+    offLevel();
+    offLost();
+    const stopped = await r.stop();
+    await pause(50);
+    print({
+      stopped: stopped.ok ? { durationMs: Math.round(stopped.value.durationMs) } : stopped.error,
+      lost: stats.lost,
+      micClosed: stats.micClosed.map((c) => ({ tracksEnded: c.tracksEnded, ms: ms(c.ms) })),
+    });
+  } else if (mode === 'cues') {
+    for (const name of ['start', 'stop', 'done', 'error'] as const) {
+      r.playCue(name);
+      await pause(1000);
+      print({ cue: name, played: stats.cues.at(-1)?.played ?? false });
+    }
+  } else if (mode === 'idle') {
+    print({ idle: true, pid: process.pid });
+    return;
   }
   app.quit();
 }
