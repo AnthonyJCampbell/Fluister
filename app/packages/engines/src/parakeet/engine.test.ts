@@ -249,6 +249,28 @@ describe('ParakeetEngine', () => {
     expect(state.restarts).toBe(0);
   });
 
+  it.each(['abort', 'deadline'] as const)(
+    'sends nothing and restarts nothing for a request given up by %s while no host was ready',
+    async (by) => {
+      const { clock, sent, state, link, engine } = silentHost();
+      await engine.load(model);
+      let ready: (value: boolean) => void = () => undefined;
+      const down = new Promise<boolean>((resolve) => (ready = resolve));
+      link.whenReady = () => down;
+      const ac = new AbortController();
+      const pending = engine.transcribe(speech, opts({ timeoutMs: 1000 }), ac.signal);
+      await flush();
+      if (by === 'abort') ac.abort();
+      else clock.advance(1000);
+      expect(await pending).toEqual({ ok: false, error: by === 'abort' ? 'cancelled' : 'timeout' });
+      ready(true);
+      await flush();
+      clock.advance(10_000);
+      expect(sent.map((m) => m.type)).toEqual(['load']);
+      expect(state.restarts).toBe(0);
+    },
+  );
+
   it('says crashed when the host is stopped for good', async () => {
     const { host, engine } = setup();
     await engine.load(model);

@@ -133,17 +133,17 @@ export class ParakeetEngine implements SpeechEngine {
     signal.addEventListener('abort', onAbort, { once: true });
     // The deadline outlives an abort: the caller's own limit of the same length (core's queue) fires first, and a
     // decode cannot be interrupted, so a host that still owes the answer when it passes is replaced by a fresh one.
-    let owed = true;
+    let expired = false;
     const timer = this.timers.setTimeout(() => {
+      expired = true;
       stop('timeout');
-      if (!owed) return;
-      this.pending.delete(id);
-      this.link.restart();
+      // Pending: the request reached the host and is unanswered. One still waiting for a host is never sent.
+      if (this.pending.delete(id)) this.link.restart();
     }, options.timeoutMs);
     try {
-      const call = this.call(id, toFrames(id, audio.samples)).then((a) => {
-        // Answered, or the host is gone.
-        owed = false;
+      const abandoned = () => signal.aborted || expired;
+      const call = this.call(id, toFrames(id, audio.samples), true, abandoned).then((a) => {
+        // Answered, the host is gone, or the request was abandoned before it was sent.
         this.timers.clearTimeout(timer);
         return a;
       });
@@ -205,13 +205,22 @@ export class ParakeetEngine implements SpeechEngine {
     this.reloading = null;
   }
 
-  /** Sends the messages of request `id` once a host is ready; resolves with its answer, or null if the host died. */
-  private async call(id: number, messages: ToHost[], afterReload = true): Promise<Answer> {
-    if (!(await this.link.whenReady())) return null;
+  /**
+   * Sends the messages of request `id` once a host is ready; resolves with its answer, or null if the host died or the
+   * request was cancelled while it waited (then nothing is sent).
+   */
+  private async call(
+    id: number,
+    messages: ToHost[],
+    afterReload = true,
+    cancelled: () => boolean = () => false,
+  ): Promise<Answer> {
+    if (!(await this.link.whenReady()) || cancelled()) return null;
     // A host that just came back reloads the model first; requests wait for that.
     while (afterReload && this.reloading !== null) {
       await this.reloading;
-      if (!(await this.link.whenReady())) return null;
+      if (cancelled()) return null;
+      if (!(await this.link.whenReady()) || cancelled()) return null;
     }
     return new Promise<Answer>((resolve) => {
       this.pending.set(id, resolve);
