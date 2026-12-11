@@ -211,14 +211,15 @@ Sonnet for the rest; AUTOPILOT.md §5).
 
 ### S11. Whisper engine
 - **Owns:** `engines/src/whisper/**` (incl. `server-client.ts`), `app/engine/binary.json`,
-  `app/scripts/{pin-engine,fetch-engine}.mjs`, `desktop/src/main/adapters/audio-folder.ts`.
+  `app/scripts/{pin-engine,fetch-engine}.mjs`, `desktop/src/main/adapters/audio-folder.ts`, `desktop/src/main/app.ts`
+  (registering the Whisper engine next to Parakeet, nothing else; D27).
 - **Goal:** §4.4.3: warm whisper-server (or the cli fallback S1a chose), argument builder, output parser, progress,
   cancel, self-test, non-ASCII paths, engine path resolver (rule 6), audio folder for the cli fallback.
 - **Done when:** `args.test.ts`, `parse.test.ts`, `engine-path.test.ts` (refuses anything outside
   `<resources>/whisper/`), `whisper.fake-binary.test.ts` (with fake-whisper: language always passed, timeout,
   no-progress, cancel, crash, garbage output), `whisper.contract.test.ts`, `whisper.engine.test.ts`
   (test:engine: jfk.wav within WER; private NL fixtures when present).
-- **Where:** local. **Needs:** S1a, S3, S9. **~3 h.**
+- **Where:** local. **Needs:** S1a, S3, S9, S16. **~3 h.**
 
 ### S12. Windows shortcuts, focus, permissions, start-up
 - **Owns:** `platform/src/windows/{hotkeys,focus,permissions,startup}/**`, `platform/src/windows/win32/{keyboard,window}.ts`.
@@ -270,8 +271,10 @@ Sonnet for the rest; AUTOPILOT.md §5).
 - **Owns:** `desktop/src/main/{main,app}.ts`, `desktop/src/main/lifecycle/**`, `desktop/src/main/tray/**`,
   `desktop/src/main/test-hook.ts`, `desktop/src/main/adapters/clock.ts`, `desktop/src/main/ipc/dictation.ts`,
   `desktop/src/shared/ipc/dictation.ts`, `platform/src/windows/index.ts`, `core/src/strings/tray.ts`,
-  `desktop/assets/sounds/**`, `app/scripts/make-sounds.mjs`, `app/e2e/dictation/**`.
-- **Goal:** speak into any Windows app and the text appears. Replaces S16a's fakes with the real parts; the Windows Platform
+  `desktop/assets/sounds/**`, `app/scripts/make-sounds.mjs`, `app/e2e/dictation/**`, `core/src/settings/defaults.ts`
+  (`speech.model` only, and the expected value in tests that assert it; D27).
+- **Goal:** speak into any Windows app and the text appears. Parakeet is the only engine until S11, and
+  `speech.model` defaults to it (D27). Replaces S16a's fakes with the real parts; the Windows Platform
   assembled; engines warm at start; machine → overlay mapping; lifecycle (§4.11); tray (§5.3) without History;
   tray icon states; sounds (§5.6); notifications in accessibility mode; the test hook (§3.4).
 - **Done when:** `dictation.e2e.ts` (happy path, tap, busy press, Esc, no model, engine error, copied fallback,
@@ -280,14 +283,14 @@ Sonnet for the rest; AUTOPILOT.md §5).
   `testhook.packaged.test.ts`, `windows-platform.contract.test.ts`.
 - **Manual:** S16.md = the demo check: Wi-Fi off; English into Outlook or the browser; Dutch into Word; a 60 s
   dictation with pauses; twice into Notepad; switch window before release → copied; Copy last dictation.
-- **Where:** local. **Needs:** S4–S14, S16a, S17, S24, S30. **~3.5 h.**
+- **Where:** local. **Needs:** S4–S10, S12–S14, S16a, S17, S24, S30. **~3.5 h.**
 
 ### S15. Packaging
 - **Owns:** `desktop/electron-builder.yml`, `app/scripts/package-smoke.mjs`.
 - **Goal:** `build:dir` bundles the whisper folder, the speech host with sherpa-onnx natives, the default model and
   the VAD model (from the dev cache) and unpacked natives; the packaged exe starts, both self-tests pass.
 - **Done when:** `packaged.smoke.test.ts` (launch exe, wait for `app_start` and `engine_selftest ok` in the log,
-  kill), `fuses.packaged.test.ts` still green. **Where:** local + Windows CI. **Needs:** S16. **~2 h.**
+  kill), `fuses.packaged.test.ts` still green. **Where:** local + Windows CI. **Needs:** S16, S11. **~2 h.**
 
 ### S18. Settings window
 - **Owns:** `desktop/src/settings/**` (incl. navigation, router and stub pages for Models and History),
@@ -349,11 +352,11 @@ Push as wide as the dependency graph and the laptop allow.
 | bench | S1a bench, S1b checklist | other local agents paused; Anthony ~45 min |
 | 1 | S3 | the auditor checks the contracts against §3.3; Anthony sees only deviations |
 | 2 | S4, S5, S6, S7, S8, S9, S10, S30, then S16a | as wide as capacity allows; S16a after S6 and S30 |
-| 3 | S30b, S12, S13, S14, then S17, S24, S11 | local, three at a time; critical ones first |
-| 4 | S16 | the first working app |
-| 5 | S15, S18, S22, S23, S25, S27 | S22, S23, S25 wait for S18 |
+| 3 | S30b, S12, S13, S14, then S17, S24 | local, three at a time; critical ones first |
+| 4 | S16 | the first working app, Parakeet only (D27) |
+| 5 | S11, S15, S18, S22, S23, S25, S27 | S11 after the S1a bench; S15 after S11; S22, S23, S25 wait for S18 |
 | 6 | S19, S20, S21, S26, S28 | |
 
-**Critical path:** S2 → S3 → S9 → S24 → S16 ≈ 14 agent hours plus one human gate (the bench). S16a moves the
-first end-to-end run from S16 into Phase 1. Local work is the bottleneck (four cores, three local agents); cloud work is not.
+**Critical path:** S2 → S3 → S9 → S24 → S16 ≈ 14 agent hours. The S1a bench gates S11 and the final default, not
+the first working app (D27). S16a moves the first end-to-end run from S16 into Phase 1. Local work is the bottleneck (four cores, three local agents); cloud work is not.
 **If something must give:** S1c, S26, S25, S27–S28, S22, S23, S20, S19, S21 (installer), sounds.

@@ -427,7 +427,9 @@ and key-release → text time for the 5 s and 30 s clips, with live segmentation
 **Rule:** drop candidates that miss the latency limits (5 s clip: median ≤ 1.5 s, goal ≤ 1.0 s; 30 s clip:
 median ≤ 2.0 s); of the rest, pick the lowest WER; if two are within 2 WER points (smaller differences are
 noise with this few clips), pick the faster. S1a's table goes to Anthony, who confirms or overrides.
-Default engine and model: TBD(S1a).
+Default engine and model: TBD(S1a). Until the bench has run, the default is Parakeet
+(`parakeet-tdt-0.6b-v3-int8`), provisionally (D27): the first working app has Parakeet only, and S11 adds
+whisper.cpp afterwards.
 
 The default model, the VAD model and the default engine's runtime are built into the installer, so the demo
 works offline.
@@ -596,7 +598,7 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 | `audio.vad` | true | silence filtering; live segmentation needs it; off, segments are cut only by the 28 s rule (§4.4.2) |
 | `speech.language` | `en` | en, nl, auto |
 | `speech.autoFallback` | `en` | en, nl |
-| `speech.model` | TBD(S1a) | catalogue id |
+| `speech.model` | TBD(S1a); `parakeet-tdt-0.6b-v3-int8` until then (D27) | catalogue id |
 | `speech.quality` | `fast` | fast, accurate (whisper only) |
 | `speech.liveSegments` | TBD(S1a), expected true | transcribe while speaking (§4.4.2); off still segments, at release |
 | `text.format`, `text.spokenCommands`, `text.trailingSpace` | true | |
