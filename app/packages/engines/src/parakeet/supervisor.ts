@@ -7,6 +7,8 @@ import { type FromHost, parseFromHost, type ToHost } from './protocol';
 
 /** One running host process, as the supervisor sees it. */
 export interface HostProcess {
+  /** The OS process id, when there is a process. */
+  readonly pid?: number | undefined;
   post(message: ToHost): void;
   onMessage(listener: (data: unknown) => void): void;
   /** Called once when the process is gone, for whatever reason. */
@@ -18,6 +20,8 @@ export interface SupervisorOptions {
   spawn(): HostProcess;
   /** Called each time a host is started again after an exit (log `speech_host_restarted`). */
   onRestart?(): void;
+  /** Called once when the supervisor gives up (crash loop, or the host cannot be started). */
+  onGiveUp?(): void;
   /** The supervisor gives up after this many exits within `windowMs` (default 5 in 60 s). */
   maxExits?: number;
   windowMs?: number;
@@ -58,6 +62,7 @@ export function superviseHost(options: SupervisorOptions): SupervisedHost {
       proc = options.spawn();
     } catch {
       halt();
+      options.onGiveUp?.();
       return;
     }
     current = proc;
@@ -87,6 +92,7 @@ export function superviseHost(options: SupervisorOptions): SupervisedHost {
       while (exits.length > 0 && exits[0]! <= t - windowMs) exits.shift();
       if (exits.length >= maxExits) {
         halt();
+        options.onGiveUp?.();
         return;
       }
       options.onRestart?.();

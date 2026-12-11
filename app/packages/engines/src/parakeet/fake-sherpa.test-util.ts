@@ -7,8 +7,8 @@ import type { SherpaHostModule, SherpaRecognizer, SherpaStream } from './host';
 export const FAKE_TEXT = 'Fake Parakeet heard you.';
 
 export interface FakeSherpaOptions {
-  /** How long a decode takes (default 5 ms). Read at each decode, so tests may change it. */
-  decodeMs?: () => number;
+  /** How long a decode takes (default 5 ms); `heard` is false for silent audio. Read at each decode. */
+  decodeMs?: (heard: boolean) => number;
   text?: string;
 }
 
@@ -27,9 +27,10 @@ export function fakeSherpa(options: FakeSherpaOptions = {}): SherpaHostModule & 
             };
             return s;
           },
-          async decodeAsync() {
+          async decodeAsync(stream) {
             mod.decodes++;
-            await new Promise((resolve) => setTimeout(resolve, options.decodeMs?.() ?? 5));
+            const heard = (stream as SherpaStream & { heard: boolean }).heard;
+            await new Promise((resolve) => setTimeout(resolve, options.decodeMs?.(heard) ?? 5));
           },
           getResult: (s) => ({
             text: (s as SherpaStream & { heard: boolean }).heard ? (options.text ?? FAKE_TEXT) : '',

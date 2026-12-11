@@ -4,6 +4,8 @@
 import type { EngineError } from '@fluister/core/contracts/engine';
 
 export const SAMPLE_RATE = 16000;
+/** The first message from main to a new host process; it carries the MessagePort the host serves. */
+export const CONNECT_MESSAGE = 'fluister-speech-host-connect';
 /** Samples per audio frame: 1 s at 16 kHz. */
 export const FRAME_SAMPLES = SAMPLE_RATE;
 /** The longest audio one request may carry (10 minutes); anything longer is refused as invalid. */
