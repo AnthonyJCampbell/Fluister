@@ -1,6 +1,12 @@
 // SherpaVad's bookkeeping, against a scripted stand-in for sherpa's Vad (the real model: vad.engine/contract tests).
 import { describe, expect, it } from 'vitest';
-import { SherpaVad, type SherpaVadConfig, type SherpaVadHandle, type SherpaVadModule } from './sherpa-vad';
+import {
+  DETECTION_LATENCY_MS,
+  SherpaVad,
+  type SherpaVadConfig,
+  type SherpaVadHandle,
+  type SherpaVadModule,
+} from './sherpa-vad';
 
 /**
  * A window (512 samples) is speech when its first sample is non-zero. Detection starts after 2 speech windows and a
@@ -87,7 +93,7 @@ describe('SherpaVad', () => {
   });
 
   it('feeds sherpa exactly one 512-sample window per call, whatever the frame size', async () => {
-    const s = await new SherpaVad({ sherpa, model: 'm' }).createStream();
+    const s = await new SherpaVad({ sherpa, model: 'm', holdEndMs: 0 }).createStream();
     s.push(new Int16Array(1600));
     s.push(new Int16Array(100));
     expect(ScriptedVad.last!.calls).toEqual([512, 512, 512]);
@@ -97,7 +103,7 @@ describe('SherpaVad', () => {
   });
 
   it('sends speechStart while speech is detected and speechEnd with the finished segment', async () => {
-    const s = await new SherpaVad({ sherpa, model: 'm' }).createStream();
+    const s = await new SherpaVad({ sherpa, model: 'm', holdEndMs: 0 }).createStream();
     const audio = windows(false, false, true, true, true, false, false, false);
     const events = s.push(audio);
     expect(events).toEqual([
@@ -109,7 +115,7 @@ describe('SherpaVad', () => {
   });
 
   it('uses the segment start when the segment closes before detection was seen', async () => {
-    const s = await new SherpaVad({ sherpa, model: 'm' }).createStream();
+    const s = await new SherpaVad({ sherpa, model: 'm', holdEndMs: 0 }).createStream();
     // Speech starts at window 20, so the estimate (fed − 2 windows − 250 ms) is well after 0.
     const audio = windows(...Array<boolean>(20).fill(false), true, true, true, false, false);
     const events = s.push(audio);
@@ -119,29 +125,53 @@ describe('SherpaVad', () => {
   });
 
   it('ends speech that is still open at the flush', async () => {
-    const s = await new SherpaVad({ sherpa, model: 'm' }).createStream();
+    const s = await new SherpaVad({ sherpa, model: 'm', holdEndMs: 0 }).createStream();
     expect(s.push(windows(true, true, true))).toEqual([{ kind: 'speechStart', atMs: 0 }]);
     expect(s.flush()).toEqual([{ kind: 'speechEnd', atMs: ms(3 * 512) }]);
   });
 
   it('ends speech sherpa drops at the flush at the end of the audio', async () => {
-    const s = await new SherpaVad({ sherpa, model: 'm' }).createStream();
+    const s = await new SherpaVad({ sherpa, model: 'm', holdEndMs: 0 }).createStream();
     s.push(windows(true, true, true));
     ScriptedVad.last!.flush = () => undefined; // sherpa drops it
     expect(s.flush()).toEqual([{ kind: 'speechEnd', atMs: ms(3 * 512) }]);
   });
 
   it('never sends an event earlier than the one before', async () => {
-    const s = await new SherpaVad({ sherpa, model: 'm' }).createStream();
+    const s = await new SherpaVad({ sherpa, model: 'm', holdEndMs: 0 }).createStream();
     const v = ScriptedVad.last!;
     v.queue.push({ start: 32000, samples: new Float32Array(16000) });
     v.queue.push({ start: 16000, samples: new Float32Array(100) }); // out of order: clamped
-    const events = s.push(new Int16Array(512));
+    const events = [...s.push(new Int16Array(512)), ...s.flush()];
     expect(events.map((e) => e.atMs)).toEqual([2000, 3000, 3000, 3000]);
   });
 
-  it('does nothing after dispose', async () => {
+  it('holds a speech end back until a new start or enough audio after it, by default the live pause + latency', async () => {
+    expect(DETECTION_LATENCY_MS).toBe(314);
     const s = await new SherpaVad({ sherpa, model: 'm' }).createStream();
+    // Speech, a short pause, speech again: the end of the first stretch comes with the next start.
+    const first = s.push(windows(true, true, true, false, false));
+    expect(first).toEqual([{ kind: 'speechStart', atMs: 0 }]);
+    const second = s.push(windows(false, true, true));
+    expect(second.map((e) => e.kind)).toEqual(['speechEnd', 'speechStart']);
+    expect(second[0]!.atMs).toBe(ms(4 * 512));
+    // Then silence: the end is sent once 814 ms of audio have followed it.
+    const quiet = Math.ceil((814 * 16) / 512) + 3;
+    const third = s.push(windows(...Array<boolean>(quiet).fill(false)));
+    expect(third.map((e) => e.kind)).toEqual(['speechEnd']);
+    const end = third[0]!.atMs;
+    expect(end).toBe(ms(9 * 512));
+    expect(s.flush()).toEqual([]);
+  });
+
+  it('sends a held end at the flush', async () => {
+    const s = await new SherpaVad({ sherpa, model: 'm' }).createStream();
+    s.push(windows(true, true, true, false, false));
+    expect(s.flush()).toEqual([{ kind: 'speechEnd', atMs: ms(4 * 512) }]);
+  });
+
+  it('does nothing after dispose', async () => {
+    const s = await new SherpaVad({ sherpa, model: 'm', holdEndMs: 0 }).createStream();
     s.dispose();
     expect(s.push(windows(true, true, true, false, false))).toEqual([]);
     expect(s.flush()).toEqual([]);

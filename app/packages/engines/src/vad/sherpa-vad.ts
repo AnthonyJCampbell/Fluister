@@ -8,6 +8,7 @@
 // one call); `maxSpeechDuration` far above our own 28 s rule (sherpa would otherwise split speech by itself);
 // `front(false)` (Electron forbids external buffers).
 import type { Vad, VadEvent, VadStream } from '@fluister/core/contracts/index';
+import { PIPELINE } from '@fluister/core/settings/defaults';
 
 const SAMPLE_RATE = 16000;
 
@@ -56,10 +57,24 @@ export const VAD_SETTINGS = Object.freeze({
 /** sherpa's own buffer, in seconds. It grows when one speech region is longer. */
 const BUFFER_SECONDS = 30;
 
+/**
+ * How long after it happens sherpa can first report a speech start: the minimum speech length plus two windows
+ * (sherpa-onnx vad.cc), about 314 ms.
+ */
+export const DETECTION_LATENCY_MS = Math.round(
+  ((VAD_SETTINGS.minSpeechDuration * SAMPLE_RATE + 2 * VAD_SETTINGS.windowSize) / SAMPLE_RATE) * 1000,
+);
+
 export interface SherpaVadOptions {
   sherpa: SherpaVadModule;
   /** Absolute path of `silero_vad.onnx`. */
   model: string;
+  /**
+   * A speech end is held back until a new start is seen or this much audio has followed it (default: the live pause,
+   * 500 ms, plus DETECTION_LATENCY_MS). Without it, the live segmenter would see a pause of 186–500 ms as a 500 ms
+   * pause before the next start could be detected, and cut where the rule of §4.4.2 does not.
+   */
+  holdEndMs?: number;
 }
 
 export class SherpaVad implements Vad {
@@ -76,7 +91,11 @@ export class SherpaVad implements Vad {
       },
       BUFFER_SECONDS,
     );
-    return new SherpaVadStream(handle, VAD_SETTINGS.windowSize);
+    return new SherpaVadStream(
+      handle,
+      VAD_SETTINGS.windowSize,
+      this.options.holdEndMs ?? PIPELINE.livePauseMs + DETECTION_LATENCY_MS,
+    );
   }
 }
 
@@ -85,7 +104,8 @@ const toMs = (samples: number): number => Math.round((samples / SAMPLE_RATE) * 1
 /**
  * Turns sherpa's finished speech segments into start/end events as the audio streams in. `speechStart` is sent as
  * soon as sherpa starts detecting speech (at the start sherpa will later report for the segment), so a live
- * segmenter never takes speech that is still going for a pause; `speechEnd` comes with the finished segment.
+ * segmenter never takes speech that is still going for a pause; `speechEnd` comes with the finished segment, held
+ * back as `holdEndMs` describes.
  */
 export class SherpaVadStream implements VadStream {
   private readonly window: Float32Array;
@@ -95,11 +115,14 @@ export class SherpaVadStream implements VadStream {
   /** Where the speech that is still open started (ms), or null outside speech. */
   private openAt: number | null = null;
   private lastAt = 0;
+  /** A speech end not yet sent (ms). */
+  private heldEnd: number | null = null;
   private disposed = false;
 
   constructor(
     private readonly vad: SherpaVadHandle,
     private readonly windowSize: number,
+    private readonly holdEndMs: number,
   ) {
     this.window = new Float32Array(windowSize);
   }
@@ -128,7 +151,8 @@ export class SherpaVadStream implements VadStream {
     this.vad.flush();
     this.collect(events);
     // Speech sherpa dropped at the flush (shorter than its minimum) still has to end.
-    if (this.openAt !== null) this.end(toMs(this.fed), events);
+    if (this.openAt !== null) this.end(toMs(this.fed));
+    this.release(events);
     return events;
   }
 
@@ -146,9 +170,10 @@ export class SherpaVadStream implements VadStream {
       const seg = this.vad.front(false);
       this.vad.pop();
       if (this.openAt === null) this.start(toMs(seg.start), events);
-      this.end(toMs(seg.start + seg.samples.length), events);
+      this.end(toMs(seg.start + seg.samples.length));
     }
     if (this.openAt === null && this.vad.isDetected()) this.start(this.detectedStartMs(), events);
+    if (this.heldEnd !== null && toMs(this.fed) >= this.heldEnd + this.holdEndMs) this.release(events);
   }
 
   /**
@@ -161,16 +186,24 @@ export class SherpaVadStream implements VadStream {
   }
 
   private start(atMs: number, events: VadEvent[]): void {
+    this.release(events);
     const at = Math.max(atMs, this.lastAt);
     this.openAt = at;
     this.lastAt = at;
     events.push({ kind: 'speechStart', atMs: at });
   }
 
-  private end(atMs: number, events: VadEvent[]): void {
+  /** Ends the open speech; the event waits in `heldEnd`. */
+  private end(atMs: number): void {
     const at = Math.max(atMs, this.lastAt);
     this.openAt = null;
     this.lastAt = at;
-    events.push({ kind: 'speechEnd', atMs: at });
+    this.heldEnd = at;
+  }
+
+  private release(events: VadEvent[]): void {
+    if (this.heldEnd === null) return;
+    events.push({ kind: 'speechEnd', atMs: this.heldEnd });
+    this.heldEnd = null;
   }
 }
