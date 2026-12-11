@@ -58,8 +58,12 @@ export interface FluisterTestHook {
   /** How many times the engine was asked to transcribe, and in which machine state each call started. */
   engineCalls(): DictationState[];
   // ---- S16 additions ----
-  /** Makes the VAD throw in the given call from now on (null: healthy again). */
-  setVadFailure(where: VadFailure): void;
+  /** Makes the VAD throw in the given call from now on (null: healthy again), with this error message. */
+  setVadFailure(where: VadFailure, message?: string): void;
+  /** Makes the engine throw an Error with this message on every run (null: normal again). */
+  setEngineThrows(message: string | null): void;
+  /** What other apps put on the (fake) clipboard. */
+  setClipboard(text: string): void;
   /** The paste's key injection fails, so the machine copies instead (§4.1 deliver error). */
   setPasteFails(on: boolean): void;
   /** The clipboard is busy: copies fail. */
@@ -104,8 +108,8 @@ export interface TestApp {
 }
 
 /** A VAD that fails where the hook says, wrapping the fake. */
-function failingVad(inner: Vad, failure: () => VadFailure): Vad {
-  const boom = () => new Error('test VAD failure');
+function failingVad(inner: Vad, failure: () => VadFailure, message: () => string): Vad {
+  const boom = () => new Error(message());
   return {
     async createStream(): Promise<VadStream> {
       if (failure() === 'create') throw boom();
@@ -137,6 +141,8 @@ export async function startTestApp(options: TestAppOptions): Promise<TestApp> {
   const cues: CueName[] = [];
   const notes: MessageCode[] = [];
   let vadFailure: VadFailure = null;
+  let vadMessage = 'test VAD failure';
+  let engineThrows: string | null = null;
   let accessibility = false;
   let app: FluisterApp | null = null;
 
@@ -144,6 +150,7 @@ export async function startTestApp(options: TestAppOptions): Promise<TestApp> {
   const transcribe = engine.transcribe.bind(engine);
   engine.transcribe = (audio, opts, signal) => {
     engineStates.push(app?.machine.state() ?? 'idle');
+    if (engineThrows !== null) return Promise.reject(new Error(engineThrows));
     return transcribe(audio, opts, signal);
   };
 
@@ -187,7 +194,11 @@ export async function startTestApp(options: TestAppOptions): Promise<TestApp> {
   app = await createApp({
     platform,
     engine,
-    vad: failingVad(new FakeVad(), () => vadFailure),
+    vad: failingVad(
+      new FakeVad(),
+      () => vadFailure,
+      () => vadMessage,
+    ),
     recorder,
     clock,
     logger,
@@ -229,8 +240,15 @@ export async function startTestApp(options: TestAppOptions): Promise<TestApp> {
     },
     overlayViews: () => structuredClone(views),
     engineCalls: () => [...engineStates],
-    setVadFailure(where) {
+    setVadFailure(where, message) {
       vadFailure = where;
+      if (message !== undefined) vadMessage = message;
+    },
+    setEngineThrows(message) {
+      engineThrows = message;
+    },
+    setClipboard(text) {
+      platform.control.clipboard = text;
     },
     setPasteFails(on) {
       platform.control.injectFails = on;
