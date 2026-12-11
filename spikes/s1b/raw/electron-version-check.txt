@@ -1,0 +1,11 @@
+# Electron renderer start on this laptop (scripts/mini/main.js: one sandboxed window, data: URL), 2026-12-08, Windows 11 26H2 build 26300
+# electron.exe sha256 prefix for 45.6.1 (npm and a fresh --force download): 31AD458E4D8D0416
+44.12.1	MINI loaded sandbox=true
+45.0.0	MINI loaded sandbox=true
+45.5.0	MINI loaded sandbox=true
+45.6.0	MINI loaded sandbox=true
+45.6.1	MINI gone crashed -2147483645 sandbox=true
+45.6.1 fresh download	MINI gone crashed -2147483645 sandbox=true
+45.6.1 --js-flags=--jitless	MINI gone crashed -2147483645 sandbox=true
+45.6.1 --disable-gpu	MINI gone crashed -2147483645 sandbox=true
+45.6.1 --no-sandbox	(no output: timed out after 15 s)

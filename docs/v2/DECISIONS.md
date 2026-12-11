@@ -53,3 +53,11 @@ Agents append only for a TBD they own (AGENTS.md §5).
 - D21 (2026-12-08, S1d): Parakeet is treated as an engine that cannot force or report a language, so the
   auto-language rerun (SPEC §4.4.2 step 6) does not apply to it. Why: sherpa-onnx 2.0.3 has no such option for this
   model, and setting one changed nothing.
+- D26 (2026-12-08, S1b): the default shortcut is Ctrl+Shift+Space (SPEC §4.2, §4.10). Why: in the packaged spike it
+  registers, is consumed (own window and Google Docs), reports `in_use` when another process holds it, and key-up
+  polling saw both release orders with physical keys, Ctrl first and Space first (CHECKLIST step 2). Its known weakness (Ctrl+Shift+Esc
+  belongs to Windows) only affects hold mode. Ctrl+Alt+Space is the alternative to suggest. The check in Word (CHECKLIST step 1) is still open, because Word is not
+  installed and Google Docs stood in; if Word shows a non-breaking space, this flips.
+  Also verified by S1b and corrected in SPEC §3.4, §4.3, §4.7: Playwright cannot attach to the packaged build;
+  `AudioContext({ sampleRate: 16000 })` is honoured; the atomic clipboard write with the opt-out raw formats works
+  through Electron 45's async clipboard API. Evidence: `spikes/s1b/REPORT.md` and `spikes/s1b/raw/`.

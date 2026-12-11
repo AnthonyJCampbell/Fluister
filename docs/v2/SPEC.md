@@ -246,7 +246,8 @@ roots every path in `FLUISTER_TEST_ROOT` (a temp folder), and exposes `globalThi
 `pressHotkey(id)`, `releaseHotkey(id)`, `setTranscript(text | EngineError)`, `setForeground(target | null)`,
 `setMicFrames(boolean)`, `pastedTexts()`, `clipboardWrites()`, `state()`, `flushLogs()`.
 Playwright reaches it with `electronApp.evaluate`. The packaged build ignores `FLUISTER_TEST`
-(tested through the log, §8.4, because Playwright cannot attach to a packaged build with the inspect fuse off: UNVERIFIED).
+(tested through the log, §8.4, because Playwright cannot attach to a packaged build with the inspect fuse off: S1b saw `launch` time out
+against the packaged build and attach to the dev build).
 S2 implements the gate as a pure `isTestMode(env, isPackaged)` with unit tests; S16 implements the hook and
 the packaged test.
 
@@ -360,7 +361,7 @@ when the state is recording or transcribing; no transcript text ever reaches the
 
 ### 4.2 Shortcut
 
-- **Default** `Ctrl+Shift+Space` TBD(S1b). (It types a non-breaking space in Word if not consumed, and
+- **Default** `Ctrl+Shift+Space` (S1b, D26). (It types a non-breaking space in Word if not consumed, and
   VS Code uses it for parameter hints.) Never default to Alt+Shift (keyboard-layout switch).
 - **Valid combos** (for `dictate`, `pasteLast`, `cycleLanguage`): one or more modifiers plus exactly one
   non-modifier key, or a single F13–F24 or Pause key.
@@ -382,8 +383,8 @@ when the state is recording or transcribing; no transcript text ever reaches the
 ### 4.3 Recording (`desktop/src/recorder`)
 
 - `getUserMedia({ audio: { deviceId, echoCancellation: false, noiseSuppression: false, autoGainControl: false } })`
-  in the hidden recorder window; `AudioContext({ sampleRate: 16000 })` (UNVERIFIED, S1b; if Chromium does not
-  honour it, the worklet resamples to 16 kHz itself);
+  in the hidden recorder window; `AudioContext({ sampleRate: 16000 })` (S1b: honoured, the context runs at
+  16000 with a 48 kHz microphone; should it ever not, the worklet resamples to 16 kHz itself);
   an AudioWorklet loaded from `app://` converts to 16-bit PCM.
 - The renderer posts PCM frames (16 kHz, mono, 16-bit) about every 100 ms to main, which passes them to the
   transcriber (§4.4.2) and keeps them in memory for the current dictation only.
@@ -526,8 +527,8 @@ Applied to the engine's segments, in this order. Every rule has its own test tab
    text/uri-list, raw `Preferred DropEffect`); skip the snapshot if it exceeds 20 MB (the `delivery` log event then has `restore: skipped_large`).
    Write the text in one atomic write together with `ExcludeClipboardContentFromMonitorProcessing`,
    `CanIncludeInClipboardHistory` = DWORD 0 and `CanUploadToCloudClipboard` = DWORD 0, using Electron's raw
-   format names `electron application/osclipboard;format="…"` (Electron 44+ clipboard API, main process only;
-   UNVERIFIED, S1b). Remember `GetClipboardSequenceNumber`. Send Ctrl+V (or Shift+Insert) with `SendInput`.
+   format names `electron application/osclipboard;format="…"` (Electron 44+ async clipboard API, main process only:
+   `clipboard.write([new ClipboardItem({ … })])` with the DWORD values as `Blob`; verified by S1b). Remember `GetClipboardSequenceNumber`. Send Ctrl+V (or Shift+Insert) with `SendInput`.
    After `restoreDelayMs`, restore the snapshot in one atomic write that also carries the three opt-out
    formats, **only if** the sequence number is unchanged. Formats that cannot be restored (EMF, CF_BITMAP as
    such, OLE links, a pending cut) are listed in `app/README.md` (S21).
@@ -571,7 +572,7 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 
 | Key | Default | Values |
 |---|---|---|
-| `shortcut.combo` | TBD(S1b), expected Ctrl+Shift+Space | KeyCombo (§4.2) |
+| `shortcut.combo` | Ctrl+Shift+Space (S1b) | KeyCombo (§4.2) |
 | `shortcut.mode` | `toggle` | toggle, hold |
 | `shortcut.tapThresholdMs` | 300 | 150–1000 (hold mode only) |
 | `shortcut.pasteLast`, `shortcut.cycleLanguage` | null | KeyCombo or null (S25) |

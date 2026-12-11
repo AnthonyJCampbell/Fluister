@@ -1,0 +1,22 @@
+# S1b spike packaging: --dir only, with the SPEC §3.7 fuses, so the probes run under release conditions.
+appId: com.fluister.spike.s1b
+productName: Fluister Spike
+directories:
+  output: dist
+files:
+  - src/**
+  - package.json
+asar: true
+asarUnpack:
+  - "**/*.node"
+npmRebuild: false
+win:
+  target: dir
+  signAndEditExecutable: false
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  grantFileProtocolExtraPrivileges: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true

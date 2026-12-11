@@ -1,0 +1,7 @@
+node_modules/
+dist/
+results/
+.pr-body.md
+raw/userData-*/
+.diag/
+raw/s1b-file.txt

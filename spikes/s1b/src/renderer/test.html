@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'">
+<title>Fluister Spike S1b</title>
+<link rel="stylesheet" href="test.css">
+</head>
+<body>
+<h1>Fluister Spike S1b</h1>
+<p>Dictate shortcut (toggle; also logs key-up for hold):
+  <select id="combo">
+    <option>Control+Shift+Space</option>
+    <option>Control+Alt+Space</option>
+    <option>Control+Shift+F12</option>
+  </select>
+  <span id="comboState"></span>
+</p>
+<p>Probe shortcuts: Ctrl+Alt+F7 paste ×20 · Ctrl+Alt+F8 Ctrl+V with Shift held · Ctrl+Alt+F9 type "één ideeën café"
+  · Ctrl+Alt+F10 clipboard round trip · Ctrl+Alt+F11 Shift+Insert paste. The same probes run from the buttons after 3 s.</p>
+<p>
+  <button data-probe="paste20">Paste ×20 (3 s)</button>
+  <button data-probe="pasteShiftHeld">Ctrl+V, Shift held (3 s)</button>
+  <button data-probe="typeUnicode">Type unicode (3 s)</button>
+  <button data-probe="clipboardRoundtrip">Clipboard round trip</button>
+  <button data-probe="shiftInsert">Shift+Insert (3 s)</button>
+  <button data-probe="writeOptOut">Copy "S1b history check" (opt-out)</button>
+</p>
+<textarea id="pad" rows="6" cols="80" aria-label="paste target"></textarea>
+<pre id="lines"></pre>
+<script src="test.js"></script>
+</body>
+</html>
