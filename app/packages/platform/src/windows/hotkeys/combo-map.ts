@@ -92,8 +92,7 @@ export const virtualKeyToCode = (vk: number): string | null => byVk.get(vk)?.cod
 export const acceleratorToCode = (accelerator: string): string | null =>
   byAccelerator.get(accelerator.toLowerCase())?.code ?? null;
 
-const sortMods = (mods: readonly Modifier[]): Modifier[] =>
-  MODIFIER_ORDER.filter((m) => mods.includes(m));
+const sortMods = (mods: readonly Modifier[]): Modifier[] => MODIFIER_ORDER.filter((m) => mods.includes(m));
 
 /** `Control+Shift+Space`; null when the key has no accelerator (see `KeyEntry.accelerator`) or is unknown. */
 export function comboToAccelerator(combo: KeyCombo): string | null {
@@ -126,8 +125,7 @@ export function comboToVirtualKeys(combo: KeyCombo): number[] | null {
 }
 
 /** RegisterHotKey fsModifiers for the combo (without MOD_NOREPEAT). */
-export const comboModifierFlags = (combo: KeyCombo): number =>
-  combo.mods.reduce((flags, m) => flags | MOD_FLAG[m], 0);
+export const comboModifierFlags = (combo: KeyCombo): number => combo.mods.reduce((flags, m) => flags | MOD_FLAG[m], 0);
 
 /** A stable identity for a combo, independent of modifier order. */
 export const comboId = (combo: KeyCombo): string => [...sortMods(combo.mods), combo.key].join('+');
