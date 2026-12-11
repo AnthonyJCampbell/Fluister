@@ -1,4 +1,4 @@
-// The S2 shell: starts with the placeholder tray, no application menu, quits from the tray, single instance,
+// The S2 shell: starts with the tray, no application menu, quits from the tray, single instance,
 // and test mode never falls back to the real user folders.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -42,7 +42,16 @@ test('starts with the tray and no application menu, and quits from the tray', as
       (_e, hook) => (globalThis as unknown as Record<string, { trayItems(): string[] }>)[hook]!.trayItems(),
       HOOK,
     );
-    expect(items).toEqual(['Quit Fluister']);
+    // S16 replaced the placeholder tray with the menu of SPEC §5.3 (History… arrives with S22).
+    expect(items).toEqual([
+      'Ready',
+      'Copy last dictation',
+      'Language',
+      'Model',
+      'Settings…',
+      'Open log folder',
+      'Quit Fluister',
+    ]);
     expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu())).toBeNull();
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(0);
 

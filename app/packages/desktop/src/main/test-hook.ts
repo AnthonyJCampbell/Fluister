@@ -148,7 +148,17 @@ export async function startTestApp(options: TestAppOptions): Promise<TestApp> {
   };
 
   // S17's overlay model records every view; the real window follows, created on first use.
-  const mirror = createOverlayModel(clock, (view) => views.push(view));
+  // Like S17's window, a hidden view waits a tick: the machine goes idle and sends its end message in the same turn,
+  // and that hide never reaches the screen.
+  let seq = 0;
+  const mirror = createOverlayModel(clock, (view) => {
+    const mine = ++seq;
+    if (view.kind !== 'hidden') views.push(view);
+    else
+      setImmediate(() => {
+        if (seq === mine) views.push(view);
+      });
+  });
   let real: OverlayPort | null = null;
   const window = (): OverlayPort => (real ??= options.createOverlay());
   const overlay: OverlayPort = {

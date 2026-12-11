@@ -23,8 +23,8 @@ export function hook<M extends Method>(app: ElectronApplication, method: M, ...a
 }
 
 /** Launches the app in test mode and waits until the dictation app and its hook are up. */
-export async function launchDictationApp(): Promise<LaunchedApp> {
-  const launched = await launchApp();
+export async function launchDictationApp(env: Record<string, string> = {}): Promise<LaunchedApp> {
+  const launched = await launchApp({ env });
   await expect
     .poll(
       () => launched.app.evaluate((_e, key) => typeof (globalThis as Record<string, unknown>)[key], TEST_HOOK_KEY),
@@ -51,14 +51,37 @@ export async function readLog(launched: LaunchedApp): Promise<{ text: string; re
   return { text, records };
 }
 
-/** The last view the stub overlay showed. */
+/** The last view the overlay showed. */
 export async function lastView(app: ElectronApplication): Promise<unknown> {
   const views = await hook(app, 'overlayViews');
   return views.at(-1);
 }
 
-/** The message codes the overlay showed, in order. */
+type View = Awaited<ReturnType<FluisterTestHook['overlayViews']>>[number];
+
+/** A message's code, a notice's code (S17 shows messages during a dictation on the recording or writing view), else the kind. */
+export function viewName(v: View): string {
+  if (v.kind === 'message') return v.code;
+  if ((v.kind === 'recording' || v.kind === 'writing') && v.notice !== undefined) return v.notice.code;
+  return v.kind;
+}
+
+/**
+ * What the user saw, in order: view names with repeats collapsed (progress and elapsed-time refreshes) and the
+ * hidden view that every dictation start sends before anything is on screen dropped.
+ */
+export async function shown(app: ElectronApplication): Promise<string[]> {
+  const names = (await hook(app, 'overlayViews')).map(viewName);
+  const out: string[] = [];
+  for (const [i, n] of names.entries()) {
+    // The hidden view a dictation start sends (S17's begin) is never on screen: the recording view follows at once.
+    if (n === 'hidden' && (out.length === 0 || names[i + 1] === 'recording')) continue;
+    if (n !== out.at(-1)) out.push(n);
+  }
+  return out;
+}
+
+/** The message codes the overlay showed (as messages or notices), in order, repeats collapsed. */
 export async function messages(app: ElectronApplication): Promise<string[]> {
-  const views = await hook(app, 'overlayViews');
-  return views.flatMap((v) => (v.kind === 'message' ? [v.code] : []));
+  return (await shown(app)).filter((n) => !['hidden', 'recording', 'writing'].includes(n));
 }

@@ -1,9 +1,11 @@
-// S16a walking skeleton: the whole dictation flow end to end on fakes (SPEC §3.4, §4.1, §4.4.2): the fake
-// Platform, engine, VAD and recorder; the real state machine (S6) and pipeline (S30); a stub overlay; a fake clock
-// moved by the test. No waitForTimeout: time moves only through advanceClock, and results are polled.
+// SLICES S16 "Done when": dictation.e2e.ts on the wired app in test mode (SPEC §3.4): the fake Platform, engine, VAD
+// and recorder; the real state machine (S6), pipeline (S30), VAD watch (D29), overlay model and window (S17), tray,
+// settings and history files. A fake clock moved by the test: no waitForTimeout, results are polled.
+// The error paths (no model, engine error, VAD error, copied fallback, copy failure) are in dictation-errors.e2e.ts,
+// because SPEC §8.2 allows fewer than 10 tests per file.
 import { expect, test } from '@playwright/test';
 import type { LaunchedApp } from '../../test-support/electron';
-import { hook, launchDictationApp, messages, readLog } from './hook';
+import { hook, launchDictationApp, messages, readLog, shown } from './hook';
 
 /** Unique text the fake engine returns; it must reach the paste and never the log (rule §2.1). */
 const MARKER = 'Quokkamarker';
@@ -12,6 +14,7 @@ let launched: LaunchedApp;
 
 test.beforeEach(async () => {
   launched = await launchDictationApp();
+  await hook(launched.app, 'setForeground', { handle: 'editor', elevated: false });
 });
 
 test.afterEach(async () => {
@@ -27,6 +30,10 @@ async function record(ms: number): Promise<void> {
 
 async function stopAndSettle(): Promise<void> {
   await hook(launched.app, 'pressHotkey', 'dictate');
+  await settleToIdle();
+}
+
+async function settleToIdle(): Promise<void> {
   await expect
     .poll(async () => {
       await hook(launched.app, 'advanceClock', 100);
@@ -35,32 +42,34 @@ async function stopAndSettle(): Promise<void> {
     .toBe('idle');
 }
 
-test('happy path: press, speak, press again → the text is pasted and Done shows', async () => {
+test('happy path: press, speak, press again → pasted, Done, cues, tray status, history', async () => {
   const { app } = launched;
   await hook(app, 'setTranscript', `${MARKER} says hello.`);
   await record(1500);
-  const shown = await hook(app, 'overlayViews');
-  expect(shown.some((v) => v.kind === 'recording')).toBe(true);
-  // Esc is registered only while recording or transcribing.
+  expect(await hook(app, 'status')).toBe('recording');
+  expect(await hook(app, 'overlayWindowCreated')).toBe(true);
   await stopAndSettle();
 
   const pasted = await hook(app, 'pastedTexts');
   expect(pasted).toHaveLength(1);
   expect(pasted[0]).toContain(`${MARKER} says hello.`);
-  const writes = await hook(app, 'clipboardWrites');
-  expect(writes.map((w) => w.reason)).toEqual(['paste', 'restore']);
-  expect(await messages(app)).toEqual(['done']);
-  const views = await hook(app, 'overlayViews');
-  expect(views.some((v) => v.kind === 'writing')).toBe(true);
-  // Done hides itself after 1.5 s.
+  expect((await hook(app, 'clipboardWrites')).map((w) => w.reason)).toEqual(['paste', 'restore']);
+  expect(await shown(app)).toEqual(['recording', 'writing', 'done']);
+  expect(await hook(app, 'cues')).toEqual(['start', 'stop', 'done']);
+  expect(await hook(app, 'status')).toBe('idle');
+  await expect.poll(() => hook(app, 'historyCount')).toBe(1); // written after the encrypted write
+  // The tray now offers Copy last dictation.
+  const copy = (await hook(app, 'trayItems')).find((i) => i.id === 'copyLast');
+  expect(copy?.enabled).toBe(true);
+  // Done hides itself after 1.5 s; Esc was released again.
   await hook(app, 'advanceClock', 1600);
   expect((await hook(app, 'overlayViews')).at(-1)).toEqual({ kind: 'hidden' });
-  // Esc was released again.
   expect(await hook(app, 'pressHotkey', 'cancel')).toBe(false);
 
   const log = await readLog(launched);
   const events = log.records.map((r) => r.event);
   for (const e of [
+    'app_start',
     'settings_loaded',
     'engine_selftest',
     'hotkey_registered',
@@ -72,26 +81,25 @@ test('happy path: press, speak, press again → the text is pasted and Done show
   ]) {
     expect(events, e).toContain(e);
   }
+  expect(log.records.find((r) => r.event === 'app_start')?.['testHook']).toBe(true);
   expect(log.records.find((r) => r.event === 'engine_selftest')?.['ok']).toBe(true);
   expect(log.records.find((r) => r.event === 'delivery')?.['result']).toBe('pasted');
   expect(log.text).not.toContain(MARKER);
 });
 
-test('Esc while recording cancels: nothing pasted, Cancelled shows, Esc is released', async () => {
+test('tap: a second press within 250 ms is key bounce and ignored; the recording goes on', async () => {
   const { app } = launched;
-  await hook(app, 'setTranscript', MARKER);
-  await record(1000);
-  expect(await hook(app, 'pressHotkey', 'cancel')).toBe(true);
-  expect(await hook(app, 'state')).toBe('idle');
-  await hook(app, 'advanceClock', 500);
-
-  expect(await hook(app, 'pastedTexts')).toEqual([]);
-  expect(await hook(app, 'clipboardWrites')).toEqual([]);
-  expect(await messages(app)).toEqual(['cancelled']);
-  expect(await hook(app, 'pressHotkey', 'cancel')).toBe(false);
+  await hook(app, 'setTranscript', `${MARKER} tap.`);
+  expect(await hook(app, 'pressHotkey', 'dictate')).toBe(true);
+  await hook(app, 'advanceClock', 100);
+  expect(await hook(app, 'pressHotkey', 'dictate')).toBe(true); // bounce
+  expect(await hook(app, 'state')).toBe('recording');
+  await hook(app, 'advanceClock', 1000);
+  expect(await hook(app, 'state')).toBe('recording');
+  await stopAndSettle();
+  expect(await hook(app, 'pastedTexts')).toHaveLength(1);
   const log = await readLog(launched);
-  expect(log.records.find((r) => r.event === 'recording_stopped')?.['reason']).toBe('escape');
-  expect(log.text).not.toContain(MARKER);
+  expect(log.records.filter((r) => r.event === 'recording_started')).toHaveLength(1);
 });
 
 test('a press while writing shows busy and does not start a second dictation', async () => {
@@ -107,40 +115,48 @@ test('a press while writing shows busy and does not start a second dictation', a
     return [afterStop, h.state()];
   }, '__fluisterTest');
   expect(states).toEqual(['transcribing', 'transcribing']);
-  await expect
-    .poll(async () => {
-      await hook(app, 'advanceClock', 100);
-      return hook(app, 'state');
-    })
-    .toBe('idle');
+  await settleToIdle();
 
   expect(await messages(app)).toEqual(['busy', 'done']);
-  // Busy stays up over the writing progress, and nothing is hidden between it and Done.
-  const views = await hook(app, 'overlayViews');
-  expect(views.map((v) => (v.kind === 'message' ? v.code : v.kind))).toEqual(['recording', 'writing', 'busy', 'done']);
+  // Busy shows over the writing view, and nothing is hidden between it and Done.
+  expect(await shown(app)).toEqual(['recording', 'writing', 'busy', 'done']);
   expect(await hook(app, 'pastedTexts')).toHaveLength(1);
   const log = await readLog(launched);
   expect(log.records.filter((r) => r.event === 'recording_started')).toHaveLength(1);
 });
 
-test('an engine error shows its message and pastes nothing', async () => {
+test('Esc while recording cancels: nothing pasted, Cancelled shows, Esc is released', async () => {
   const { app } = launched;
-  await hook(app, 'setTranscript', 'crashed');
+  await hook(app, 'setTranscript', MARKER);
   await record(1000);
-  await stopAndSettle();
+  expect(await hook(app, 'pressHotkey', 'cancel')).toBe(true);
+  expect(await hook(app, 'state')).toBe('idle');
+  await hook(app, 'advanceClock', 500);
 
   expect(await hook(app, 'pastedTexts')).toEqual([]);
   expect(await hook(app, 'clipboardWrites')).toEqual([]);
-  expect(await messages(app)).toEqual(['transcribe_failed']);
+  expect(await messages(app)).toEqual(['cancelled']);
+  expect(await hook(app, 'pressHotkey', 'cancel')).toBe(false);
+  expect(await hook(app, 'historyCount')).toBe(0);
   const log = await readLog(launched);
-  expect(log.records.some((r) => r.event === 'error' && r['code'] === 'crashed')).toBe(true);
-  expect(log.records.some((r) => r.event === 'delivery')).toBe(false);
+  expect(log.records.find((r) => r.event === 'recording_stopped')?.['reason']).toBe('escape');
+  expect(log.text).not.toContain(MARKER);
+});
 
-  // The next dictation works again.
-  await hook(app, 'setTranscript', `${MARKER} again.`);
-  await record(1000);
-  await stopAndSettle();
+test('10-minute cap: Stops in 0:30 at 9:30, then the recording stops by itself and is delivered', async () => {
+  const { app } = launched;
+  await hook(app, 'setTranscript', `${MARKER} long.`);
+  await record(1500);
+  // No more frames, so ten minutes of fake time do not mean ten minutes of audio in memory.
+  await hook(app, 'setMicFrames', false);
+  await hook(app, 'advanceClock', 9 * 60_000 + 30_000 - 1500);
+  expect(await hook(app, 'state')).toBe('recording');
+  expect(await messages(app)).toContain('cap_warning');
+  await hook(app, 'advanceClock', 30_000);
+  await settleToIdle();
   expect(await hook(app, 'pastedTexts')).toHaveLength(1);
+  const log = await readLog(launched);
+  expect(log.records.find((r) => r.event === 'recording_stopped')?.['reason']).toBe('cap');
 });
 
 test('live segments: a pause while recording sends a segment to the engine before the key is pressed again', async () => {
