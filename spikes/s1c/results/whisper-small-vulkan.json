@@ -1,0 +1,148 @@
+{
+  "candidate": "vulkan",
+  "model": "small",
+  "modelFile": "ggml-small-q5_1.bin",
+  "runs": 3,
+  "host": {
+    "at": "2026-12-08T18:35:38.053Z",
+    "otherCpuPercent": 14,
+    "freeMemoryMb": 5209
+  },
+  "loadMs": 821,
+  "firstRequestMs": 5228,
+  "latency": {
+    "jfk-5s.wav": {
+      "medianMs": 5244,
+      "allMs": [
+        4985,
+        5244,
+        5431
+      ]
+    },
+    "jfk.wav": {
+      "medianMs": 6069,
+      "allMs": [
+        6098,
+        6069,
+        6005
+      ]
+    },
+    "jfk-28s.wav": {
+      "medianMs": 8422,
+      "allMs": [
+        8992,
+        8422,
+        8397
+      ]
+    }
+  },
+  "clips": [
+    {
+      "name": "jfk",
+      "lang": "en",
+      "ms": 5736,
+      "errors": 0,
+      "words": 22,
+      "text": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country."
+    },
+    {
+      "name": "en_us-0",
+      "lang": "en",
+      "ms": 5423,
+      "errors": 2,
+      "words": 15,
+      "text": "When you call someone who is thousands of miles away, you're using a satellite."
+    },
+    {
+      "name": "en_us-1",
+      "lang": "en",
+      "ms": 7682,
+      "errors": 6,
+      "words": 33,
+      "text": "Now widely available throughout the Archi Polago, Japanese cuisine features an array\n of simply seasoned dishes, the predominant flavorings, the Japanese favor being peanuts,\n chilies, sugar, especially Japanese coconut sugar, and various aromatic spices."
+    },
+    {
+      "name": "en_us-2",
+      "lang": "en",
+      "ms": 5640,
+      "errors": 2,
+      "words": 21,
+      "text": "The UN also hopes to finalize a fund to help countries affected by global warming to cope with the impacts."
+    },
+    {
+      "name": "en_us-3",
+      "lang": "en",
+      "ms": 5422,
+      "errors": 3,
+      "words": 10,
+      "text": "Then Laka Singh to the lead in singing the Pashtuns."
+    },
+    {
+      "name": "en_us-4",
+      "lang": "en",
+      "ms": 5185,
+      "errors": 0,
+      "words": 8,
+      "text": "The major religion in Moldova is Orthodox Christian."
+    },
+    {
+      "name": "nl_nl-0",
+      "lang": "nl",
+      "ms": 5939,
+      "errors": 3,
+      "words": 15,
+      "text": "Volgens Engel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuen model."
+    },
+    {
+      "name": "nl_nl-1",
+      "lang": "nl",
+      "ms": 5471,
+      "errors": 0,
+      "words": 14,
+      "text": "Varkens dragen de ziekte bij zich en dragen het via muggen over op mensen."
+    },
+    {
+      "name": "nl_nl-2",
+      "lang": "nl",
+      "ms": 6274,
+      "errors": 4,
+      "words": 24,
+      "text": "Bij een verkeerstroom wordt gekeken naar de bewegingen van individuele bestuurders en voertuigen tussen twee punten en de interactie die plaatsvinden tussen de individuele duwen."
+    },
+    {
+      "name": "nl_nl-3",
+      "lang": "nl",
+      "ms": 7122,
+      "errors": 7,
+      "words": 21,
+      "text": "Vanaf boek jauw 2005 financieerde het congels het initiatief tegen obsceniteit en verklaarde dat de FBI 10 agenten moet inzetten op volwassenen pornografie."
+    },
+    {
+      "name": "nl_nl-4",
+      "lang": "nl",
+      "ms": 6664,
+      "errors": 8,
+      "words": 21,
+      "text": "Destem in de stress, desto positief bij de aanwezige levenskracht.\n Ieder mens is in staat van vredenheid en totale rust te bereiken."
+    }
+  ],
+  "wer": {
+    "en": 11.9,
+    "nl": 23.2
+  },
+  "gpu": {
+    "gpuSeconds": 118.5,
+    "samples": 330
+  },
+  "backendLog": [
+    "ggml_vulkan: Found 1 Vulkan devices:",
+    "ggml_vulkan: 0 = Intel(R) UHD Graphics (Intel Corporation) | uma: 1 | rebar: 1 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 32768 | int dot: 0 | matrix cores: none",
+    "load_backend: loaded Vulkan backend from …/ggml-vulkan.dll",
+    "load_backend: loaded CPU backend from …/ggml-cpu-haswell.dll",
+    "whisper_model_load:      Vulkan0 total size =   189.49 MB",
+    "whisper_backend_init_gpu: device 0: Vulkan0 (type: 2)",
+    "whisper_backend_init_gpu: found GPU device 0: Vulkan0 (type: 2, cnt: 0)",
+    "whisper_backend_init_gpu: using Vulkan0 backend",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 0 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | "
+  ]
+}

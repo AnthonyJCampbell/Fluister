@@ -47,7 +47,13 @@ Agents append only for a TBD they own (AGENTS.md §5).
   exceptions.
 - D19 (2026-12-08, Anthony): the PM keeps a build log of how the project was built, including what went wrong and
   where the method changed. (BUILD_LOG.md)
-- D20 (2026-12-08, S1b): the default shortcut is Ctrl+Shift+Space (SPEC §4.2, §4.10). Why: in the packaged spike it
+- D20 (2026-12-08, S1d): Parakeet and Silero VAD come from the sherpa-onnx maintainer's Hugging Face repositories,
+  pinned to a commit (SPEC §4.4.4). Why: official export, and a commit cannot change under us, unlike the
+  `silero_vad.onnx` release asset, which found the same speech in every case tried. (spikes/s1d/REPORT.md)
+- D21 (2026-12-08, S1d): Parakeet is treated as an engine that cannot force or report a language, so the
+  auto-language rerun (SPEC §4.4.2 step 6) does not apply to it. Why: sherpa-onnx 2.0.3 has no such option for this
+  model, and setting one changed nothing.
+- D26 (2026-12-08, S1b): the default shortcut is Ctrl+Shift+Space (SPEC §4.2, §4.10). Why: in the packaged spike it
   registers, is consumed (own window and Google Docs), reports `in_use` when another process holds it, and key-up
   polling saw both release orders with physical keys, Ctrl first and Space first (CHECKLIST step 2). Its known weakness (Ctrl+Shift+Esc
   belongs to Windows) only affects hold mode. Ctrl+Alt+Space is the alternative to suggest. The check in Word (CHECKLIST step 1) is still open, because Word is not

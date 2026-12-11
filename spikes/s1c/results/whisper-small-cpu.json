@@ -1,0 +1,143 @@
+{
+  "candidate": "cpu",
+  "model": "small",
+  "modelFile": "ggml-small-q5_1.bin",
+  "runs": 3,
+  "host": {
+    "at": "2026-12-08T18:32:27.247Z",
+    "otherCpuPercent": 12,
+    "freeMemoryMb": 5341
+  },
+  "loadMs": 744,
+  "firstRequestMs": 6477,
+  "latency": {
+    "jfk-5s.wav": {
+      "medianMs": 8345,
+      "allMs": [
+        8181,
+        8595,
+        8345
+      ]
+    },
+    "jfk.wav": {
+      "medianMs": 9155,
+      "allMs": [
+        8989,
+        9623,
+        9155
+      ]
+    },
+    "jfk-28s.wav": {
+      "medianMs": 10256,
+      "allMs": [
+        10709,
+        10256,
+        10140
+      ]
+    }
+  },
+  "clips": [
+    {
+      "name": "jfk",
+      "lang": "en",
+      "ms": 8958,
+      "errors": 0,
+      "words": 22,
+      "text": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country."
+    },
+    {
+      "name": "en_us-0",
+      "lang": "en",
+      "ms": 8471,
+      "errors": 2,
+      "words": 15,
+      "text": "When you call someone who is thousands of miles away, you're using a satellite."
+    },
+    {
+      "name": "en_us-1",
+      "lang": "en",
+      "ms": 9397,
+      "errors": 6,
+      "words": 33,
+      "text": "Now widely available throughout the Archi Polago, Japanese cuisine features an array of simply seasoned dishes, the predominant flavorings, the Japanese favor being peanuts, chilies, sugar, especially Japanese coconut sugar and various aromatic spices."
+    },
+    {
+      "name": "en_us-2",
+      "lang": "en",
+      "ms": 8552,
+      "errors": 2,
+      "words": 21,
+      "text": "The UN also hopes to finalize a fund to help countries affected by global warming to cope with the impacts."
+    },
+    {
+      "name": "en_us-3",
+      "lang": "en",
+      "ms": 8333,
+      "errors": 3,
+      "words": 10,
+      "text": "Then Laka Singh to the lead in singing the Pashtuns."
+    },
+    {
+      "name": "en_us-4",
+      "lang": "en",
+      "ms": 8107,
+      "errors": 0,
+      "words": 8,
+      "text": "The major religion in Moldova is Orthodox Christian."
+    },
+    {
+      "name": "nl_nl-0",
+      "lang": "nl",
+      "ms": 8703,
+      "errors": 3,
+      "words": 15,
+      "text": "Volgens Engel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuen model."
+    },
+    {
+      "name": "nl_nl-1",
+      "lang": "nl",
+      "ms": 8580,
+      "errors": 0,
+      "words": 14,
+      "text": "Varkens dragen de ziekte bij zich en dragen het via muggen over op mensen."
+    },
+    {
+      "name": "nl_nl-2",
+      "lang": "nl",
+      "ms": 8784,
+      "errors": 4,
+      "words": 24,
+      "text": "Bij een verkeerstroom wordt gekeken naar de bewegingen van individuele bestuurders en voertuigen tussen twee punten en de interactie die plaatsvinden tussen de individuele duwen."
+    },
+    {
+      "name": "nl_nl-3",
+      "lang": "nl",
+      "ms": 9390,
+      "errors": 7,
+      "words": 21,
+      "text": "Vanaf boek jauw 2005 financieerde het congels het initiatief tegen obsceniteit en verklaarde dat de FBI 10 agenten moet inzetten op volwassenen pornografie."
+    },
+    {
+      "name": "nl_nl-4",
+      "lang": "nl",
+      "ms": 9176,
+      "errors": 9,
+      "words": 21,
+      "text": "Destem in de stress, desto positieve de aanwezige levenskracht.\n Iede mens is in staat de vredenheid en totale rust te bereiken."
+    }
+  ],
+  "wer": {
+    "en": 11.9,
+    "nl": 24.2
+  },
+  "gpu": {
+    "gpuSeconds": 0,
+    "samples": 533
+  },
+  "backendLog": [
+    "load_backend: loaded CPU backend from …/ggml-cpu-haswell.dll",
+    "whisper_backend_init_gpu: device 0: CPU (type: 0)",
+    "whisper_backend_init_gpu: no GPU found",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 0 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | "
+  ]
+}

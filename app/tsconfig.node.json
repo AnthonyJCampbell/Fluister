@@ -1,0 +1,23 @@
+{
+  // Everything that is not core source: platform, engines, desktop (main, preload, renderer),
+  // every test file, test-support, e2e and the tool configs.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": [
+    "packages/platform/src/**/*.ts",
+    "packages/engines/src/**/*.ts",
+    "packages/desktop/src/**/*.ts",
+    "packages/desktop/src/**/*.tsx",
+    "packages/*/src/**/*.test.ts",
+    "packages/*/src/**/*.test.tsx",
+    "packages/*/src/**/*.e2e.ts",
+    "test-support/**/*.ts",
+    "e2e/**/*.ts",
+    "eslint-rules/**/*.ts",
+    "*.config.ts"
+  ],
+  "exclude": ["test-support/lint-fixtures/**"]
+}

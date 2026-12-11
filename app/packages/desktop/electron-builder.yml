@@ -1,0 +1,53 @@
+# Packaging (SPEC §3.6, §3.7, §9). `npm run build:dir` = electron-builder --dir: the must-have demo build.
+# Later: S15 adds the engine, speech host natives and built-in models (extraResources from the dev cache);
+# S21 adds the NSIS installer.
+appId: com.fluister.desktop # SPEC §3.6: never change
+productName: Fluister
+executableName: Fluister
+copyright: Fluister
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - package.json
+  - dist/**
+  - assets/**
+  # Test-only and dev-only pages never ship (security probe; S10's gallery).
+  - '!dist/renderer/probe/**'
+  - '!dist/renderer/assets/probe-*'
+  - '!dist/renderer/gallery/**'
+  - '!dist/renderer/assets/gallery-*'
+
+asar: true
+# Native modules load from outside the asar (SPEC §9); their DLLs sit next to them.
+asarUnpack:
+  - '**/*.node'
+  - '**/*.dll'
+
+# Prebuilt N-API binaries only: never compile on install or package (SPEC §3.1).
+npmRebuild: false
+nodeGypRebuild: false
+buildDependenciesFromSource: false
+
+# SPEC §3.7. Checked on the packaged exe by e2e/packaged/fuses.packaged.test.ts.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  grantFileProtocolExtraPrivileges: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+
+win:
+  target: dir
+  # Unsigned for now (SPEC §9: Smart App Control reads as off on the demo laptop).
+  signAndEditExecutable: true
+
+mac:
+  target: dir
+  category: public.app-category.productivity
+
+linux:
+  target: dir
