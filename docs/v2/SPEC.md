@@ -16,8 +16,8 @@ How agents work: [AGENTS.md](AGENTS.md). Decisions log: [DECISIONS.md](DECISIONS
 
 ## 1. Product
 
-Press a global shortcut, speak, press it again: the text appears where the cursor was. (Holding the shortcut
-while speaking is an optional second mode.)
+Press a global shortcut, speak, press it again: the text appears where the cursor was. (v2.0 is toggle only; holding
+the shortcut while speaking is not offered, D24.)
 Speech recognition runs on the user's own machine. English and Dutch are first-class.
 
 - **Transcription goal:** the fastest and most accurate transcription this laptop can do. Engines and models
@@ -43,8 +43,10 @@ Each rule has a test (§8.4, §8.5). A pull request that weakens one is rejected
    stdout/stderr. Paths are logged with the home folder replaced by `~`. Errors are logged as code, name and
    stack frames; the message only for our own fixed-text errors (never parser errors, file errors or engine stderr).
 2. **Clipboard.** Read the clipboard only inside the paste operation (§4.7), to snapshot and restore it.
-   The snapshot lives in main-process memory only and is never written anywhere. No clipboard history.
-   Every clipboard write Fluister makes excludes itself from Windows clipboard history and cloud clipboard (§4.7).
+   The snapshot lives in main-process memory only and is never written anywhere. Fluister keeps no clipboard
+   history of its own. Every clipboard write Fluister makes excludes itself from cloud clipboard. Whether a write
+   of dictated text may appear in the local Windows clipboard history (Win+V) follows `paste.clipboardHistory`
+   (default on); the write that restores the user's previous content never does (§4.7).
 3. **Audio.** Audio stays in memory: main keeps the frames of the current dictation only and drops them on every
    outcome (success, empty, error, timeout, cancel). Audio touches the disk only if an engine mode needs a file
    (the whisper-cli fallback): then in the dictation's own folder (§3.6), deleted in a `finally`; on start-up
@@ -126,7 +128,7 @@ type Language = 'en' | 'nl' | 'auto';
 type HotkeyId = 'dictate' | 'cancel' | 'pasteLast' | 'cycleLanguage';
 type PasteMethod = 'clipboard' | 'shiftInsert' | 'type' | 'copyOnly';
 interface ForegroundTarget { handle: string; elevated: boolean | 'unknown' }   // opaque; never logged
-interface PasteOptions { method: PasteMethod; restoreDelayMs: number; expectedTarget: ForegroundTarget | null }
+interface PasteOptions { method: PasteMethod; restoreDelayMs: number; expectedTarget: ForegroundTarget | null; clipboardHistory?: boolean }  // default true
 type PasteError = 'target_changed' | 'target_elevated' | 'no_target' | 'session_locked'
                 | 'modifiers_held' | 'inject_failed' | 'unsupported';
 type PermissionKind = 'microphone' | 'accessibility' | 'inputMonitoring';
@@ -146,7 +148,7 @@ interface Platform {
   paste: {
     methods(): PasteMethod[];
     deliver(text: string, options: PasteOptions): Promise<Result<void, PasteError>>;
-    copy(text: string): Promise<Result<void, 'clipboard_busy'>>;
+    copy(text: string, options?: { clipboardHistory: boolean }): Promise<Result<void, 'clipboard_busy'>>;
   };
   permissions: {
     status(kind: PermissionKind): Promise<PermissionStatus>;
@@ -220,6 +222,8 @@ type ErrorCode = MessageCode | EngineError | PasteError | 'clipboard_busy' | 'st
 
 **Rules that go with the contracts**
 
+- Hold mode is not part of v2.0 (D24): the Windows Platform reports `keyUp: false`. Everything below that
+  mentions hold applies only to a platform that reports `keyUp: true`.
 - A registered shortcut is *consumed*: the focused app never receives it. If `capabilities().keyUp` is
   false, hold mode is unavailable and the UI offers toggle only.
 - `paste.deliver` decides copy-or-paste itself (§4.7) and returns an error instead of pasting when it is
@@ -371,10 +375,10 @@ when the state is recording or transcribing; no transcript text ever reaches the
   when any of its keys is released. Repeated key-downs while held (auto-repeat) are dropped. Fallback if S1b fails:
   uiohook-napi, reporting combo matches only, never key codes.
 - **Modes:** *toggle* (default): press to start, press again to stop; a second press within 250 ms is key
-  bounce and ignored; Esc cancels. *hold* (optional): record while the shortcut is held. The tap rule applies in
+  bounce and ignored; Esc cancels. *hold* (not in v2.0, D24): record while the shortcut is held. The tap rule applies in
   hold mode only: a hold shorter than the tap threshold (setting 150–1000 ms, default 300) is discarded with the
-  hint. Capture starts at key-down, so no speech is lost. Hold mode depends on key-up detection; if S1b shows it
-  is unreliable, hold mode ships later and the setting is hidden.
+  hint. Capture starts as soon as the microphone is open; the start cue (§5.6)
+  plays on the first audio frame and tells the user when to speak.
 - **Esc during hold:** with Ctrl+Shift held, Esc becomes Ctrl+Shift+Esc (Task Manager), so cancel while holding
   is not offered with that combo; Esc works after release. In toggle mode no keys are held, so Esc always works.
 - A failed registration at start-up keeps the app running, shows `hotkey_in_use` and opens Settings › General.
@@ -388,6 +392,11 @@ when the state is recording or transcribing; no transcript text ever reaches the
   an AudioWorklet loaded from `app://` converts to 16-bit PCM.
 - The renderer posts PCM frames (16 kHz, mono, 16-bit) about every 100 ms to main, which passes them to the
   transcriber (§4.4.2) and keeps them in memory for the current dictation only.
+- Between dictations the `AudioContext` and its worklet stay running **without** a microphone stream, so that
+  only opening the microphone remains at key-down (S1b measured 0.8 to 3.8 s to the first frame when the context
+  is suspended and resumed, and 150 to 460 ms for `getUserMedia` alone). The tracks still stop after every
+  dictation (§2.3). S14 gets the microphone start as low as it can and measures the parts separately; it may
+  open the microphone natively instead of through `getUserMedia` if that is what it takes (D23).
 - Levels: peak dBFS per frame, at most 30 per second, for the overlay waveform and the Microphone page meter.
 - Device choice: by stored id, then by stored label, then the system default with notice `mic_fallback`.
 - Maximum length 10 minutes (§4.1).
@@ -525,8 +534,9 @@ Applied to the engine's segments, in this order. Every rule has its own test tab
 3. Wait until no modifier key is physically down, at most 1 s; still down → `modifiers_held`.
 4. **clipboard / shiftInsert:** snapshot the clipboard (text/plain, text/html, text/rtf, image/png,
    text/uri-list, raw `Preferred DropEffect`); skip the snapshot if it exceeds 20 MB (the `delivery` log event then has `restore: skipped_large`).
-   Write the text in one atomic write together with `ExcludeClipboardContentFromMonitorProcessing`,
-   `CanIncludeInClipboardHistory` = DWORD 0 and `CanUploadToCloudClipboard` = DWORD 0, using Electron's raw
+   Write the text in one atomic write together with the opt-out formats: with `paste.clipboardHistory` on, only
+   `CanUploadToCloudClipboard` = DWORD 0; with it off, also `ExcludeClipboardContentFromMonitorProcessing` and
+   `CanIncludeInClipboardHistory` = DWORD 0. All of them are written using Electron's raw
    format names `electron application/osclipboard;format="…"` (Electron 44+ async clipboard API, main process only:
    `clipboard.write([new ClipboardItem({ … })])` with the DWORD values as `Blob`; verified by S1b). Remember `GetClipboardSequenceNumber`. Send Ctrl+V (or Shift+Insert) with `SendInput`.
    After `restoreDelayMs`, restore the snapshot in one atomic write that also carries the three opt-out
@@ -536,7 +546,7 @@ Applied to the engine's segments, in this order. Every rule has its own test tab
    that a line break is sent as Enter.
 6. `SendInput` cannot report whether the target accepted the keys. The UI therefore says "Done", never "Pasted".
 
-`copy(text)` writes the text with the three opt-out formats and nothing else. The tray item
+`copy(text)` writes the text with the same opt-out formats as a delivery, and nothing else. The tray item
 "Copy last dictation" uses it. The last dictation is kept in main-process memory until quit, even with history off.
 
 ### 4.8 History (`core/src/history`)
@@ -587,6 +597,7 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 | `text.spokenPunctuation` | false | |
 | `paste.method` | `clipboard` | clipboard, shiftInsert, type, copyOnly |
 | `paste.restoreDelayMs` | 500 | 100–2000 |
+| `paste.clipboardHistory` | true | keep dictations in the local Windows clipboard history (Win+V); never the cloud |
 | `history.limit` | 100 | 0, 100, 500 |
 | `overlay.position` | `bottomCenter` | bottomCenter, nearPointer, off |
 | `sounds` | true | |
@@ -645,7 +656,7 @@ moves to it on navigation.
 | General | shortcut (keycaps + Change), mode, tap threshold (hold only), launch at sign-in, sounds, overlay position | capturing, `hotkey_in_use` inline, `hotkey_invalid` inline |
 | Speech | language, auto fallback, quality (whisper only), transcribe while speaking, current model (link to Models) | |
 | Microphone | device list, live level meter, silence filtering (VAD) | no microphone, permission denied (button to privacy settings) |
-| Text | formatting, spoken commands, spoken punctuation, trailing space; paste method and delay from S23 | |
+| Text | formatting, spoken commands, spoken punctuation, trailing space, keep in clipboard history; paste method and delay from S23 | |
 | Models (S20) | catalogue with size, labels, Download / Cancel / Delete / Use | not downloaded, downloading (% + MB + Cancel), verifying, ready, active, failed + Retry, disk full |
 | History (S22) | search, list, copy, delete, Clear all | empty ("No dictations yet. Press {shortcut} and speak."), no results, turned off, unavailable |
 | About | version + commit, licences, open log folder | |
@@ -655,7 +666,7 @@ errors `role="alert"`. An error that needs a setting opens the matching page.
 
 ### 5.5 Welcome window (S19)
 
-Shown on first run: language (English / Nederlands / Auto), the shortcut as keycaps with the mode choice (press to start and stop: default; or hold while speaking)
+Shown on first run: language (English / Nederlands / Auto), the shortcut as keycaps (press to start and stop)
 and Change, a practice text box ("Try it here"), "Start Fluister when I sign in" (ticked), Done.
 Done sets `firstRunDone`. Dictating into the practice box uses the normal pipeline.
 
@@ -734,7 +745,7 @@ waitModifiersMs; restore = restored, skipped_changed, skipped_large or none), `d
 | 60 s dictation with pauses, live segmentation on | ≤ 2.0 s median after release |
 | 10 min dictation | the engine keeps up while speaking; ≤ 3 s after release |
 | other models | measured and shown on the Models page; "slow" above 3 s for a 5 s dictation |
-| key-down → first audio frame | ≤ 200 ms |
+| key-down → first audio frame | goal ≤ 200 ms; ≤ 400 ms only if S14 shows that this is the floor (D23) |
 | key release → overlay shows "Writing…" | ≤ 100 ms |
 | first dictation after app start | ≤ warm time + 2 s |
 | idle CPU (5 minutes) | ≤ 0.5 % |
@@ -817,7 +828,7 @@ Engine tests compare word error rate against the manifest; most engine-adjacent 
 - Downloader: a local test server (`127.0.0.1:0`) with routes ok, slow, drop, wrong hash, 404, http redirect,
   no content-length. Progress only increases and ends at 1; the final file appears only after the hash check.
 - Delivery: every branch of §4.7 with fake Win32 ports; `type` and `copyOnly` read the clipboard zero times;
-  every write carries the three opt-out formats.
+  every write carries the opt-out formats §4.7 requires for the `paste.clipboardHistory` value, with both values tested.
 
 ### 8.5 Privacy test (e2e, required)
 
