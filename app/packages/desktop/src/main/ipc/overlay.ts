@@ -1,5 +1,5 @@
-// IPC handlers for the `overlay` domain (SPEC §3.3). Stub from S3: S17 supplies the implementation; until then every invoke
-// channel answers IpcRefused('not_built') and every send channel is dropped.
+// IPC handlers for the `overlay` domain (SPEC §3.3). The pill sends one message ("I am listening"); the view and the
+// level are events that main sends with emit().
 import { overlayChannels } from '../../shared/ipc/overlay';
 import {
   type DomainImpl,

@@ -7,14 +7,22 @@ import { event, none, send } from './channel';
 export const messageCode = z.enum(Object.keys(messages) as [keyof typeof messages, ...(keyof typeof messages)[]]);
 const params = z.record(z.string().max(32), z.union([z.string().max(200), z.number()]));
 
+/** A message shown under recording or writing while the dictation goes on (mic_fallback, cap_warning, busy …). */
+const notice = z.strictObject({ code: messageCode, params: params.optional() });
+
 export const overlayView = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('hidden') }),
   z.strictObject({
     kind: z.literal('recording'),
     elapsedMs: z.number().nonnegative(),
     language: z.enum(['en', 'nl', 'auto']),
+    notice: notice.optional(),
   }),
-  z.strictObject({ kind: z.literal('writing'), percent: z.number().min(0).max(100).nullable() }),
+  z.strictObject({
+    kind: z.literal('writing'),
+    percent: z.number().min(0).max(100).nullable(),
+    notice: notice.optional(),
+  }),
   z.strictObject({ kind: z.literal('message'), code: messageCode, params: params.optional() }),
 ]);
 export type OverlayView = z.infer<typeof overlayView>;
