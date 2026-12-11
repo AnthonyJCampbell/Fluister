@@ -265,7 +265,7 @@ the packaged test.
 | settings | settings pages | created on first open, closing hides it |
 | welcome | first run | created only while `firstRunDone` is false |
 | gallery | UI component gallery | dev builds only |
-| speech host | VAD and Parakeet (sherpa-onnx), warm | Electron `utilityProcess`, restarted if it crashes (§4.4.4) |
+| speech host | Parakeet (sherpa-onnx), warm; the VAD runs in main (D29) | Electron `utilityProcess`, restarted if it crashes (§4.4.4) |
 | whisper-server (or whisper-cli) | whisper engine, warm | child process, never `detached` (§4.4.3) |
 
 Every window is created through the registry in `main/windows.ts` (S2), which applies §3.7; security tests
@@ -437,8 +437,9 @@ works offline.
 #### 4.4.2 Pipeline (`core/src/transcribe`, the same for every engine)
 
 1. **Audio stays in memory** (rule §2.3): the recorder streams 16 kHz mono 16-bit frames to main (§4.3).
-2. **Voice activity detection** runs on the frames as they arrive: Silero VAD through sherpa-onnx, in the speech
-   host (§3.5), shared by both engines. Speech regions are padded by 200 ms on each side.
+2. **Voice activity detection** runs on the frames as they arrive: Silero VAD through sherpa-onnx, in the main
+   process (D29: the `VadStream` contract is synchronous, so it cannot sit behind a process boundary), shared by both
+   engines. Speech regions are padded by 200 ms on each side.
 3. **Segmentation, always.** Every recording reaches the engine in segments, never in one piece: each time a pause
    of at least 500 ms follows at least 3 s of speech (both TBD(S1a)), the speech since the last cut becomes a
    segment. A segment never exceeds 28 s: with no pause by then, cut at the quietest 100 ms of its last 3 s.
@@ -490,8 +491,17 @@ works offline.
 
 #### 4.4.4 Parakeet and VAD (`engines/src/parakeet`, `engines/src/vad`)
 
-- Both run in the **speech host**: an Electron `utilityProcess` with sherpa-onnx-node (prebuilt win-x64), so a
+- Parakeet runs in the **speech host**: an Electron `utilityProcess` with sherpa-onnx-node (prebuilt win-x64), so a
   native crash cannot take the app down. PCM frames arrive over a MessagePort; nothing touches the disk.
+- The VAD runs in the **main process** (D29), through the same sherpa-onnx-node module. A native crash there would
+  take the app down, and sherpa prints the model's full path to stderr when it cannot read a model, so:
+  - before sherpa opens the VAD model, main checks the file against its catalogue SHA-256 (§4.9). A missing or
+    mismatching file gives `model_invalid`, the self-test fails (`engine_failed`), and sherpa never sees the file;
+  - every exception from the VAD (`createStream`, `push`, `flush`) is caught. It is logged as an `error` event, the
+    dictation ends with `transcribe_failed`, and the app keeps running;
+  - the PM opens a `problem` issue the first time a VAD error, or an unexplained end of the main process, shows up
+    in a test or in use. That is the signal to revisit D29: make `VadStream` asynchronous and move the VAD into the
+    speech host.
 - Parakeet model: TDT 0.6B v3 int8 (encoder, decoder, joiner, tokens). VAD model: Silero (`silero_vad.onnx`).
   Sources on Hugging Face: `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` at
   `ed5d745623472f97cfc2e6c2916ee248798fc5a8` and `csukuangfj/vad` (`silero_vad.onnx`) at
