@@ -20,7 +20,10 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 2; i++) await new Promise<void>((resolve) => setImmediate(resolve));
 }
 
-async function start(over: Partial<AppDeps> & { accessibility?: () => boolean } = {}, arrange?: (s: FakeSettingsStore) => void) {
+async function start(
+  over: Partial<AppDeps> & { accessibility?: () => boolean } = {},
+  arrange?: (s: FakeSettingsStore) => void,
+) {
   const clock = new FakeClock(0);
   const platform = createFakePlatform();
   const recorder = new FakeRecorder(clock);

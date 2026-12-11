@@ -25,27 +25,25 @@ afterEach(async () => {
 /** A sherpa module whose Vad constructor records that sherpa saw the model. */
 function spySherpa() {
   const seen: string[] = [];
-  const load = vi.fn(
-    (): SherpaVadModule => ({
-      Vad: class {
-        constructor(config: { sileroVad: { model: string } }) {
-          seen.push(config.sileroVad.model);
-        }
-        acceptWaveform() {}
-        isEmpty() {
-          return true;
-        }
-        isDetected() {
-          return false;
-        }
-        front() {
-          return { start: 0, samples: new Float32Array(0) };
-        }
-        pop() {}
-        flush() {}
-      } as unknown as SherpaVadModule['Vad'],
-    }),
-  );
+  const load = vi.fn((): SherpaVadModule => ({
+    Vad: class {
+      constructor(config: { sileroVad: { model: string } }) {
+        seen.push(config.sileroVad.model);
+      }
+      acceptWaveform() {}
+      isEmpty() {
+        return true;
+      }
+      isDetected() {
+        return false;
+      }
+      front() {
+        return { start: 0, samples: new Float32Array(0) };
+      }
+      pop() {}
+      flush() {}
+    } as unknown as SherpaVadModule['Vad'],
+  }));
   return { load, seen };
 }
 
@@ -190,7 +188,10 @@ describe('createVadWatch: VAD exceptions end the dictation with crashed (→ tra
     expect(await t.finish(new AbortController().signal)).toEqual({ ok: false, error: 'crashed' });
     fail = false;
     t.begin('d2', { language: 'en', quality: 'fast', live: true });
-    expect(await t.finish(new AbortController().signal)).toEqual({ ok: true, value: { text: 'hello', language: 'en' } });
+    expect(await t.finish(new AbortController().signal)).toEqual({
+      ok: true,
+      value: { text: 'hello', language: 'en' },
+    });
   });
 
   it('a finish that throws is caught too, and becomes crashed', async () => {

@@ -1,17 +1,28 @@
-// Test hook (SPEC §3.4): in test mode main.ts starts the app on fakes and exposes globalThis.__fluisterTest, which
-// Playwright reaches with electronApp.evaluate. Never started when packaged (isTestMode is false there).
-// Time in test mode comes from a FakeClock: nothing timed happens until a test calls advanceClock(ms).
+// Test hook (SPEC §3.4): in test mode main.ts starts the app on the fakes (platform, engine, VAD, recorder, clock) and
+// exposes globalThis.__fluisterTest, which Playwright reaches with electronApp.evaluate. Never started when packaged
+// (isTestMode is false there; e2e/packaged/testhook.packaged.test.ts checks the log).
+// Real in test mode: the settings and history files (in the test root, history encrypted with safeStorage), the
+// logger, the tray and the overlay window, which is created on first use so the app starts with no window.
+// Time comes from a FakeClock: nothing timed happens until a test calls advanceClock(ms).
 import { randomUUID } from 'node:crypto';
-import { homedir } from 'node:os';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import type { EngineError, InstalledModel } from '@fluister/core/contracts/engine';
-import { FakeClock, FakeHistoryStore, FakeRecorder, FakeSettingsStore } from '@fluister/core/contracts/fakes/index';
-import type { ForegroundTarget, HotkeyId } from '@fluister/core/contracts/types';
+import type { MessageCode } from '@fluister/core/contracts/errors';
+import { FakeClock, FakeRecorder } from '@fluister/core/contracts/fakes/index';
+import type { Vad, VadStream } from '@fluister/core/contracts/ports';
+import type { ForegroundTarget, HotkeyId, Language } from '@fluister/core/contracts/types';
 import type { DictationState } from '@fluister/core/dictation/index';
-import { createLogger } from '@fluister/core/log/index';
+import { FileHistoryStore, HISTORY_FILE } from '@fluister/core/history/store';
+import type { FlushableLogger } from '@fluister/core/log/index';
+import { FileSettingsStore } from '@fluister/core/settings/store';
 import { FakeSpeechEngine, FakeVad } from '@fluister/engines/fake/index';
 import { createFakePlatform } from '@fluister/platform/fake/index';
-import { createLogSink } from './adapters/log-sink';
-import { createApp, type FluisterApp, type OverlayView } from './app';
+import type { Crypto } from '@fluister/core/contracts/ports';
+import { createOverlayModel } from '../overlay/model';
+import type { OverlayView } from '../shared/ipc/overlay';
+import { NodeFileStore } from './adapters/fs';
+import { createApp, type AppStatus, type CueName, type FluisterApp, type OverlayPort } from './app';
 
 export const TEST_HOOK_KEY = '__fluisterTest';
 
@@ -19,6 +30,10 @@ export const TEST_HOOK_KEY = '__fluisterTest';
 const SPEAKING_AMPLITUDE = 10_000;
 /** advanceClock moves time in steps of this size and lets promises settle between steps. */
 const CLOCK_STEP_MS = 100;
+/** The model id the fake engine "has installed". */
+export const TEST_MODEL_ID = 'parakeet-tdt-0.6b-v3-int8';
+
+export type VadFailure = 'create' | 'push' | 'flush' | null;
 
 export interface FluisterTestHook {
   // ---- §3.4 ----
@@ -38,25 +53,91 @@ export interface FluisterTestHook {
   advanceClock(ms: number): Promise<void>;
   /** true: the microphone hears speech (a tone); false: it delivers silent frames. */
   setMicSpeaking(on: boolean): void;
-  /** Every view the stub overlay was asked to show, in order. */
+  /** Every view the overlay was asked to show, in order (S17's overlay model). */
   overlayViews(): OverlayView[];
   /** How many times the engine was asked to transcribe, and in which machine state each call started. */
   engineCalls(): DictationState[];
+  // ---- S16 additions ----
+  /** Makes the VAD throw in the given call from now on (null: healthy again). */
+  setVadFailure(where: VadFailure): void;
+  /** The paste's key injection fails, so the machine copies instead (§4.1 deliver error). */
+  setPasteFails(on: boolean): void;
+  /** The clipboard is busy: copies fail. */
+  setClipboardBusy(on: boolean): void;
+  /** Pretends a screen reader is running (§5.6). */
+  setAccessibility(on: boolean): void;
+  cues(): CueName[];
+  notifications(): MessageCode[];
+  status(): AppStatus;
+  trayItems(): { id: string; label: string; enabled: boolean }[];
+  copyLast(): Promise<void>;
+  setLanguage(language: Language): Promise<void>;
+  /** Writes garbage over the history file and loads it again (§8.5 "corrupt history"). */
+  corruptHistory(): Promise<void>;
+  historyCount(): number;
+  setHistoryLimit(limit: 0 | 100 | 500): Promise<void>;
+  /** How many times a second instance was started (§3.6: it opens Settings and exits). */
+  secondInstances(): number;
+  /** Pid of the speech host started with FLUISTER_TEST_SPEECH_HOST=1, or null. */
+  speechHostPid(): number | null;
+  /** Electron's overlay window was created (it is created on first use). */
+  overlayWindowCreated(): boolean;
 }
 
 export interface TestAppOptions {
-  logsDir: string;
+  logger: FlushableLogger;
+  /** Root of the settings and history FileStore (`<userData>/v2` in the test root). */
+  userDataV2: string;
+  crypto: Crypto;
+  env: Readonly<Record<string, string | undefined>>;
+  /** Creates the real overlay window; called on first use. */
+  createOverlay(): OverlayPort;
+  onStatus(status: AppStatus): void;
+  trayItems(): { id: string; label: string; enabled: boolean }[];
+  secondInstances(): number;
+  speechHostPid(): number | null;
+}
+
+export interface TestApp {
+  app: FluisterApp;
+  clock: FakeClock;
+}
+
+/** A VAD that fails where the hook says, wrapping the fake. */
+function failingVad(inner: Vad, failure: () => VadFailure): Vad {
+  const boom = () => new Error('test VAD failure');
+  return {
+    async createStream(): Promise<VadStream> {
+      if (failure() === 'create') throw boom();
+      const s = await inner.createStream();
+      return {
+        push: (samples) => {
+          if (failure() === 'push') throw boom();
+          return s.push(samples);
+        },
+        flush: () => {
+          if (failure() === 'flush') throw boom();
+          return s.flush();
+        },
+        dispose: () => s.dispose(),
+      };
+    },
+  };
 }
 
 /** Builds the fakes, starts createApp on them and installs the hook. Resolves once the hook is in place. */
-export async function startTestApp(options: TestAppOptions): Promise<FluisterApp> {
+export async function startTestApp(options: TestAppOptions): Promise<TestApp> {
   const clock = new FakeClock(Date.now());
   const platform = createFakePlatform();
   const recorder = new FakeRecorder(clock);
   const engine = new FakeSpeechEngine();
-  const logger = createLogger({ sink: createLogSink(options.logsDir), homeDir: homedir() });
+  const { logger } = options;
   const views: OverlayView[] = [];
   const engineStates: DictationState[] = [];
+  const cues: CueName[] = [];
+  const notes: MessageCode[] = [];
+  let vadFailure: VadFailure = null;
+  let accessibility = false;
   let app: FluisterApp | null = null;
 
   // Record the machine state at each engine call, to prove live segments run while still recording.
@@ -66,19 +147,51 @@ export async function startTestApp(options: TestAppOptions): Promise<FluisterApp
     return transcribe(audio, opts, signal);
   };
 
+  // S17's overlay model records every view; the real window follows, created on first use.
+  const mirror = createOverlayModel(clock, (view) => views.push(view));
+  let real: OverlayPort | null = null;
+  const window = (): OverlayPort => (real ??= options.createOverlay());
+  const overlay: OverlayPort = {
+    begin() {
+      mirror.begin();
+      window().begin?.();
+    },
+    show(view, showMs) {
+      mirror.show(view, showMs);
+      window().show(view, showMs);
+    },
+    idle() {
+      mirror.idle();
+      real?.idle?.();
+    },
+    level(db) {
+      real?.level?.(db);
+    },
+  };
+
+  const files = new NodeFileStore(options.userDataV2);
+  const settings = new FileSettingsStore(files, clock);
+  const history = new FileHistoryStore(files, options.crypto);
+  const noModel = options.env['FLUISTER_TEST_NO_MODEL'] === '1';
+
   app = await createApp({
     platform,
     engine,
-    vad: new FakeVad(),
+    vad: failingVad(new FakeVad(), () => vadFailure),
     recorder,
     clock,
     logger,
-    settings: new FakeSettingsStore(),
-    history: new FakeHistoryStore(),
-    overlay: { show: (view) => views.push(view) },
-    findModel: async (id): Promise<InstalledModel> => ({ id, engine: 'whisper', files: [], builtIn: true }),
+    settings,
+    history,
+    overlay,
+    findModel: async (id): Promise<InstalledModel | null> =>
+      noModel ? null : { id, engine: 'parakeet', files: [], builtIn: true },
     measuredRtf: () => null,
     newId: () => randomUUID(),
+    playCue: (cue) => cues.push(cue),
+    accessibility: () => accessibility,
+    notify: (code) => notes.push(code),
+    onStatus: options.onStatus,
   });
   const running = app;
 
@@ -106,9 +219,39 @@ export async function startTestApp(options: TestAppOptions): Promise<FluisterApp
     },
     overlayViews: () => structuredClone(views),
     engineCalls: () => [...engineStates],
+    setVadFailure(where) {
+      vadFailure = where;
+    },
+    setPasteFails(on) {
+      platform.control.injectFails = on;
+    },
+    setClipboardBusy(on) {
+      platform.control.clipboardBusy = on;
+    },
+    setAccessibility(on) {
+      accessibility = on;
+    },
+    cues: () => [...cues],
+    notifications: () => [...notes],
+    status: () => running.status(),
+    trayItems: () => options.trayItems(),
+    copyLast: () => running.copyLast(),
+    setLanguage: (language) => running.setLanguage(language),
+    async corruptHistory() {
+      await writeFile(path.join(options.userDataV2, HISTORY_FILE), 'not an encrypted history file');
+      await history.load();
+    },
+    historyCount: () => history.list().length,
+    async setHistoryLimit(limit) {
+      await settings.update({ history: { limit } });
+      await history.setLimit(limit);
+    },
+    secondInstances: () => options.secondInstances(),
+    speechHostPid: () => options.speechHostPid(),
+    overlayWindowCreated: () => real !== null,
   };
   Object.defineProperty(globalThis, TEST_HOOK_KEY, { value: hook, enumerable: false });
-  return running;
+  return { app: running, clock };
 }
 
 /** Lets queued promise continuations and I/O callbacks run (two macrotask turns). */

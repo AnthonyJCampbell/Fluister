@@ -1,12 +1,28 @@
-// Fluister main process entry. S2: the shell (security baseline, protocol, single instance, placeholder tray).
-// S16 replaces the body with createApp(deps) from app.ts (SPEC §3.4) and the real tray (§5.3).
+// Fluister main process entry (SPEC §3.4, §4.11). Before ready: privileged scheme, sandbox, hardening, window kinds,
+// test-mode paths, single-instance lock. After ready, in the order of §4.11: empty the audio folder → settings →
+// engine self-test → shortcuts (all three inside createApp) → tray. The Welcome window is S19's.
+// Normal runs get the real parts (lifecycle/real-app.ts); test mode (FLUISTER_TEST=1, never packaged) the fakes and
+// the test hook (test-hook.ts).
+import { homedir } from 'node:os';
 import path from 'node:path';
-import { app, type BrowserWindow, Menu, type NativeImage, nativeImage, session, Tray } from 'electron';
+import type { Language } from '@fluister/core/contracts/types';
+import { createLogger, type FlushableLogger } from '@fluister/core/log/index';
+import { app, type BrowserWindow, Menu, powerMonitor, safeStorage, session, shell } from 'electron';
+import { createLogSink } from './adapters/log-sink';
+import { SafeStorageCrypto } from './adapters/crypto';
+import type { AppStatus, FluisterApp } from './app';
 import { GALLERY_KIND, registerGalleryWindow } from './gallery-window';
+import { purgeAudioFolder } from './lifecycle/audio-folder';
+import { fluisterPaths } from './lifecycle/paths';
+import { startRealApp } from './lifecycle/real-app';
+import { createOverlay, registerOverlayWindow } from './overlay-window';
 import { installAppProtocol, registerAppScheme } from './protocol';
+import { registerRecorderWindow } from './recorder-window';
 import { hardenWebContents, installSessionSecurity } from './security';
-import { startTestApp } from './test-hook';
+import { createSpeechHost, forkSpeechHost, speechHostWorkerPath } from './speech-host';
+import { startTestApp, TEST_MODEL_ID } from './test-hook';
 import { isTestMode, PROBE_WINDOW, SHELL_HOOK_KEY, testPaths, type ShellTestHook } from './test-mode';
+import { createTray, type AppTray } from './tray/tray';
 import {
   appliedWebPreferences,
   createWindow,
@@ -17,10 +33,11 @@ import {
 } from './windows';
 
 const APP_USER_MODEL_ID = 'com.fluister.desktop'; // SPEC §3.6: never change
-const TRAY_TOOLTIP = 'Fluister';
-const TRAY_QUIT = 'Quit Fluister';
+/** Quit waits this long for the dictation, engine and logs before it exits anyway. */
+const QUIT_TIMEOUT_MS = 5_000;
 
 const testMode = isTestMode(process.env, app.isPackaged);
+let testRoot: string | null = null;
 
 // Before ready: privileged scheme, sandbox for every renderer, hardening for every webContents ever created.
 registerAppScheme();
@@ -29,6 +46,8 @@ app.on('web-contents-created', (_event, contents) => hardenWebContents(contents)
 
 // S10: the dev-only UI gallery (the registry refuses to create it when packaged).
 if (!app.isPackaged) registerGalleryWindow();
+registerOverlayWindow();
+registerRecorderWindow();
 
 let refused = false;
 if (testMode) {
@@ -39,6 +58,7 @@ if (testMode) {
     refused = true;
     app.exit(2);
   } else {
+    testRoot = paths.root;
     app.setPath('userData', paths.userData);
     app.setPath('sessionData', paths.sessionData);
     app.setPath('logs', paths.logs);
@@ -48,21 +68,43 @@ if (testMode) {
   }
 }
 
+let secondInstances = 0;
+
 if (refused) {
   // app.exit() above ends the process; nothing else may start.
 } else if (!app.requestSingleInstanceLock()) {
-  // SPEC §3.6: a second launch opens Settings (S16/S18) and exits.
+  // SPEC §3.6: a second launch hands over to the first (which opens Settings) and exits.
   app.quit();
 } else {
   app.setAppUserModelId(APP_USER_MODEL_ID);
   // A tray app keeps running when its windows close (SPEC §4.11).
   app.on('window-all-closed', () => undefined);
+  app.on('second-instance', () => {
+    secondInstances += 1;
+    openSettings('general');
+  });
   app.whenReady().then(start, () => app.exit(1));
 }
 
-let tray: Tray | null = null;
+interface Running {
+  app: FluisterApp;
+  installedModels(): Promise<{ id: string; name: string }[]>;
+  dispose(): Promise<void>;
+}
 
-function start(): void {
+let tray: AppTray | null = null;
+let running: Running | null = null;
+let logger: FlushableLogger | null = null;
+let installed: { id: string; name: string }[] = [];
+
+/** The Settings window is S18's; until it exists there is nothing to open. */
+function openSettings(_page: 'models' | 'general'): void {}
+
+function onStatus(_status: AppStatus): void {
+  tray?.refresh();
+}
+
+async function start(): Promise<void> {
   Menu.setApplicationMenu(null);
   const appRoot = app.getAppPath();
   const ctx: WindowContext = {
@@ -73,32 +115,136 @@ function start(): void {
   installAppProtocol(session.defaultSession, path.join(appRoot, 'dist', 'renderer'));
   installSessionSecurity(session.defaultSession, { isPackaged: app.isPackaged, mayCaptureAudio });
 
-  const menuTemplate = [{ label: TRAY_QUIT, click: () => app.quit() }];
-  const trayImage = nativeImage.createFromPath(path.join(appRoot, 'assets', 'tray', 'placeholder.png'));
-  tray = new Tray(trayImage);
-  tray.setToolTip(TRAY_TOOLTIP);
-  tray.setContextMenu(Menu.buildFromTemplate(menuTemplate));
-  app.on('before-quit', () => {
-    tray?.destroy();
-    tray = null;
+  const log = createLogger({ sink: createLogSink(app.getPath('logs')), homeDir: homedir() });
+  logger = log;
+  log.event('app_start', {
+    version: app.getVersion(),
+    commit: null, // the build does not stamp a commit yet (S21 / About)
+    os: process.platform,
+    arch: process.arch,
+    packaged: app.isPackaged,
+    testHook: testMode,
   });
+  installQuit();
+
+  const paths = fluisterPaths({
+    userData: app.getPath('userData'),
+    resourcesPath: process.resourcesPath,
+    isPackaged: app.isPackaged,
+    env: process.env,
+    homeDir: homedir(),
+    testRoot,
+  });
+  await purgeAudioFolder(paths.audioDir);
 
   if (!app.isPackaged && process.env['FLUISTER_GALLERY'] === '1') createWindow(GALLERY_KIND, ctx).show();
 
-  if (testMode) {
-    exposeShellHook(ctx, menuTemplate, trayImage);
-    // S16a: the dictation flow on fakes with the test hook (§3.4). S16 starts createApp with real parts outside tests.
-    startTestApp({ logsDir: app.getPath('logs') }).catch(() => {
-      process.stderr.write('Fluister test app failed to start\n'); // fixed text only (rule §2.1)
-    });
+  try {
+    running = testMode
+      ? await startInTestMode(ctx, log, paths.userDataV2)
+      : await startRealApp({
+          ctx,
+          paths,
+          logger: log,
+          onStatus,
+          openSettings,
+        });
+  } catch (err) {
+    log.error('startup_failed', err);
+    process.stderr.write('Fluister failed to start\n'); // fixed text only (rule §2.1)
   }
+  installed = (await running?.installedModels().catch(() => [])) ?? [];
+
+  tray = createTray({
+    assetsDir: path.join(appRoot, 'assets'),
+    model: () => ({
+      status: running?.app.status() ?? 'error',
+      hasLastDictation: (running?.app.machine.lastDictation() ?? null) !== null,
+      language: running?.app.language() ?? 'en',
+      models: installed,
+      modelId: running?.app.modelId() ?? '',
+    }),
+    actions: {
+      openSettings: () => openSettings('general'),
+      copyLast: () => void running?.app.copyLast(),
+      setLanguage: (l: Language) => void running?.app.setLanguage(l).then(() => tray?.refresh()),
+      setModel: (id) => void running?.app.setModel(id).then(() => tray?.refresh()),
+      openLogFolder: () => void shell.openPath(app.getPath('logs')),
+      quit: () => app.quit(),
+    },
+  });
+
+  powerMonitor.on('suspend', () => running?.app.power('suspend'));
+  powerMonitor.on('resume', () => running?.app.power('resume'));
+  powerMonitor.on('lock-screen', () => running?.app.power('lock-screen'));
+  powerMonitor.on('unlock-screen', () => running?.app.power('unlock-screen'));
+
+  if (testMode) exposeShellHook(ctx);
 }
 
-function exposeShellHook(
-  ctx: WindowContext,
-  menuTemplate: { label: string; click: () => void }[],
-  trayImage: NativeImage,
-): void {
+/** Test mode (§3.4): the fakes, the real file stores in the test root, and the hook. */
+async function startInTestMode(ctx: WindowContext, log: FlushableLogger, userDataV2: string): Promise<Running> {
+  // FLUISTER_TEST_SPEECH_HOST=1 also starts the real speech host (no model), so lifecycle.e2e can see it killed on quit.
+  let hostProcess: ReturnType<typeof forkSpeechHost> | null = null;
+  const host =
+    process.env['FLUISTER_TEST_SPEECH_HOST'] === '1'
+      ? createSpeechHost({
+          workerPath: speechHostWorkerPath(app.getAppPath()),
+          logger: log,
+          spawn: () => (hostProcess = forkSpeechHost({ workerPath: speechHostWorkerPath(app.getAppPath()) })),
+        })
+      : null;
+  host?.start();
+  let overlay: ReturnType<typeof createOverlay> | null = null;
+  const { app: fluister } = await startTestApp({
+    logger: log,
+    userDataV2,
+    crypto: new SafeStorageCrypto(safeStorage),
+    env: process.env,
+    createOverlay: () => (overlay = createOverlay(ctx, { position: () => 'bottomCenter' })),
+    onStatus,
+    trayItems: () =>
+      (tray?.items() ?? []).flatMap((i) =>
+        i.type === 'separator' ? [] : [{ id: i.id, label: i.label ?? '', enabled: i.enabled !== false }],
+      ),
+    secondInstances: () => secondInstances,
+    speechHostPid: () => hostProcess?.pid ?? null,
+  });
+  return {
+    app: fluister,
+    installedModels: async () =>
+      process.env['FLUISTER_TEST_NO_MODEL'] === '1' ? [] : [{ id: TEST_MODEL_ID, name: 'Parakeet TDT 0.6B v3' }],
+    async dispose() {
+      host?.stop();
+      overlay?.dispose();
+    },
+  };
+}
+
+/** §4.11 quit: abort any dictation (its audio goes with it), unregister shortcuts, kill the engine, flush logs. */
+function installQuit(): void {
+  let phase: 'running' | 'quitting' | 'done' = 'running';
+  app.on('before-quit', (event) => {
+    if (phase === 'done') return;
+    event.preventDefault();
+    if (phase === 'quitting') return;
+    phase = 'quitting';
+    const work = (async () => {
+      await running?.app.quit();
+      await running?.dispose();
+      await logger?.flush();
+    })().catch((err: unknown) => logger?.error('internal', err));
+    const timeout = new Promise<void>((resolve) => setTimeout(resolve, QUIT_TIMEOUT_MS));
+    void Promise.race([work, timeout]).finally(() => {
+      tray?.destroy();
+      tray = null;
+      phase = 'done';
+      app.quit();
+    });
+  });
+}
+
+function exposeShellHook(ctx: WindowContext): void {
   const hook: ShellTestHook = {
     windowKinds: () => listWindowKinds(ctx),
     openWindow: (kind) =>
@@ -121,9 +267,19 @@ function exposeShellHook(
       const prefs = appliedWebPreferences(contentsId);
       return prefs ? { ...prefs } : null;
     },
-    trayState: () => ({ alive: tray !== null && !tray.isDestroyed(), imageEmpty: trayImage.isEmpty() }),
-    trayItems: () => menuTemplate.map((item) => item.label),
-    clickTrayItem: (label) => menuTemplate.find((item) => item.label === label)?.click(),
+    trayState: () => ({ alive: tray?.alive() ?? false, imageEmpty: tray?.image().isEmpty() ?? true }),
+    trayItems: () => (tray?.items() ?? []).flatMap((i) => (i.type === 'separator' ? [] : [i.label ?? ''])),
+    clickTrayItem: (label) => {
+      const find = (items: ReturnType<AppTray['items']>): (() => void) | undefined => {
+        for (const i of items) {
+          if (i.label === label && i.click !== undefined) return i.click;
+          const inner = i.submenu === undefined ? undefined : find(i.submenu);
+          if (inner !== undefined) return inner;
+        }
+        return undefined;
+      };
+      find(tray?.items() ?? [])?.();
+    },
   };
   Object.defineProperty(globalThis, SHELL_HOOK_KEY, { value: hook, enumerable: false });
 }

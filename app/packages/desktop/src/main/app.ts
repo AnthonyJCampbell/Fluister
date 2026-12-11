@@ -23,15 +23,18 @@ import { createVadWatch } from './lifecycle/vad-guard';
 
 /** The part of S17's overlay (overlay-window.ts) the app drives. Tests pass createOverlayModel behind it. */
 export interface OverlayPort {
-  /** The machine entered recording. */
-  begin(): void;
+  /** The machine entered recording. Optional for harnesses that only record what is shown. */
+  begin?(): void;
   /** `showMs` applies to messages; null keeps it until the next change. */
   show(view: OverlayRequest, showMs?: number | null): void;
   /** The machine is idle again. */
-  idle(): void;
+  idle?(): void;
   /** Waveform input while recording. */
-  level(peakDbfs: number): void;
+  level?(peakDbfs: number): void;
 }
+
+/** What the overlay shows (S17's IPC type); re-exported for the harnesses that record it. */
+export type { OverlayView } from '../shared/ipc/overlay';
 
 export type CueName = 'start' | 'stop' | 'done' | 'error';
 
@@ -76,6 +79,8 @@ export interface FluisterApp {
   status(): AppStatus;
   /** Copies the last dictation (tray "Copy last dictation", §4.7). */
   copyLast(): Promise<void>;
+  /** The `speech.language` setting. */
+  language(): Language;
   setLanguage(language: Language): Promise<void>;
   setModel(id: string): Promise<void>;
   /** The id of the model the engine has loaded, or the selected one if none is installed. */
@@ -127,7 +132,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
   await deps.history.setLimit(deps.settings.get().history.limit);
 
   /** Assigned once the engine is loaded; messages shown before that have no dictation to look at. */
-  let machine: DictationMachine | undefined;
+  const current: { machine: DictationMachine | null } = { machine: null };
 
   // ---- status (tray) ----
   let status: AppStatus = 'idle';
@@ -156,7 +161,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
       else if (isError) deps.playCue?.('error');
     }
     if ((isError || code === 'copied') && deps.accessibility?.() === true) deps.notify?.(code, params);
-    if (isError && machine?.state() !== 'recording') {
+    if (isError && current.machine?.state() !== 'recording') {
       setStatus('error');
       cancelErrorStatus?.();
       cancelErrorStatus = clock.setTimeout(() => {
@@ -209,7 +214,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
   const transcriber = watch.transcriber(pipeline);
 
   // ---- the machine ----
-  machine = createDictationMachine({
+  const running: DictationMachine = createDictationMachine({
     platform,
     recorder: deps.recorder,
     transcriber,
@@ -221,7 +226,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
     newId: deps.newId,
     emit: (effect) => onEffect(effect),
   });
-  const running: DictationMachine = machine;
+  current.machine = running;
 
   function onEffect(effect: DictationEffect): void {
     switch (effect.type) {
@@ -246,10 +251,10 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
         return;
       case 'state':
         if (effect.state === 'recording') {
-          overlay.begin();
+          overlay.begin?.();
           setStatus('recording');
         } else if (effect.state === 'idle') {
-          overlay.idle();
+          overlay.idle?.();
           setStatus('idle');
         } else {
           setStatus('writing');
@@ -263,11 +268,17 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
     }
   }
 
-  const stopLevels = deps.recorder.onLevel((db) => overlay.level(db));
+  const stopLevels = deps.recorder.onLevel((db) => overlay.level?.(db));
 
   // A model chosen in Settings or the tray: reload the engine (§4.4: warm from start-up until a model change).
+  let historyLimit = deps.settings.get().history.limit;
   const stopSettings = deps.settings.onChange((s) => {
     if (s.speech.model !== modelId) void loadModel(s.speech.model, false);
+    // §4.8: switching the limit trims at once; 0 deletes the file.
+    if (s.history.limit !== historyLimit) {
+      historyLimit = s.history.limit;
+      void deps.history.setLimit(historyLimit);
+    }
   });
 
   // ---- shortcuts ----
@@ -301,6 +312,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
       if (r.ok) message('copied', DICTATION_TIMING.copiedShowMs, undefined, { cue: false });
       else message('copy_failed', DICTATION_TIMING.errorShowMs);
     },
+    language: () => deps.settings.get().speech.language,
     async setLanguage(language) {
       await deps.settings.update({ speech: { language } });
     },
