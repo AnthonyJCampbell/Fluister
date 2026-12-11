@@ -2,8 +2,8 @@
 // for Pause, re-registering on resume. Electron and Win32 are fakes here; hotkeys.local.test.ts uses the real ones.
 import type { KeyCombo } from '@fluister/core/contracts/index';
 import { describe, expect, it, vi } from 'vitest';
-import { repeatTimingFrom, virtualKeyForScan } from '../win32/keyboard';
-import { KEYS, usLayout, type LayoutLookup } from './combo-map';
+import { repeatTimingFrom } from '../win32/keyboard';
+import { usLayout, type LayoutLookup } from './combo-map';
 import { createWindowsHotkeys, type GlobalShortcutLike, type HotkeyWindow, type NativeHotkeyApi } from './index';
 import { DELAY_MARGIN_MS, PERIOD_MARGIN_MS, RepeatFilter } from './repeat-filter';
 
@@ -342,12 +342,6 @@ describe('Windows hotkeys on another keyboard layout', () => {
     expect([...results.values()].every((r) => r.ok)).toBe(true);
     s.fire('Control+Q');
     expect(a.down).toHaveBeenCalledTimes(1);
-  });
-
-  it.runIf(process.platform === 'win32')('asks Windows for the current layout (real MapVirtualKeyExW)', () => {
-    const letters = KEYS.filter((k) => k.code.startsWith('Key')).map((k) => virtualKeyForScan(k.scan!));
-    expect(letters.every((vk) => vk > 0)).toBe(true);
-    expect(new Set(letters).size).toBe(26);
   });
 });
 

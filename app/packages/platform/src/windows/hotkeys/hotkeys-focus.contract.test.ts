@@ -10,7 +10,8 @@ import { createFakePlatform } from '../../fake/index';
 import { createWindowsFocus, type FocusWin32 } from '../focus/index';
 import { createWindowsPermissions } from '../permissions/index';
 import { createWindowsStartup } from '../startup/index';
-import { acceleratorToCombo, usLayout } from './combo-map';
+import { virtualKeyForScan } from '../win32/keyboard';
+import { KEYS, acceleratorToCombo, usLayout } from './combo-map';
 import { createWindowsHotkeys, type GlobalShortcutLike, type HotkeyWindow, type NativeHotkeyApi } from './index';
 
 const onWindows = process.platform === 'win32';
@@ -85,6 +86,14 @@ describe(`Windows Platform: hotkeys and focus (${onWindows ? 'real Win32' : 'fak
 
   it('says toggle only: no key-up, conflicts detected (D24)', () => {
     expect(createWindowsPlatform().hotkeys.capabilities()).toEqual({ keyUp: false, detectsConflicts: true });
+  });
+
+  it('gets a distinct virtual key for every letter key from the keyboard layout', () => {
+    // On Windows this is the real MapVirtualKeyExW with the current layout.
+    const lookup = onWindows ? virtualKeyForScan : usLayout;
+    const letters = KEYS.filter((k) => k.code.startsWith('Key')).map((k) => lookup(k.scan!));
+    expect(letters.every((vk) => vk > 0)).toBe(true);
+    expect(new Set(letters).size).toBe(26);
   });
 
   it('reports the window in front as an opaque decimal handle', async () => {
