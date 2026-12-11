@@ -47,7 +47,37 @@ Agents append only for a TBD they own (AGENTS.md §5).
   exceptions.
 - D19 (2026-12-08, Anthony): the PM keeps a build log of how the project was built, including what went wrong and
   where the method changed. (BUILD_LOG.md)
-- D20 (2026-12-10, Anthony; proposed by the PM in a `spec` PR): an opt-in online engine sends speech segments to
+- D20 (2026-12-08, S1d): Parakeet and Silero VAD come from the sherpa-onnx maintainer's Hugging Face repositories,
+  pinned to a commit (SPEC §4.4.4). Why: official export, and a commit cannot change under us, unlike the
+  `silero_vad.onnx` release asset, which found the same speech in every case tried. (spikes/s1d/REPORT.md)
+- D21 (2026-12-08, S1d): Parakeet is treated as an engine that cannot force or report a language, so the
+  auto-language rerun (SPEC §4.4.2 step 6) does not apply to it. Why: sherpa-onnx 2.0.3 has no such option for this
+  model, and setting one changed nothing.
+- D22 (2026-12-10, Anthony): every recording reaches the engine in segments cut at pauses (28 s cap), also with
+  live segmentation off; "off" only delays transcription until release. With VAD off, only the 28 s rule cuts.
+  Why: S1d measured Parakeet silently dropping a whole sentence from a 47 s recording decoded in one piece
+  (WER 0.196 against 0.01 in segments, PR #39). Anthony's instruction: whatever gives the best experience and the
+  lowest error rate.
+- D23 (2026-12-10, Anthony): the microphone is not left on between dictations. The audio engine stays running
+  without it, and S14 brings the microphone start as low as it can; about 400 ms is acceptable only as a fallback.
+  Why: S1b measured 1.5 to 3.9 s to the first frame, most of it from restarting the audio engine. (SPEC §4.3, §7)
+- D24 (2026-12-10, Anthony): toggle only, no hold mode in v2.0. Ctrl+Shift+F12 is not a suggested or default
+  shortcut: on the demo laptop F12 puts the machine to sleep. (SPEC §4.2)
+- D25 (2026-12-10, Anthony): dictations may appear in the local Windows clipboard history, as a setting that is on
+  by default; the cloud clipboard stays excluded. This changes hard rule §2.2. (SPEC §2, §4.7, §4.10)
+- D26 (2026-12-08, S1b): the default shortcut is Ctrl+Shift+Space (SPEC §4.2, §4.10). Why: in the packaged spike it
+  registers, is consumed (own window and Google Docs), reports `in_use` when another process holds it, and key-up
+  polling saw both release orders with physical keys, Ctrl first and Space first (CHECKLIST step 2). Its known weakness (Ctrl+Shift+Esc
+  belongs to Windows) only affects hold mode. Ctrl+Alt+Space is the alternative to suggest. The check in Word (CHECKLIST step 1) is still open, because Word is not
+  installed and Google Docs stood in; if Word shows a non-breaking space, this flips.
+  Also verified by S1b and corrected in SPEC §3.4, §4.3, §4.7: Playwright cannot attach to the packaged build;
+  `AudioContext({ sampleRate: 16000 })` is honoured; the atomic clipboard write with the opt-out raw formats works
+  through Electron 45's async clipboard API. Evidence: `spikes/s1b/REPORT.md` and `spikes/s1b/raw/`.
+- D27 (2026-12-11, Anthony): Parakeet is the default engine until S1a's bench has run, and the first working app
+  (S16) ships with Parakeet only; S11 wires whisper.cpp in afterwards. The bench still decides the final default.
+  Why: working dictation comes first, and S16 would otherwise wait for a bench that needs an idle laptop. Accepted
+  costs: Parakeet's speed on this laptop is unmeasured, and it cannot be told which language to expect (D21).
+- D28 (2026-12-10, Anthony; proposed by the PM in a `spec` PR): an opt-in online engine sends speech segments to
   OpenAI, with the user's own API key and consent (SPEC §4.4.5, slice S31). Local engines stay the default; hard
   rules §2.3 and §2.4 now allow this one destination, and new rule §2.9 protects the key. Why: OpenAI's
   transcription is among the most accurate available, and some users will pay for it. v1 had it and dropped it

@@ -149,6 +149,16 @@ Sonnet for the rest; AUTOPILOT.md §5).
   (fast-check: no sample lost or duplicated across segments; no segment over 28 s). Coverage ≥ 90/85.
 - **Where:** cloud. **Needs:** S3. **~3 h.**
 
+### S30b. Always segment (D22)
+- **Owns:** `core/src/transcribe/**`.
+- **Goal:** §4.4.2 rule 3 as amended by D22: with live segmentation off, cut the recording at release with the same
+  rules as live and transcribe the segments in order (no longer the whole recording in one piece); with VAD off,
+  cut only by the 28 s rule at the quietest 100 ms of raw audio level. Remove the "silences shortened to 1 s" path.
+- **Done when:** `pipeline.test.ts` updated: live off sends more than one engine call for the long fixture and
+  the same segments as live on; VAD off cuts a 70 s recording into segments of at most 28 s; no sample lost or
+  duplicated (`segmenter.props.test.ts` extended to VAD off). Coverage stays ≥ 90/85.
+- **Where:** cloud. **Needs:** S30. **~1 h.** **Review:** light.
+
 ### S7. Text formatter
 - **Owns:** `core/src/text/format/**`.
 - **Done when:** `format.table.test.ts` (≥ 40 cases incl. URLs, emails, versions, abbreviations, Dutch commands,
@@ -201,33 +211,37 @@ Sonnet for the rest; AUTOPILOT.md §5).
 
 ### S11. Whisper engine
 - **Owns:** `engines/src/whisper/**` (incl. `server-client.ts`), `app/engine/binary.json`,
-  `app/scripts/{pin-engine,fetch-engine}.mjs`, `desktop/src/main/adapters/audio-folder.ts`.
+  `app/scripts/{pin-engine,fetch-engine}.mjs`, `desktop/src/main/adapters/audio-folder.ts`, `desktop/src/main/app.ts`
+  (registering the Whisper engine next to Parakeet, nothing else; D27).
 - **Goal:** §4.4.3: warm whisper-server (or the cli fallback S1a chose), argument builder, output parser, progress,
   cancel, self-test, non-ASCII paths, engine path resolver (rule 6), audio folder for the cli fallback.
 - **Done when:** `args.test.ts`, `parse.test.ts`, `engine-path.test.ts` (refuses anything outside
   `<resources>/whisper/`), `whisper.fake-binary.test.ts` (with fake-whisper: language always passed, timeout,
   no-progress, cancel, crash, garbage output), `whisper.contract.test.ts`, `whisper.engine.test.ts`
   (test:engine: jfk.wav within WER; private NL fixtures when present).
-- **Where:** local. **Needs:** S1a, S3, S9. **~3 h.**
+- **Where:** local. **Needs:** S1a, S3, S9, S16. **~3 h.**
 
 ### S12. Windows shortcuts, focus, permissions, start-up
 - **Owns:** `platform/src/windows/{hotkeys,focus,permissions,startup}/**`, `platform/src/windows/win32/{keyboard,window}.ts`.
 - **Goal:** §4.2 and the Platform members `hotkeys`, `focus`, `permissions`, `startup` for Windows, plus
-  `anyModifierDown()` for S13. Toggle mode first (key-down only); key-up detection for the optional hold mode
-  second, and only if S1b showed it works.
+  `anyModifierDown()` for S13. Toggle mode only (key-down); `capabilities().keyUp` is false, no key-up poller (D24).
+  Other programs can react to the same shortcut through a keyboard hook (S1b).
 - **Done when:** `combo-map.test.ts` (KeyboardEvent.code ↔ accelerator ↔ virtual key, every valid key; `cancel` =
-  Esc), `keyup-poller.test.ts` (fake key-state source: release order, auto-repeat, 30 ms),
-  `hotkeys-focus.contract.test.ts`, `hotkeys.local.test.ts`.
+  Esc), `hotkeys-focus.contract.test.ts`, `hotkeys.local.test.ts`.
 - **Manual:** S12.md. **Where:** local. **Needs:** S1b, S3. **~3.5 h.**
 
 ### S13. Paste and clipboard
 - **Owns:** `platform/src/windows/paste/**`, `platform/src/windows/win32/{input,clipboard}.ts`.
 - **Goal:** §4.7 methods clipboard, shiftInsert, copyOnly and `copy()`. Focus, session-lock and modifier checks
   arrive as injected functions (S16 wires S12's real ones).
+  Adds the `paste.clipboardHistory` setting (default true, D25): the field in the core settings type, schema and
+  defaults, and the matching optional parameters on the paste contract (§3.3). All additive; S13 may edit those files
+  for this only. S16 passes the current setting to both `deliver` and `copy`; S18 shows the switch.
 - **Done when:** `deliver.test.ts` (every branch of §4.7 with fake Win32 ports and fake checks, incl. restore only
-  when the sequence number is unchanged, > 20 MB, opt-out formats on every write, copyOnly reads the clipboard
+  when the sequence number is unchanged, > 20 MB, the opt-out formats of §4.7 with `clipboardHistory` on and off, copyOnly reads the clipboard
   zero times), `clipboard-roundtrip.local.test.ts`.
-- **Manual:** S13.md (Notepad, Chrome, Word, Terminal, elevated Notepad → copied, Win+V shows nothing from Fluister).
+- **Manual:** S13.md (Notepad, Chrome, Word, Terminal, elevated Notepad → copied, Win+V shows the dictation with the history setting on and nothing
+  from Fluister with it off).
 - **Where:** local. **Needs:** S1b, S3. **~3.5 h.**
 
 ### S14. Recorder
@@ -257,8 +271,10 @@ Sonnet for the rest; AUTOPILOT.md §5).
 - **Owns:** `desktop/src/main/{main,app}.ts`, `desktop/src/main/lifecycle/**`, `desktop/src/main/tray/**`,
   `desktop/src/main/test-hook.ts`, `desktop/src/main/adapters/clock.ts`, `desktop/src/main/ipc/dictation.ts`,
   `desktop/src/shared/ipc/dictation.ts`, `platform/src/windows/index.ts`, `core/src/strings/tray.ts`,
-  `desktop/assets/sounds/**`, `app/scripts/make-sounds.mjs`, `app/e2e/dictation/**`.
-- **Goal:** speak into any Windows app and the text appears. Replaces S16a's fakes with the real parts; the Windows Platform
+  `desktop/assets/sounds/**`, `app/scripts/make-sounds.mjs`, `app/e2e/dictation/**`, `core/src/settings/defaults.ts`
+  (`speech.model` only, and the expected value in tests that assert it; D27).
+- **Goal:** speak into any Windows app and the text appears. Parakeet is the only engine until S11, and
+  `speech.model` defaults to it (D27). Replaces S16a's fakes with the real parts; the Windows Platform
   assembled; engines warm at start; machine → overlay mapping; lifecycle (§4.11); tray (§5.3) without History;
   tray icon states; sounds (§5.6); notifications in accessibility mode; the test hook (§3.4).
 - **Done when:** `dictation.e2e.ts` (happy path, tap, busy press, Esc, no model, engine error, copied fallback,
@@ -267,14 +283,14 @@ Sonnet for the rest; AUTOPILOT.md §5).
   `testhook.packaged.test.ts`, `windows-platform.contract.test.ts`.
 - **Manual:** S16.md = the demo check: Wi-Fi off; English into Outlook or the browser; Dutch into Word; a 60 s
   dictation with pauses; twice into Notepad; switch window before release → copied; Copy last dictation.
-- **Where:** local. **Needs:** S4–S14, S16a, S17, S24, S30. **~3.5 h.**
+- **Where:** local. **Needs:** S4–S10, S12–S14, S16a, S17, S24, S30. **~3.5 h.**
 
 ### S15. Packaging
 - **Owns:** `desktop/electron-builder.yml`, `app/scripts/package-smoke.mjs`.
 - **Goal:** `build:dir` bundles the whisper folder, the speech host with sherpa-onnx natives, the default model and
   the VAD model (from the dev cache) and unpacked natives; the packaged exe starts, both self-tests pass.
 - **Done when:** `packaged.smoke.test.ts` (launch exe, wait for `app_start` and `engine_selftest ok` in the log,
-  kill), `fuses.packaged.test.ts` still green. **Where:** local + Windows CI. **Needs:** S16. **~2 h.**
+  kill), `fuses.packaged.test.ts` still green. **Where:** local + Windows CI. **Needs:** S16, S11. **~2 h.**
 
 ### S18. Settings window
 - **Owns:** `desktop/src/settings/**` (incl. navigation, router and stub pages for Models and History),
@@ -323,7 +339,8 @@ Sonnet for the rest; AUTOPILOT.md §5).
   "Online writing" section of `desktop/src/settings/pages/speech/**`, `desktop/src/main/ipc/secrets.ts` and
   `desktop/src/shared/ipc/secrets.ts` (a new IPC domain), the settings migration that adds `speech.localModel` and
   `online.consentAt`, the online fallback in `core/src/transcribe/**`, `app/scripts/bench-online.mjs`,
-  `docs/v2/manual-checks/S31.md`.
+  `desktop/src/main/app.ts` (registering the online engine, nothing else; never at the same time as S11, which
+  registers Whisper there), `docs/v2/manual-checks/S31.md`.
 - **Goal:** §4.4.5. The `openai` `SpeechEngine`, `SecretStore`, the key's IPC (save, status, test, clear; never
   read back), fallback to the warm local model, overlay and tray badges, messages and log events from the spec.
   Resolves the S31 TBDs (model ids, response format, language reporting, timeout) from OpenAI's current API
@@ -357,11 +374,11 @@ Push as wide as the dependency graph and the laptop allow.
 | bench | S1a bench, S1b checklist | other local agents paused; Anthony ~45 min |
 | 1 | S3 | the auditor checks the contracts against §3.3; Anthony sees only deviations |
 | 2 | S4, S5, S6, S7, S8, S9, S10, S30, then S16a | as wide as capacity allows; S16a after S6 and S30 |
-| 3 | S12, S13, S14, then S17, S24, S11 | local, three at a time; critical ones first |
-| 4 | S16 | the first working app |
-| 5 | S15, S18, S22, S23, S25, S27, S31 | S22, S23, S25, S31 wait for S18 |
+| 3 | S30b, S12, S13, S14, then S17, S24 | local, three at a time; critical ones first |
+| 4 | S16 | the first working app, Parakeet only (D27) |
+| 5 | S11, S15, S18, S22, S23, S25, S27, S31 | S11 after the S1a bench; S15 after S11; S22, S23, S25, S31 wait for S18 |
 | 6 | S19, S20, S21, S26, S28 | |
 
-**Critical path:** S2 → S3 → S9 → S24 → S16 ≈ 14 agent hours plus one human gate (the bench). S16a moves the
-first end-to-end run from S16 into Phase 1. Local work is the bottleneck (four cores, three local agents); cloud work is not.
+**Critical path:** S2 → S3 → S9 → S24 → S16 ≈ 14 agent hours. The S1a bench gates S11 and the final default, not
+the first working app (D27). S16a moves the first end-to-end run from S16 into Phase 1. Local work is the bottleneck (four cores, three local agents); cloud work is not.
 **If something must give:** S1c, S31, S26, S25, S27–S28, S22, S23, S20, S19, S21 (installer), sounds.
