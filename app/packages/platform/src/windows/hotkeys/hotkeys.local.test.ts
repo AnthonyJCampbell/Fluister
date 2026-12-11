@@ -2,21 +2,17 @@
 // Electron, driven with SendInput. hotkeys.local-harness.ts does the work in an Electron main process and prints its
 // observations; this file builds it, runs it and checks them. Keys sent: Q, Ctrl+Alt+Shift+F19/F20, Pause, Esc.
 // SPEC §8.2: first prove the environment works (a key sent to our own window arrives); if not, ENVIRONMENT-SKIPPED.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { builtinModules, createRequire } from 'node:module';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(here, '../../../../..');
-const require = createRequire(import.meta.url);
-const electronExe = require('electron') as unknown as string;
-/** The bundle lives in a temp folder, so the external koffi is required by its absolute path. */
-const koffiEntry = require.resolve('koffi');
+const electronExe = createRequire(import.meta.url)('electron') as unknown as string;
 
 type Ok = { ok: true } | { ok: false; error: string };
 interface HarnessResult {
@@ -73,23 +69,7 @@ beforeAll(async () => {
     return;
   }
   outDir = await mkdtemp(path.join(tmpdir(), 'fluister-s12-local-'));
-  await build({
-    configFile: false,
-    root: appRoot,
-    logLevel: 'warn',
-    ssr: { noExternal: true, target: 'node' },
-    build: {
-      ssr: path.join(here, 'hotkeys.local-harness.ts'),
-      outDir,
-      emptyOutDir: false,
-      target: 'node22',
-      minify: false,
-      rolldownOptions: {
-        external: ['electron', 'koffi', /^node:/, ...builtinModules],
-        output: { format: 'cjs', entryFileNames: 'main.cjs', codeSplitting: false, paths: { koffi: koffiEntry } },
-      },
-    },
-  });
+  execFileSync(process.execPath, [path.join(here, 'build-harness.mjs'), outDir], { cwd: appRoot, stdio: 'pipe' });
   const { line, output } = await runHarness(path.join(outDir, 'main.cjs'));
   if (line === null) throw new Error(`harness printed no RESULT:\n${output}`);
   result = JSON.parse(line.slice('RESULT '.length)) as HarnessResult;

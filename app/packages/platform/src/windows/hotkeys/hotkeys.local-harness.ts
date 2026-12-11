@@ -1,9 +1,10 @@
 // Electron main process for hotkeys.local.test.ts: the real globalShortcut, RegisterHotKey, SendInput and focus calls.
 // Built by the test with Vite (Electron cannot load TypeScript), started with electron.exe, prints one JSON line
 // `RESULT {...}` and quits. With `--hold <accelerator>` it only holds that shortcut (another program, for in_use)
-// and prints HOLDING.
+// and prints HOLDING. With `--demo` it registers the default shortcut, Pause and Esc and prints what it sees on every
+// press until closed (manual check S12.md).
 import { spawn, type ChildProcess } from 'node:child_process';
-import { app, BrowserWindow, globalShortcut } from 'electron';
+import { app, BrowserWindow, globalShortcut, powerMonitor } from 'electron';
 import koffi from 'koffi';
 import { createWindowsFocus } from '../focus/index';
 import { anyModifierDown } from '../win32/keyboard';
@@ -221,8 +222,52 @@ async function stopHolder(): Promise<void> {
   });
 }
 
+async function demo(): Promise<void> {
+  await app.whenReady();
+  // A window of ours for Pause (RegisterHotKey); kept hidden, like the app's recorder window.
+  const win = new BrowserWindow({ show: false });
+  const focus = createWindowsFocus({ lockEvents: powerMonitor });
+  const hotkeys = createWindowsHotkeys({ globalShortcut, window: win });
+  const say = (line: string) =>
+    process.stdout.write(`${new Date().toISOString().slice(11, 23)} ${line}
+`);
+  let presses = 0;
+  const report = (id: string) => ({
+    down: () => {
+      presses++;
+      void Promise.all([focus.foregroundTarget(), focus.isSessionLocked()]).then(([target, locked]) =>
+        say(
+          `press ${presses}: ${id} | window in front elevated: ${String(target?.elevated ?? 'none')}` +
+            ` | session locked: ${String(locked)} | modifier still down: ${String(anyModifierDown())}`,
+        ),
+      );
+    },
+    up: () => say(`UNEXPECTED up() for ${id}`),
+  });
+  // The default shortcut, or D26's alternative when another program holds it.
+  for (const [combo, label] of [
+    [{ mods: ['ctrl', 'shift'], key: 'Space' }, 'Ctrl+Shift+Space'],
+    [{ mods: ['ctrl', 'alt'], key: 'Space' }, 'Ctrl+Alt+Space'],
+  ] as const) {
+    const r = hotkeys.register('dictate', { mods: [...combo.mods], key: combo.key }, report('dictate'));
+    say(`register ${label}: ${r.ok ? 'ok' : r.error}`);
+    if (r.ok) break;
+  }
+  const pause = hotkeys.register('pasteLast', { mods: [], key: 'Pause' }, report('pasteLast'));
+  say(`register Pause: ${pause.ok ? 'ok' : pause.error}`);
+  const esc = hotkeys.register('cancel', { mods: [], key: 'Escape' }, report('cancel'));
+  say(`register Esc: ${esc.ok ? 'ok' : esc.error}`);
+  powerMonitor.on('lock-screen', () => say('lock-screen'));
+  powerMonitor.on('unlock-screen', () => say('unlock-screen'));
+  powerMonitor.on('resume', () => {
+    const results = [...hotkeys.reregisterAll()].map(([id, r]) => `${id}: ${r.ok ? 'ok' : r.error}`);
+    say(`resume: registered again (${results.join(', ')})`);
+  });
+  say('Demo running. Press Ctrl+C here to stop.');
+}
+
 const holdIndex = process.argv.indexOf('--hold');
-const run = holdIndex !== -1 ? hold(process.argv[holdIndex + 1]!) : main();
+const run = holdIndex !== -1 ? hold(process.argv[holdIndex + 1]!) : process.argv.includes('--demo') ? demo() : main();
 run.catch((e: unknown) => {
   process.stdout.write(`RESULT ${JSON.stringify({ error: String(e) })}\n`);
   app.exit(1);
