@@ -47,3 +47,9 @@ Agents append only for a TBD they own (AGENTS.md §5).
   exceptions.
 - D19 (2026-12-08, Anthony): the PM keeps a build log of how the project was built, including what went wrong and
   where the method changed. (BUILD_LOG.md)
+- D20 (2026-12-08, S1d): Parakeet and Silero VAD come from the sherpa-onnx maintainer's Hugging Face repositories,
+  pinned to a commit (SPEC §4.4.4). Why: official export, and a commit cannot change under us, unlike the
+  `silero_vad.onnx` release asset, which found the same speech in every case tried. (spikes/s1d/REPORT.md)
+- D21 (2026-12-08, S1d): Parakeet is treated as an engine that cannot force or report a language, so the
+  auto-language rerun (SPEC §4.4.2 step 6) does not apply to it. Why: sherpa-onnx 2.0.3 has no such option for this
+  model, and setting one changed nothing.

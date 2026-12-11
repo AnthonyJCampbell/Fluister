@@ -1,0 +1,19 @@
+{
+  "name": "fluister-spike-s1d",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "S1d spike: Parakeet TDT 0.6B v3 int8 and Silero VAD through sherpa-onnx-node",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "pin": "node pin.mjs",
+    "fetch": "node fetch.mjs",
+    "probe:electron": "node electron/probe.mjs"
+  },
+  "dependencies": {
+    "sherpa-onnx-node": "2.0.3"
+  },
+  "devDependencies": {
+    "electron": "45.6.1"
+  }
+}
