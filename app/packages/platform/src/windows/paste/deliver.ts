@@ -1,6 +1,13 @@
 // SPEC §4.7 on Windows: deliver(text, options) and copy(text), written against injected ports (ports.ts) so every
 // branch can be tested with fakes. Never logs or keeps the text or the user's clipboard (rules §2.1, §2.2).
-import type { PasteError, PasteMethod, PasteOptions, Platform, Result } from '@fluister/core/contracts/index';
+import type {
+  ForegroundTarget,
+  PasteError,
+  PasteMethod,
+  PasteOptions,
+  Platform,
+  Result,
+} from '@fluister/core/contracts/index';
 import { MAX_SNAPSHOT_BYTES, SNAPSHOT_TYPES, optOutTypes } from './formats';
 import type { ClipboardEntry, KeyChord, WindowsPasteDeps } from './ports';
 
@@ -80,21 +87,31 @@ export function createWindowsPaste(deps: WindowsPasteDeps): WindowsPaste {
     waitModifiersMs,
   });
 
+  /** Step 2's checks of the desktop. Asked again after the waits, because focus and the lock can change meanwhile. */
+  async function refusal(expected: ForegroundTarget): Promise<PasteError | null> {
+    // Checked before the target: while locked, the window in front is the lock screen, and this is the real reason.
+    if (await checks.isSessionLocked()) return 'session_locked';
+    const target = await checks.foregroundTarget();
+    if (target === null || target.handle !== expected.handle) return 'target_changed';
+    if (target.elevated !== false && !checks.selfElevated()) return 'target_elevated';
+    return null;
+  }
+
   async function run(text: string, options: PasteOptions): Promise<Outcome> {
     // Step 2: refuse without touching the clipboard.
     const chord = CHORD[options.method];
     if (chord === undefined) return fail('unsupported');
     const expected = options.expectedTarget;
     if (expected === null) return fail('no_target');
-    // Checked before the target: while locked, the window in front is the lock screen, and this is the real reason.
-    if (await checks.isSessionLocked()) return fail('session_locked');
-    const target = await checks.foregroundTarget();
-    if (target === null || target.handle !== expected.handle) return fail('target_changed');
-    if (target.elevated !== false && !checks.selfElevated()) return fail('target_elevated');
+    const refused = await refusal(expected);
+    if (refused !== null) return fail(refused);
 
     // Step 3.
     const mods = await waitForModifiers();
     if (!mods.ok) return fail('modifiers_held', 'none', mods.ms);
+    // The wait can take a second: the keys must not follow the focus to another window.
+    const refusedAfterWait = await refusal(expected);
+    if (refusedAfterWait !== null) return fail(refusedAfterWait, 'none', mods.ms);
 
     // Step 4: snapshot (memory only), our text with its opt-outs in one write, the keys, then restore.
     let snapshot: ClipboardEntry[] | null;
@@ -126,6 +143,20 @@ export function createWindowsPaste(deps: WindowsPasteDeps): WindowsPaste {
       logger.error('internal', err);
       return fail('inject_failed', await putBack(), mods.ms);
     }
+    // Restores only while the clipboard still holds what we wrote.
+    const restoreIfOurs = async (): Promise<RestoreOutcome> =>
+      snapshot !== null && clipboard.sequenceNumber() !== written ? 'skipped_changed' : await putBack();
+
+    // Once more right before the keys: reading and writing the clipboard took time too.
+    let refusedBeforeKeys: PasteError | null;
+    try {
+      refusedBeforeKeys = await refusal(expected);
+    } catch (err) {
+      logger.error('internal', err);
+      refusedBeforeKeys = 'inject_failed';
+    }
+    if (refusedBeforeKeys !== null) return fail(refusedBeforeKeys, await restoreIfOurs(), mods.ms);
+
     let sent: boolean;
     try {
       sent = keys.send(chord);
@@ -134,10 +165,7 @@ export function createWindowsPaste(deps: WindowsPasteDeps): WindowsPaste {
       sent = false;
     }
     await sleep(options.restoreDelayMs);
-
-    let restore: RestoreOutcome;
-    if (snapshot !== null && clipboard.sequenceNumber() !== written) restore = 'skipped_changed';
-    else restore = await putBack();
+    const restore = await restoreIfOurs();
 
     return sent
       ? { result: { ok: true, value: undefined }, restore, waitModifiersMs: mods.ms }

@@ -230,6 +230,76 @@ describe('Windows paste: modifiers (§4.7 step 3)', () => {
   });
 });
 
+describe('Windows paste: the desktop changes while a delivery is under way (§4.7 step 2)', () => {
+  type Setup = ReturnType<typeof setup>;
+  const changes: [string, (s: Setup) => void, string][] = [
+    [
+      'focus moves to another window',
+      (s) => (s.control.foreground = { handle: 'hwnd-2', elevated: false }),
+      'target_changed',
+    ],
+    ['the session locks', (s) => (s.control.locked = true), 'session_locked'],
+    ['the target turns out elevated', (s) => (s.control.foreground = { ...TARGET, elevated: true }), 'target_elevated'],
+  ];
+  const untouchedUserClipboard = (s: Setup) => {
+    expect(s.sent).toEqual([]);
+    expect(s.clipboard.content.get('text/plain')).toBe(USER_MARKER);
+    expect(s.clipboard.content.get('text/html')).toBe(`<b>${USER_MARKER}</b>`);
+  };
+  /** Runs `change` once our text is written and its sequence number noted: only the check before the keys is left. */
+  const afterOurWrite = (s: Setup, change: () => void) => {
+    const read = s.clipboard.sequenceNumber.bind(s.clipboard);
+    let done = false;
+    s.clipboard.sequenceNumber = () => {
+      const seq = read();
+      if (!done) {
+        done = true;
+        change();
+      }
+      return seq;
+    };
+  };
+
+  it.each(changes)('%s during the modifier wait → no clipboard access, no keys', async (_label, change, error) => {
+    const s = setup({ modifiersDownForMs: 300 });
+    s.control.duringSleep = () => change(s);
+    expect(await s.paste.deliver(MARKER, options())).toEqual({ ok: false, error });
+    expect(s.clipboard.reads).toBe(0);
+    expect(s.clipboard.writes).toEqual([]);
+    untouchedUserClipboard(s);
+    expect(lastDelivery(s.logger)).toMatchObject({ result: 'error', error, restore: 'none', waitModifiersMs: 300 });
+  });
+
+  it.each(changes)('%s after our text is written → no keys, clipboard restored', async (_label, change, error) => {
+    const s = setup();
+    afterOurWrite(s, () => change(s));
+    expect(await s.paste.deliver(MARKER, options())).toEqual({ ok: false, error });
+    expect(s.clipboard.writes).toHaveLength(2);
+    untouchedUserClipboard(s);
+    expect(lastDelivery(s.logger)).toMatchObject({ result: 'error', error, restore: 'restored' });
+  });
+
+  it('restores when the check before the keys throws', async () => {
+    const s = setup();
+    afterOurWrite(s, () => (s.control.throwIn = 'foreground'));
+    expect(await s.paste.deliver(MARKER, options())).toEqual({ ok: false, error: 'inject_failed' });
+    untouchedUserClipboard(s);
+    expect(s.logger.errors()).toEqual(['internal']);
+  });
+
+  it("leaves another app's clipboard alone when it refuses before the keys", async () => {
+    const s = setup();
+    afterOurWrite(s, () => {
+      s.control.locked = true;
+      s.clipboard.external('copied by another app');
+    });
+    expect(await s.paste.deliver(MARKER, options())).toEqual({ ok: false, error: 'session_locked' });
+    expect(s.sent).toEqual([]);
+    expect(s.clipboard.content.get('text/plain')).toBe('copied by another app');
+    expect(lastDelivery(s.logger)?.restore).toBe('skipped_changed');
+  });
+});
+
 describe('Windows paste: clipboard and shiftInsert (§4.7 step 4)', () => {
   it('snapshots, writes the text, sends Ctrl+V, waits restoreDelayMs and restores', async () => {
     const s = setup();
