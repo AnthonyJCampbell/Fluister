@@ -1,5 +1,7 @@
 // S16a: createApp on the fakes, for what the e2e suite cannot set up: hanging engines, failed loads, taken
 // shortcuts. Time moves only through advance().
+// S16: the overlay is now S17's overlay model (what the real window shows), so a message shown during a dictation
+// appears as a `notice` on the recording or writing view; names() reports the notice's code in that case.
 import {
   FakeClock,
   FakeHistoryStore,
@@ -10,7 +12,9 @@ import {
 import { FakeSpeechEngine, FakeVad } from '@fluister/engines/fake/index';
 import { createFakePlatform } from '@fluister/platform/fake/index';
 import { describe, expect, it } from 'vitest';
-import { createApp, type OverlayView } from './app';
+import type { OverlayView } from '../shared/ipc/overlay';
+import { createOverlayModel } from '../overlay/model';
+import { createApp } from './app';
 
 interface Options {
   rtf?: number;
@@ -30,6 +34,19 @@ function createFakes() {
 }
 type Fakes = ReturnType<typeof createFakes>;
 
+/** S17's overlay model behind the app's overlay port, recording every view it would show. */
+function overlayRecorder(clock: FakeClock, views: OverlayView[]) {
+  const model = createOverlayModel(clock, (view) => views.push(view));
+  return { begin: () => model.begin(), show: model.show, idle: () => model.idle(), level: () => undefined };
+}
+
+/** A message's code, a notice's code, or the view kind. */
+function viewName(v: OverlayView): string {
+  if (v.kind === 'message') return v.code;
+  if ((v.kind === 'recording' || v.kind === 'writing') && v.notice !== undefined) return v.notice.code;
+  return v.kind;
+}
+
 async function settle(): Promise<void> {
   for (let i = 0; i < 2; i++) await new Promise<void>((resolve) => setImmediate(resolve));
 }
@@ -44,7 +61,7 @@ async function start(options: Options = {}) {
     vad: new FakeVad(),
     settings: new FakeSettingsStore(),
     history: new FakeHistoryStore(),
-    overlay: { show: (view) => views.push(view) },
+    overlay: overlayRecorder(fakes.clock, views),
     findModel: async (id) => ({ id, engine: 'whisper', files: [], builtIn: true }),
     measuredRtf: () => options.rtf ?? null,
     newId: () => `d${++ids}`,
@@ -54,7 +71,7 @@ async function start(options: Options = {}) {
     app,
     views,
     /** The views as message codes or view kinds. */
-    names: () => views.map((v) => (v.kind === 'message' ? v.code : v.kind)),
+    names: () => views.map(viewName),
     async press() {
       fakes.platform.control.press('dictate');
       await settle();
@@ -170,7 +187,9 @@ describe('overlay: a base view under a timed message', () => {
     await t.advance(1000);
     await t.press();
     await t.advance(100);
-    expect(t.views.at(-1)).toEqual({ kind: 'message', code: 'long_forecast', params: { minutes: '17' } });
+    // S17 shows long_forecast as a notice on the writing view.
+    const last = t.views.at(-1);
+    expect(last?.kind === 'writing' ? last.notice : last).toEqual({ code: 'long_forecast', params: { minutes: '17' } });
     await t.advance(6000);
     expect(t.names().at(-1)).toBe('writing');
     await t.app.quit();
