@@ -63,6 +63,8 @@ export interface SimOptions {
   failOpen?: { id: string | null | 'any'; name: string };
   /** getUserMedia takes this long. */
   openDelayMs?: number;
+  /** Connecting the stream to the worklet throws. */
+  failConnect?: boolean;
   /** The page never says ready. */
   noReady?: boolean;
   startTimeoutMs?: number;
@@ -126,6 +128,7 @@ export function createSim(opts: SimOptions = {}): Sim {
     },
     enumerate: async () => devices.map((d) => ({ kind: 'audioinput', ...d })),
     connect(stream) {
+      if (opts.failConnect === true) throw new Error('connect');
       connectedStream = stream;
       return () => {
         if (connectedStream === stream) connectedStream = null;

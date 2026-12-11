@@ -91,6 +91,19 @@ describe('recorder: start', () => {
     expect((await sim.recorder.start('d2', DEFAULT)).ok).toBe(true);
   });
 
+  it('connecting the stream throws: mic_unavailable at once and the microphone is closed', async () => {
+    const sim = createSim({ failConnect: true });
+    const closed: { tracksEnded: boolean }[] = [];
+    sim.recorder.onMicClosed((e) => closed.push(e));
+    const before = performance.now();
+    expect(await sim.recorder.start('d1', DEFAULT)).toEqual({ ok: false, error: 'mic_unavailable' });
+    expect(performance.now() - before).toBeLessThan(500);
+    await sim.produce(0);
+    expect(sim.tracks.map((t) => t.readyState)).toEqual(['ended']);
+    expect(closed).toEqual([expect.objectContaining({ dictationId: 'd1', tracksEnded: true })]);
+    expect(sim.session.active).toBe(null);
+  });
+
   it('reports the parts of the start once, at the first sample', async () => {
     const sim = createSim();
     const timings: unknown[] = [];

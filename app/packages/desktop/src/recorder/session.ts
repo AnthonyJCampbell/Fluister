@@ -140,7 +140,14 @@ export class RecorderSession {
     const track = opened.stream.getTracks()[0];
     track?.addEventListener('ended', () => this.lose(a));
     deps.post({ type: 'begin', gen: a.gen });
-    a.disconnect = deps.connect(opened.stream);
+    try {
+      a.disconnect = deps.connect(opened.stream);
+    } catch {
+      // The graph refused the stream: close the microphone at once (rule §2.3).
+      this.cancel(dictationId);
+      deps.bridge.started(dictationId, { ok: false, error: 'mic_unavailable' });
+      return;
+    }
     a.graphMs = deps.now() - t2;
     deps.bridge.started(dictationId, {
       ok: true,
