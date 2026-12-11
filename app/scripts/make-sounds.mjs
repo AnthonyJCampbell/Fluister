@@ -2,7 +2,7 @@
 // packages/desktop/assets/sounds/. Deterministic: a second run writes the same bytes.
 // The app plays the cues from the recorder window, which synthesises the same samples itself (S14's cues.ts, the
 // single source of the tones), so nothing is fetched or decoded at run time. These files are the listenable copy of
-// those cues (for the manual check and the About page's credits), made from that same code.
+// those cues, made from that same code. Generated, never committed: the repository ignores *.wav (rule §2.3).
 // Usage: node scripts/make-sounds.mjs [--out <folder>] [--check]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

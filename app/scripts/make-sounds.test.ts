@@ -1,9 +1,6 @@
 // S16: npm run make:sounds (SPEC §5.6, §8.1): four original cues, each at most 200 ms, as valid 16-bit mono WAV,
-// the same bytes on every run, and the committed files are up to date.
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
+// the same bytes on every run. The files are generated, never committed: the repository ignores *.wav (rule §2.3).
 import { describe, expect, it } from 'vitest';
-import { DESKTOP_DIR } from '../test-support/paths';
 // @ts-expect-error -- plain .mjs script without types
 import { makeSounds } from './make-sounds.mjs';
 
@@ -25,14 +22,9 @@ describe('make:sounds', () => {
     }
   });
 
-  it('is deterministic and the committed files match', async () => {
+  it('is deterministic: two runs give the same bytes', async () => {
     const a = (await makeSounds()) as Files;
     const b = (await makeSounds()) as Files;
-    for (const [name, data] of a) {
-      expect(data.equals(b.get(name)!), name).toBe(true);
-      expect(readFileSync(path.join(DESKTOP_DIR, 'assets', 'sounds', name)).equals(data), `${name} committed`).toBe(
-        true,
-      );
-    }
+    for (const [name, data] of a) expect(data.equals(b.get(name)!), name).toBe(true);
   });
 });
