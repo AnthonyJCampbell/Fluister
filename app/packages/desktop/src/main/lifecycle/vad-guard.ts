@@ -37,14 +37,21 @@ export async function matchesCatalogue(
   }
 }
 
+/** One second at 16 kHz, for the self-test at start-up. */
+const SELF_TEST_SAMPLES = 16_000;
+
 /** Fixed text only (rule §2.1): no path, no sherpa output. */
 const INVALID_MESSAGE = 'VAD model does not match the catalogue';
 
 /**
  * Checks the VAD model, then hands it to sherpa. The check runs again before every stream, because the file can be
  * replaced while the app runs; sherpa only ever sees a file that matched a moment before.
+ * Opening it also runs one second of silence through it (the VAD's self-test): a sherpa that cannot load or run is
+ * `engine_failed` at start-up, not a failure of the first dictation.
  */
-export async function openCheckedVad(options: CheckedVadOptions): Promise<Result<Vad, 'model_invalid'>> {
+export async function openCheckedVad(
+  options: CheckedVadOptions,
+): Promise<Result<Vad, 'model_invalid' | 'engine_failed'>> {
   if (!(await matchesCatalogue(options.modelPath, options.expected, options.hasher))) {
     return { ok: false, error: 'model_invalid' };
   }
@@ -58,6 +65,15 @@ export async function openCheckedVad(options: CheckedVadOptions): Promise<Result
       return inner.createStream();
     },
   };
+  try {
+    const stream = await vad.createStream();
+    stream.push(new Int16Array(SELF_TEST_SAMPLES));
+    stream.flush();
+    stream.dispose();
+  } catch {
+    // Nothing from the exception is passed on: sherpa's messages can name the model's path (rule §2.1).
+    return { ok: false, error: 'engine_failed' };
+  }
   return { ok: true, value: vad };
 }
 

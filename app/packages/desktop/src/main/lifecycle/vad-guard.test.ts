@@ -59,8 +59,27 @@ describe('openCheckedVad: the model is checked against its catalogue SHA-256 fir
       sherpa: sherpa.load,
     });
     expect(r.ok).toBe(true);
+    expect(sherpa.seen).toEqual([file]); // the self-test at start-up
     if (r.ok) await r.value.createStream();
-    expect(sherpa.seen).toEqual([file]);
+    expect(sherpa.seen).toEqual([file, file]);
+  });
+
+  it('a sherpa that cannot construct the VAD fails the self-test: engine_failed', async () => {
+    const file = path.join(dir, 'silero_vad.onnx');
+    await writeFile(file, GOOD);
+    const r = await openCheckedVad({
+      modelPath: file,
+      expected: { sha256: sha(GOOD), size: GOOD.length },
+      hasher: new NodeHasher(),
+      sherpa: () => ({
+        Vad: class {
+          constructor() {
+            throw new Error('native VAD failure');
+          }
+        } as unknown as SherpaVadModule['Vad'],
+      }),
+    });
+    expect(r).toEqual({ ok: false, error: 'engine_failed' });
   });
 
   it('a missing model → model_invalid; sherpa is never loaded', async () => {
@@ -119,7 +138,7 @@ describe('openCheckedVad: the model is checked against its catalogue SHA-256 fir
     if (!r.ok) throw new Error('expected ok');
     await writeFile(file, Buffer.from('something else entirely, longer than before'));
     await expect(r.value.createStream()).rejects.toThrow();
-    expect(sherpa.seen).toEqual([]);
+    expect(sherpa.seen).toEqual([file]); // only the self-test, before the file was replaced
   });
 });
 

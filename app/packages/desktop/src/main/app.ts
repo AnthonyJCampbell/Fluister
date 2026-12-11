@@ -49,8 +49,8 @@ export interface AppDeps {
   engine: SpeechEngine;
   /** null when no VAD is available; the pipeline then runs without live cuts or silence shortening. */
   vad: Vad | null;
-  /** Set when the VAD model failed its catalogue check at start-up (§4.4.4): the self-test fails. */
-  vadProblem?: 'model_invalid' | null;
+  /** Set when the VAD failed its catalogue check or its self-test at start-up (§4.4.4): the self-test fails. */
+  vadProblem?: 'model_invalid' | 'engine_failed' | null;
   recorder: Recorder;
   clock: Clock;
   logger: FlushableLogger;
