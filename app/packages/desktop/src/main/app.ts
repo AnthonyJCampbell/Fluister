@@ -171,7 +171,8 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
       else if (isError) deps.playCue?.('error');
     }
     if ((isError || code === 'copied') && deps.accessibility?.() === true) deps.notify?.(code, params);
-    if (isError && current.machine?.state() !== 'recording') {
+    // Only when no dictation is under way: after mic_lost the machine is already writing, and that status stays.
+    if (isError && (current.machine?.state() ?? 'idle') === 'idle') {
       setStatus('error');
       cancelErrorStatus?.();
       cancelErrorStatus = clock.setTimeout(() => {

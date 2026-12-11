@@ -128,6 +128,20 @@ describe('cues (§5.6)', () => {
 });
 
 describe('tray status', () => {
+  it('mic_lost while recording: the status stays writing until the text is delivered', async () => {
+    const t = await start();
+    t.platform.control.setForeground({ handle: 'w1', elevated: false });
+    await t.press();
+    await t.advance(1000);
+    t.recorder.loseMic();
+    expect(t.app.machine.state()).toBe('transcribing');
+    expect(t.app.status()).toBe('writing');
+    await t.advance(500);
+    expect(t.platform.control.pasted).toHaveLength(1);
+    expect(t.statuses).toEqual(['recording', 'writing', 'idle']);
+    await t.app.quit();
+  });
+
   it('idle → recording → writing → idle for a dictation', async () => {
     const t = await start();
     await t.dictate();
