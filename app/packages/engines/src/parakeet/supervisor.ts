@@ -143,7 +143,8 @@ export function superviseHost(options: SupervisorOptions): SupervisedHost {
       return new Promise((resolve) => waiters.push(resolve));
     },
     restart() {
-      // The exit handler starts the next one.
+      // The exit handler starts the next one. Until that one is ready, nothing is sent to the dying host.
+      ready = false;
       current?.kill();
     },
   };

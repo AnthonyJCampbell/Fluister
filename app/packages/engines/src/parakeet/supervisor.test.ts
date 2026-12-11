@@ -112,6 +112,27 @@ describe('superviseHost', () => {
     expect(procs.length).toBe(2);
   });
 
+  it('takes nothing for the dying host after restart(); whenReady waits for the next one', async () => {
+    const { host, procs } = setup();
+    host.start();
+    procs[0]!.emit({ type: 'ready' });
+    host.restart();
+    expect(host.send({ type: 'selfTest', id: 1 })).toBe(false);
+    let resolved = false;
+    const ready = host.whenReady().then((r) => {
+      resolved = true;
+      return r;
+    });
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+    procs[0]!.die();
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+    procs[1]!.emit({ type: 'ready' });
+    await expect(ready).resolves.toBe(true);
+    expect(procs[0]!.sent).toEqual([]);
+  });
+
   it('gives up after too many exits within the window, and whenReady says false', async () => {
     let t = 0;
     const { host, procs } = setup({ maxExits: 3, now: () => t });
