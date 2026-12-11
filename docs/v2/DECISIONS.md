@@ -73,3 +73,7 @@ Agents append only for a TBD they own (AGENTS.md §5).
   Also verified by S1b and corrected in SPEC §3.4, §4.3, §4.7: Playwright cannot attach to the packaged build;
   `AudioContext({ sampleRate: 16000 })` is honoured; the atomic clipboard write with the opt-out raw formats works
   through Electron 45's async clipboard API. Evidence: `spikes/s1b/REPORT.md` and `spikes/s1b/raw/`.
+- D27 (2026-12-11, Anthony): Parakeet is the default engine until S1a's bench has run, and the first working app
+  (S16) ships with Parakeet only; S11 wires whisper.cpp in afterwards. The bench still decides the final default.
+  Why: working dictation comes first, and S16 would otherwise wait for a bench that needs an idle laptop. Accepted
+  costs: Parakeet's speed on this laptop is unmeasured, and it cannot be told which language to expect (D21).
