@@ -1,0 +1,1204 @@
+{
+ "rows": [
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -3,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7784,
+   "normalisedSpeechMs": 7784
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -3,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 10308,
+   "normalisedSpeechMs": 10308
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -3,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7784,
+   "normalisedSpeechMs": 7784
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -3,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 10308,
+   "normalisedSpeechMs": 10308
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -3,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 6638,
+   "normalisedSpeechMs": 6638
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -3,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 7368,
+   "normalisedSpeechMs": 7368
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -10,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7752,
+   "normalisedSpeechMs": 7784
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -10,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8744,
+   "normalisedSpeechMs": 10308
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -10,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7752,
+   "normalisedSpeechMs": 7784
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -10,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8744,
+   "normalisedSpeechMs": 10308
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -10,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 5422,
+   "normalisedSpeechMs": 6638
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -10,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 6990,
+   "normalisedSpeechMs": 7368
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -20,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 6792,
+   "normalisedSpeechMs": 7784
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -20,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 10706,
+   "normalisedSpeechMs": 10308
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -20,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 6792,
+   "normalisedSpeechMs": 7784
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -20,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 10706,
+   "normalisedSpeechMs": 10308
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -20,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 4398,
+   "normalisedSpeechMs": 6638
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -20,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 6606,
+   "normalisedSpeechMs": 7368
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -30,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 1458,
+   "normalisedSpeechMs": 7784
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -30,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 4754,
+   "normalisedSpeechMs": 10308
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -30,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 1458,
+   "normalisedSpeechMs": 7784
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -30,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 4754,
+   "normalisedSpeechMs": 10308
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -30,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 4244,
+   "normalisedSpeechMs": 6638
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -30,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 7310,
+   "normalisedSpeechMs": 7368
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -40,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 0,
+   "normalisedSpeechMs": 7784
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -40,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 0,
+   "normalisedSpeechMs": 10308
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -40,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 0,
+   "normalisedSpeechMs": 7784
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -40,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 0,
+   "normalisedSpeechMs": 10308
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -40,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 3572,
+   "normalisedSpeechMs": 6638
+  },
+  {
+   "clip": "jfk",
+   "targetPeakDbfs": -40,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 5294,
+   "normalisedSpeechMs": 7368
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -3,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 5138,
+   "normalisedSpeechMs": 5138
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -3,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 5234,
+   "normalisedSpeechMs": 5234
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -3,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 5138,
+   "normalisedSpeechMs": 5138
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -3,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 5234,
+   "normalisedSpeechMs": 5234
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -3,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 5242,
+   "normalisedSpeechMs": 5242
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -3,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 5306,
+   "normalisedSpeechMs": 5306
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -10,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 5170,
+   "normalisedSpeechMs": 5138
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -10,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 5170,
+   "normalisedSpeechMs": 5234
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -10,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 5170,
+   "normalisedSpeechMs": 5138
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -10,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 5170,
+   "normalisedSpeechMs": 5234
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -10,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 5242,
+   "normalisedSpeechMs": 5242
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -10,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 5306,
+   "normalisedSpeechMs": 5306
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -20,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 5170,
+   "normalisedSpeechMs": 5138
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -20,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 5202,
+   "normalisedSpeechMs": 5234
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -20,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 5170,
+   "normalisedSpeechMs": 5138
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -20,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 5202,
+   "normalisedSpeechMs": 5234
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -20,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 5242,
+   "normalisedSpeechMs": 5242
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -20,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 5306,
+   "normalisedSpeechMs": 5306
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -30,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 5138,
+   "normalisedSpeechMs": 5138
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -30,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 5962,
+   "normalisedSpeechMs": 5234
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -30,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 5138,
+   "normalisedSpeechMs": 5138
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -30,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 5962,
+   "normalisedSpeechMs": 5234
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -30,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 5242,
+   "normalisedSpeechMs": 5242
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -30,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 5434,
+   "normalisedSpeechMs": 5306
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -40,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 4882,
+   "normalisedSpeechMs": 5138
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -40,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 5962,
+   "normalisedSpeechMs": 5234
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -40,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 4882,
+   "normalisedSpeechMs": 5138
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -40,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 5962,
+   "normalisedSpeechMs": 5234
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -40,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 5274,
+   "normalisedSpeechMs": 5242
+  },
+  {
+   "clip": "nl_nl-0",
+   "targetPeakDbfs": -40,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 5434,
+   "normalisedSpeechMs": 5306
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -3,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 3250,
+   "normalisedSpeechMs": 3250
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -3,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 3282,
+   "normalisedSpeechMs": 3282
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -3,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 3250,
+   "normalisedSpeechMs": 3250
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -3,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 3282,
+   "normalisedSpeechMs": 3282
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -3,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 3258,
+   "normalisedSpeechMs": 3258
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -3,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 3322,
+   "normalisedSpeechMs": 3322
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -10,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 3218,
+   "normalisedSpeechMs": 3250
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -10,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 3250,
+   "normalisedSpeechMs": 3282
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -10,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 3218,
+   "normalisedSpeechMs": 3250
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -10,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 3250,
+   "normalisedSpeechMs": 3282
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -10,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 3258,
+   "normalisedSpeechMs": 3258
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -10,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 3354,
+   "normalisedSpeechMs": 3322
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -20,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 3250,
+   "normalisedSpeechMs": 3250
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -20,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 3766,
+   "normalisedSpeechMs": 3282
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -20,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 3250,
+   "normalisedSpeechMs": 3250
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -20,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 3766,
+   "normalisedSpeechMs": 3282
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -20,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 3258,
+   "normalisedSpeechMs": 3258
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -20,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 3290,
+   "normalisedSpeechMs": 3322
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -30,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 3282,
+   "normalisedSpeechMs": 3250
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -30,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 3734,
+   "normalisedSpeechMs": 3282
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -30,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 3282,
+   "normalisedSpeechMs": 3250
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -30,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 3734,
+   "normalisedSpeechMs": 3282
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -30,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 3258,
+   "normalisedSpeechMs": 3258
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -30,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 3354,
+   "normalisedSpeechMs": 3322
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -40,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 3026,
+   "normalisedSpeechMs": 3250
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -40,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 3734,
+   "normalisedSpeechMs": 3282
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -40,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 3026,
+   "normalisedSpeechMs": 3250
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -40,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 3734,
+   "normalisedSpeechMs": 3282
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -40,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 3322,
+   "normalisedSpeechMs": 3258
+  },
+  {
+   "clip": "nl_nl-1",
+   "targetPeakDbfs": -40,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 3482,
+   "normalisedSpeechMs": 3322
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -3,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 8036,
+   "normalisedSpeechMs": 8036
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -3,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8132,
+   "normalisedSpeechMs": 8132
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -3,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 8036,
+   "normalisedSpeechMs": 8036
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -3,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8132,
+   "normalisedSpeechMs": 8132
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -3,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 8538,
+   "normalisedSpeechMs": 8538
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -3,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 8570,
+   "normalisedSpeechMs": 8570
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -10,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 8036,
+   "normalisedSpeechMs": 8036
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -10,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8100,
+   "normalisedSpeechMs": 8132
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -10,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 8036,
+   "normalisedSpeechMs": 8036
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -10,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8100,
+   "normalisedSpeechMs": 8132
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -10,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 8538,
+   "normalisedSpeechMs": 8538
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -10,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 8602,
+   "normalisedSpeechMs": 8570
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -20,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 8068,
+   "normalisedSpeechMs": 8036
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -20,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8164,
+   "normalisedSpeechMs": 8132
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -20,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 8068,
+   "normalisedSpeechMs": 8036
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -20,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8164,
+   "normalisedSpeechMs": 8132
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -20,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 8506,
+   "normalisedSpeechMs": 8538
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -20,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 8698,
+   "normalisedSpeechMs": 8570
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -30,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7748,
+   "normalisedSpeechMs": 8036
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -30,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 9142,
+   "normalisedSpeechMs": 8132
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -30,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7748,
+   "normalisedSpeechMs": 8036
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -30,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 9142,
+   "normalisedSpeechMs": 8132
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -30,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 8538,
+   "normalisedSpeechMs": 8538
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -30,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 8794,
+   "normalisedSpeechMs": 8570
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -40,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7364,
+   "normalisedSpeechMs": 8036
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -40,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8822,
+   "normalisedSpeechMs": 8132
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -40,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7364,
+   "normalisedSpeechMs": 8036
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -40,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8822,
+   "normalisedSpeechMs": 8132
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -40,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 8538,
+   "normalisedSpeechMs": 8538
+  },
+  {
+   "clip": "nl_nl-2",
+   "targetPeakDbfs": -40,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 8730,
+   "normalisedSpeechMs": 8570
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -3,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7734,
+   "normalisedSpeechMs": 7734
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -3,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8228,
+   "normalisedSpeechMs": 8228
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -3,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7734,
+   "normalisedSpeechMs": 7734
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -3,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8228,
+   "normalisedSpeechMs": 8228
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -3,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 8244,
+   "normalisedSpeechMs": 8244
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -3,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 8308,
+   "normalisedSpeechMs": 8308
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -10,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7734,
+   "normalisedSpeechMs": 7734
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -10,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8228,
+   "normalisedSpeechMs": 8228
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -10,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7734,
+   "normalisedSpeechMs": 7734
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -10,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8228,
+   "normalisedSpeechMs": 8228
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -10,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 8212,
+   "normalisedSpeechMs": 8244
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -10,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 8308,
+   "normalisedSpeechMs": 8308
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -20,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7638,
+   "normalisedSpeechMs": 7734
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -20,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8804,
+   "normalisedSpeechMs": 8228
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -20,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7638,
+   "normalisedSpeechMs": 7734
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -20,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 8804,
+   "normalisedSpeechMs": 8228
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -20,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 8212,
+   "normalisedSpeechMs": 8244
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -20,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 8308,
+   "normalisedSpeechMs": 8308
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -30,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7876,
+   "normalisedSpeechMs": 7734
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -30,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 9326,
+   "normalisedSpeechMs": 8228
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -30,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 7876,
+   "normalisedSpeechMs": 7734
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -30,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 9326,
+   "normalisedSpeechMs": 8228
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -30,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 8244,
+   "normalisedSpeechMs": 8244
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -30,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 8436,
+   "normalisedSpeechMs": 8308
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -40,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 8196,
+   "normalisedSpeechMs": 7734
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -40,
+   "model": "pinned silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 9294,
+   "normalisedSpeechMs": 8228
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -40,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.5,
+   "speechMs": 8196,
+   "normalisedSpeechMs": 7734
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -40,
+   "model": "release silero_vad.onnx",
+   "threshold": 0.2,
+   "speechMs": 9294,
+   "normalisedSpeechMs": 8228
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -40,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.5,
+   "speechMs": 8148,
+   "normalisedSpeechMs": 8244
+  },
+  {
+   "clip": "nl_nl-3",
+   "targetPeakDbfs": -40,
+   "model": "silero_vad_v5.onnx",
+   "threshold": 0.2,
+   "speechMs": 8602,
+   "normalisedSpeechMs": 8308
+  }
+ ]
+}

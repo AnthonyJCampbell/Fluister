@@ -1,0 +1,6 @@
+{"t":252,"ev":"koffi.loaded","ok":true}
+{"t":1254,"ev":"rec.window_ready","workletReady":false,"secureContext":true,"protocol":"app:"}
+{"t":1494,"ev":"rec.context","requested":16000,"actual":16000,"ms":237}
+{"t":1516,"ev":"rec.worklet","ok":true,"url":"app:","ms":23}
+{"t":1797,"ev":"window.loaded","name":"test","ok":true}
+{"t":1799,"ev":"attach.started"}
