@@ -11,6 +11,7 @@ import type { MessageCode } from '@fluister/core/contracts/errors';
 import type { Platform } from '@fluister/core/contracts/platform';
 import type { Clock, Recorder, Transcriber, Vad } from '@fluister/core/contracts/ports';
 import type { HistoryStore, SettingsStore } from '@fluister/core/contracts/stores';
+import type { HistoryLimit } from '@fluister/core/contracts/history';
 import type { Language } from '@fluister/core/contracts/types';
 import { createDictationMachine, type DictationEffect, type DictationMachine } from '@fluister/core/dictation/index';
 import type { FlushableLogger } from '@fluister/core/log/index';
@@ -54,7 +55,11 @@ export interface AppDeps {
   clock: Clock;
   logger: FlushableLogger;
   settings: SettingsStore;
-  history: HistoryStore;
+  /**
+   * The history store, or a function that creates it with the configured limit once the settings are loaded. The real
+   * app passes a function: a file store loading with its default limit trims a longer history (§4.8).
+   */
+  history: HistoryStore | ((limit: HistoryLimit) => HistoryStore);
   overlay: OverlayPort;
   /** The installed model for a catalogue id, or null if it is not installed. */
   findModel(id: string): Promise<InstalledModel | null>;
@@ -130,8 +135,11 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
   const loaded = await deps.settings.load();
   logger.event('settings_loaded', { ...loaded });
   if (loaded.corrupt) overlay.show({ kind: 'message', code: 'settings_corrupt' }, DICTATION_TIMING.errorShowMs);
-  await deps.history.load();
-  await deps.history.setLimit(deps.settings.get().history.limit);
+  // The store gets the limit before it reads the file: loading with the default would trim a longer history.
+  let historyLimit = deps.settings.get().history.limit;
+  const history = typeof deps.history === 'function' ? deps.history(historyLimit) : deps.history;
+  await history.load();
+  if (typeof deps.history !== 'function') await history.setLimit(historyLimit);
 
   /** Assigned once the engine is loaded; messages shown before that have no dictation to look at. */
   const current: { machine: DictationMachine | null } = { machine: null };
@@ -232,7 +240,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
     transcriber,
     clock,
     logger,
-    history: deps.history,
+    history,
     settings: () => deps.settings.get(),
     hasModel: () => model !== null,
     newId: deps.newId,
@@ -283,13 +291,12 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
   const stopLevels = deps.recorder.onLevel((db) => overlay.level?.(db));
 
   // A model chosen in Settings or the tray: reload the engine (§4.4: warm from start-up until a model change).
-  let historyLimit = deps.settings.get().history.limit;
   const stopSettings = deps.settings.onChange((s) => {
     if (s.speech.model !== modelId) void loadModel(s.speech.model, false);
     // §4.8: switching the limit trims at once; 0 deletes the file.
     if (s.history.limit !== historyLimit) {
       historyLimit = s.history.limit;
-      void deps.history.setLimit(historyLimit);
+      void history.setLimit(historyLimit);
     }
   });
 

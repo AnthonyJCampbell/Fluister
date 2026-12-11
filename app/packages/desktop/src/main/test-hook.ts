@@ -188,7 +188,8 @@ export async function startTestApp(options: TestAppOptions): Promise<TestApp> {
 
   const files = new NodeFileStore(options.userDataV2);
   const settings = new FileSettingsStore(files, clock);
-  const history = new FileHistoryStore(files, options.crypto);
+  // Created by createApp once the settings are loaded; the hook reads it afterwards.
+  let history!: FileHistoryStore;
   const noModel = options.env['FLUISTER_TEST_NO_MODEL'] === '1';
 
   app = await createApp({
@@ -203,7 +204,7 @@ export async function startTestApp(options: TestAppOptions): Promise<TestApp> {
     clock,
     logger,
     settings,
-    history,
+    history: (limit) => (history = new FileHistoryStore(files, options.crypto, limit)),
     overlay,
     findModel: async (id): Promise<InstalledModel | null> =>
       noModel ? null : { id, engine: 'parakeet', files: [], builtIn: true },

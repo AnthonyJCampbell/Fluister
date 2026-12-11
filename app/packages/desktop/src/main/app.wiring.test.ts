@@ -8,7 +8,11 @@ import {
   FakeLogger,
   FakeRecorder,
   FakeSettingsStore,
+  FakeCrypto,
+  MemoryFileStore,
 } from '@fluister/core/contracts/fakes/index';
+import { FileHistoryStore } from '@fluister/core/history/store';
+import { FileSettingsStore } from '@fluister/core/settings/store';
 import { FakeSpeechEngine, FakeVad } from '@fluister/engines/fake/index';
 import { createFakePlatform } from '@fluister/platform/fake/index';
 import { describe, expect, it } from 'vitest';
@@ -219,6 +223,45 @@ describe('clipboard history setting on every paste call (§4.7, D25)', () => {
       ['copy', on],
     ]);
     await t.app.quit();
+  });
+});
+
+describe('history limit at start-up (§4.8)', () => {
+  it('150 entries at limit 500 survive a restart', async () => {
+    const files = new MemoryFileStore();
+    const crypto = new FakeCrypto();
+    const clock = new FakeClock(0);
+    const stores: FileHistoryStore[] = [];
+    const run = async () => {
+      const t = await start({
+        settings: new FileSettingsStore(files, clock),
+        history: (limit) => {
+          const store = new FileHistoryStore(files, crypto, limit);
+          stores.push(store);
+          return store;
+        },
+      });
+      return { t, history: stores.at(-1)! };
+    };
+
+    await new FileSettingsStore(files, clock).update({ history: { limit: 500 } });
+    const first = await run();
+    for (let i = 0; i < 150; i++) {
+      await first.history.add({
+        id: `h${i}`,
+        time: i,
+        text: `entry ${i}`,
+        durationMs: 1000,
+        language: 'en',
+        model: 'm',
+        outcome: 'pasted',
+      });
+    }
+    await first.t.app.quit();
+
+    const second = await run();
+    expect(second.history.list()).toHaveLength(150);
+    await second.t.app.quit();
   });
 });
 

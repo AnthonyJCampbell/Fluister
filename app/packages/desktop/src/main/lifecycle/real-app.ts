@@ -62,7 +62,6 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
   const roots = [paths.builtInModelsDir, paths.modelsDir].filter((r): r is string => r !== null);
 
   const settings = new FileSettingsStore(new NodeFileStore(paths.userDataV2), systemClock);
-  const history = new FileHistoryStore(new NodeFileStore(paths.userDataV2), new SafeStorageCrypto(safeStorage));
   const models = createModelStore({
     catalog,
     files: new NodeFileStore(paths.modelsDir),
@@ -131,7 +130,8 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
     clock: systemClock,
     logger,
     settings,
-    history,
+    history: (limit) =>
+      new FileHistoryStore(new NodeFileStore(paths.userDataV2), new SafeStorageCrypto(safeStorage), limit),
     overlay: (overlay = createOverlay(ctx, { position: () => settings.get().overlay.position })),
     findModel: async (id) => {
       const entry = catalog.find((e) => e.id === id);
