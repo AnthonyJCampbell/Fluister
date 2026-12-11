@@ -1,0 +1,12 @@
+{
+ "ok": true,
+ "electron": "45.6.1",
+ "node": "24.23.0",
+ "processType": "utility",
+ "vadRegions": 4,
+ "text": "And so, my fellow Americans, ask not what your country can do for you. Ask what you can do for your country.",
+ "ms": 4168,
+ "loadMs": 8709,
+ "peakMemoryMb": 882,
+ "externalBuffers": "refused: External buffers are not allowed"
+}

@@ -223,21 +223,24 @@ Sonnet for the rest; AUTOPILOT.md §5).
 ### S12. Windows shortcuts, focus, permissions, start-up
 - **Owns:** `platform/src/windows/{hotkeys,focus,permissions,startup}/**`, `platform/src/windows/win32/{keyboard,window}.ts`.
 - **Goal:** §4.2 and the Platform members `hotkeys`, `focus`, `permissions`, `startup` for Windows, plus
-  `anyModifierDown()` for S13. Toggle mode first (key-down only); key-up detection for the optional hold mode
-  second, and only if S1b showed it works.
+  `anyModifierDown()` for S13. Toggle mode only (key-down); `capabilities().keyUp` is false, no key-up poller (D24).
+  Other programs can react to the same shortcut through a keyboard hook (S1b).
 - **Done when:** `combo-map.test.ts` (KeyboardEvent.code ↔ accelerator ↔ virtual key, every valid key; `cancel` =
-  Esc), `keyup-poller.test.ts` (fake key-state source: release order, auto-repeat, 30 ms),
-  `hotkeys-focus.contract.test.ts`, `hotkeys.local.test.ts`.
+  Esc), `hotkeys-focus.contract.test.ts`, `hotkeys.local.test.ts`.
 - **Manual:** S12.md. **Where:** local. **Needs:** S1b, S3. **~3.5 h.**
 
 ### S13. Paste and clipboard
 - **Owns:** `platform/src/windows/paste/**`, `platform/src/windows/win32/{input,clipboard}.ts`.
 - **Goal:** §4.7 methods clipboard, shiftInsert, copyOnly and `copy()`. Focus, session-lock and modifier checks
   arrive as injected functions (S16 wires S12's real ones).
+  Adds the `paste.clipboardHistory` setting (default true, D25): the field in the core settings type, schema and
+  defaults, and the matching optional parameters on the paste contract (§3.3). All additive; S13 may edit those files
+  for this only. S16 passes the current setting to both `deliver` and `copy`; S18 shows the switch.
 - **Done when:** `deliver.test.ts` (every branch of §4.7 with fake Win32 ports and fake checks, incl. restore only
-  when the sequence number is unchanged, > 20 MB, opt-out formats on every write, copyOnly reads the clipboard
+  when the sequence number is unchanged, > 20 MB, the opt-out formats of §4.7 with `clipboardHistory` on and off, copyOnly reads the clipboard
   zero times), `clipboard-roundtrip.local.test.ts`.
-- **Manual:** S13.md (Notepad, Chrome, Word, Terminal, elevated Notepad → copied, Win+V shows nothing from Fluister).
+- **Manual:** S13.md (Notepad, Chrome, Word, Terminal, elevated Notepad → copied, Win+V shows the dictation with the history setting on and nothing
+  from Fluister with it off).
 - **Where:** local. **Needs:** S1b, S3. **~3.5 h.**
 
 ### S14. Recorder
