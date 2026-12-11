@@ -131,16 +131,25 @@ export class ParakeetEngine implements SpeechEngine {
     const stopped = new Promise<EngineError>((resolve) => (stop = resolve));
     const onAbort = () => stop('cancelled');
     signal.addEventListener('abort', onAbort, { once: true });
-    const timer = this.timers.setTimeout(() => stop('timeout'), options.timeoutMs);
+    // The deadline outlives an abort: the caller's own limit of the same length (core's queue) fires first, and a
+    // decode cannot be interrupted, so a host that still owes the answer when it passes is replaced by a fresh one.
+    let owed = true;
+    const timer = this.timers.setTimeout(() => {
+      stop('timeout');
+      if (!owed) return;
+      this.pending.delete(id);
+      this.link.restart();
+    }, options.timeoutMs);
     try {
-      const answer = await Promise.race([this.call(id, toFrames(id, audio.samples)), stopped]);
-      if (typeof answer === 'string') {
-        this.pending.delete(id);
-        // A decode cannot be interrupted: after a missed deadline a fresh host is the only way to get the next
-        // segment through in time. A cancel just drops the answer.
-        if (answer === 'timeout') this.link.restart();
-        return { ok: false, error: answer };
-      }
+      const call = this.call(id, toFrames(id, audio.samples)).then((a) => {
+        // Answered, or the host is gone.
+        owed = false;
+        this.timers.clearTimeout(timer);
+        return a;
+      });
+      const answer = await Promise.race([call, stopped]);
+      // A cancel just drops the late answer.
+      if (typeof answer === 'string') return { ok: false, error: answer };
       if (answer === null) return { ok: false, error: 'crashed' };
       if (answer.type !== 'transcribed') {
         return {
@@ -155,7 +164,6 @@ export class ParakeetEngine implements SpeechEngine {
       };
     } finally {
       signal.removeEventListener('abort', onAbort);
-      this.timers.clearTimeout(timer);
     }
   }
 

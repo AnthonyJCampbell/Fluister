@@ -1,12 +1,14 @@
 // ParakeetEngine's error paths and the restart behaviour of §4.4.4, through the real host loop (in-process) with a
 // stand-in for sherpa-onnx.
 import type { InstalledModel, TranscribeOptions } from '@fluister/core/contracts/engine';
+import { FakeClock } from '@fluister/core/contracts/fakes/index';
+import { SerialQueue } from '@fluister/core/transcribe/queue';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ParakeetEngine, parakeetFiles } from './engine';
+import { ParakeetEngine, parakeetFiles, type SpeechHostLink } from './engine';
 import { FAKE_TEXT, fakeSherpa } from './fake-sherpa.test-util';
 import type { SherpaHostModule } from './host';
 import { inProcessHost } from './in-process-host.test-util';
-import type { ToHost } from './protocol';
+import type { FromHost, ToHost } from './protocol';
 import { superviseHost, type SupervisedHost } from './supervisor';
 
 const model: InstalledModel = {
@@ -62,6 +64,42 @@ const waitFor = async (cond: () => boolean) => {
   for (let i = 0; i < 200 && !cond(); i++) await new Promise((r) => setTimeout(r, 5));
   expect(cond()).toBe(true);
 };
+
+/** A host that loads at once and never answers anything else by itself; the engine's timers run on a FakeClock. */
+function silentHost() {
+  const clock = new FakeClock(0);
+  const sent: ToHost[] = [];
+  const listeners: ((m: FromHost) => void)[] = [];
+  const state = { restarts: 0 };
+  const answer = (m: FromHost) => listeners.forEach((l) => l(m));
+  const link: SpeechHostLink = {
+    send(m) {
+      sent.push(m);
+      if (m.type === 'load') queueMicrotask(() => answer({ type: 'loaded', id: m.id, ms: 0 }));
+      return true;
+    },
+    onMessage: (l) => {
+      listeners.push(l);
+      return () => undefined;
+    },
+    onExit: () => () => undefined,
+    onReady: () => () => undefined,
+    whenReady: () => Promise.resolve(true),
+    restart: () => void state.restarts++,
+  };
+  const engine = new ParakeetEngine(link, {
+    resolveFile: (_m, f) => f,
+    vadModel: null,
+    threads: 4,
+    timers: {
+      setTimeout: (fn, ms) => clock.setTimeout(fn, ms),
+      clearTimeout: (cancel) => (cancel as () => void)(),
+    },
+  });
+  return { clock, sent, state, link, engine, answer };
+}
+
+const flush = () => new Promise((r) => setImmediate(r));
 
 describe('parakeetFiles', () => {
   it('finds the four files by name', () => {
@@ -180,6 +218,34 @@ describe('ParakeetEngine', () => {
     setDecodeMs(5);
     await waitFor(() => spawned() === 2);
     expect((await engine.transcribe(speech, opts(), signal())).ok).toBe(true);
+  });
+
+  it("restarts a hung host although core's queue, with the same time limit, aborts the request first", async () => {
+    const { clock, state, engine } = silentHost();
+    await engine.load(model);
+    const queue = new SerialQueue<unknown>(clock, 60_000);
+    queue.add({ run: (s) => engine.transcribe(speech, opts({ timeoutMs: 1000 }), s), timeoutMs: 1000 });
+    const result = queue.close();
+    await flush();
+    clock.advance(1000);
+    expect(await result).toEqual({ ok: false, error: 'timeout' });
+    expect(state.restarts).toBe(1);
+    clock.advance(10_000);
+    expect(state.restarts).toBe(1);
+  });
+
+  it('does not restart when the answer to a cancelled request still arrives in time', async () => {
+    const { clock, sent, state, engine, answer } = silentHost();
+    await engine.load(model);
+    const ac = new AbortController();
+    const pending = engine.transcribe(speech, opts({ timeoutMs: 1000 }), ac.signal);
+    await flush();
+    ac.abort();
+    expect(await pending).toEqual({ ok: false, error: 'cancelled' });
+    answer({ type: 'transcribed', id: sent.at(-1)!.id, text: 'late', ms: 1 });
+    await flush();
+    clock.advance(1000);
+    expect(state.restarts).toBe(0);
   });
 
   it('says crashed when the host is stopped for good', async () => {
