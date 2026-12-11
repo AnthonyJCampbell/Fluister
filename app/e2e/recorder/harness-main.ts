@@ -41,12 +41,15 @@ interface Stats {
   cues: { name: CueName; played: boolean }[];
   /** ms from start() to the first frame event in main. */
   firstFrameMs: number | null;
+  /** How long the last stop() took. */
+  stopMs: number | null;
 }
 
 let rec: RecorderWindow;
 let pcm: Int16Array[] = [];
 let stats: Stats;
 let startCalledAt = 0;
+let startCalledEpoch = 0;
 let stopCalledAt: number | null = null;
 
 function resetStats(): void {
@@ -64,6 +67,7 @@ function resetStats(): void {
     micClosed: [],
     cues: [],
     firstFrameMs: null,
+    stopMs: null,
   };
 }
 resetStats();
@@ -99,11 +103,15 @@ void app.whenReady().then(async () => {
     reset: () => resetStats(),
     start: (id: string) => {
       startCalledAt = performance.now();
+      startCalledEpoch = Date.now();
       return r.start(id, { id: null, label: null });
     },
     stop: () => {
       stopCalledAt = performance.now();
-      return r.stop();
+      return r.stop().then((res) => {
+        stats.stopMs = performance.now() - stopCalledAt!;
+        return res;
+      });
     },
     cancel: () => r.cancel(),
     playCue: (name: CueName) => r.playCue(name),
@@ -138,6 +146,7 @@ async function measure(
   for (let i = 0; i < runs; i++) {
     resetStats();
     const started = await h.start(`m${i}`);
+    const startResolvedMs = Math.round(performance.now() - startCalledAt);
     await pause(1500);
     const stopped = await h.stop();
     await pause(50);
@@ -146,7 +155,9 @@ async function measure(
       JSON.stringify({
         run: i,
         started: (started as { ok: boolean }).ok,
+        startResolvedMs,
         firstFrameInMainMs: stats.firstFrameMs === null ? null : Math.round(stats.firstFrameMs),
+        toPageMs: t ? t.commandAt - startCalledEpoch : null,
         devicesMs: t ? Math.round(t.devicesMs) : null,
         getUserMediaMs: t ? Math.round(t.getUserMediaMs) : null,
         graphMs: t ? Math.round(t.graphMs) : null,

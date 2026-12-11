@@ -24,6 +24,8 @@ export interface MicTiming {
   getUserMediaMs: number;
   graphMs: number;
   firstSampleMs: number;
+  /** Epoch ms when the start command reached the page. */
+  commandAt: number;
   trackSampleRate: number | null;
   trackChannels: number | null;
 }
@@ -194,8 +196,6 @@ export function createWindowRecorder(deps: WindowRecorderDeps): WindowRecorder {
     },
 
     async start(dictationId, device) {
-      const access = deps.micAccess();
-      if (access === 'denied' || access === 'restricted') return { ok: false, error: 'mic_denied' };
       if (active !== null) return { ok: false, error: 'mic_unavailable' };
       const a: Active = { id: dictationId, samples: 0, peakDbfs: -Infinity, settleStart: null, settleStop: null };
       active = a;
@@ -222,8 +222,12 @@ export function createWindowRecorder(deps: WindowRecorderDeps): WindowRecorder {
           a.settleStart({ ok: false, error: 'mic_unavailable' });
         }
       });
-      if (!result.ok && active === a) active = null;
-      return result;
+      if (result.ok) return result;
+      if (active === a) active = null;
+      // §4.3: the Windows privacy switch decides denied. Asked only after a failure: the call blocks main for
+      // 55–100 ms on the demo laptop, which on the way in would delay every microphone start by that much.
+      const access = deps.micAccess();
+      return access === 'denied' || access === 'restricted' ? { ok: false, error: 'mic_denied' } : result;
     },
 
     on(event, cb) {

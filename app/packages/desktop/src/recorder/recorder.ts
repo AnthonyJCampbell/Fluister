@@ -21,16 +21,20 @@ const bridge = (window as unknown as { fluisterRecorder: Bridge }).fluisterRecor
 /** §4.3: raw microphone, no browser processing. */
 const AUDIO_CONSTRAINTS = { echoCancellation: false, noiseSuppression: false, autoGainControl: false } as const;
 
-async function setUp(): Promise<{ ctx: AudioContext; node: AudioWorkletNode | null }> {
+async function setUp(): Promise<{ ctx: AudioContext; node: AudioWorkletNode | null; mute: GainNode }> {
   const ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'interactive' });
   // The context must keep running between dictations; resume it if Chromium ever suspends it.
   ctx.addEventListener('statechange', () => {
     if (ctx.state === 'suspended') void ctx.resume();
   });
+  // A silent path to the destination: while the worklet is connected to it, the audio thread pulls the worklet.
+  const mute = ctx.createGain();
+  mute.gain.value = 0;
+  mute.connect(ctx.destination);
   try {
     await ctx.audioWorklet.addModule(workletUrl);
   } catch {
-    return { ctx, node: null };
+    return { ctx, node: null, mute };
   }
   // Mono by down-mixing in the graph, so the worklet reads one channel whatever the microphone delivers.
   const node = new AudioWorkletNode(ctx, PROCESSOR_NAME, {
@@ -41,15 +45,22 @@ async function setUp(): Promise<{ ctx: AudioContext; node: AudioWorkletNode | nu
     channelCountMode: 'explicit',
     channelInterpretation: 'speakers',
   });
-  // A silent path to the destination keeps the node pulled by the audio thread.
-  const mute = ctx.createGain();
-  mute.gain.value = 0;
-  node.connect(mute).connect(ctx.destination);
   if (ctx.state !== 'running') await ctx.resume().catch(() => undefined);
-  return { ctx, node };
+  return { ctx, node, mute };
 }
 
-void setUp().then(({ ctx, node }) => {
+void setUp().then(({ ctx, node, mute }) => {
+  // The worklet joins the graph only while a dictation uses it. The context itself keeps running (resuming it is the
+  // slow part, S1b), but between dictations the audio thread then makes no JavaScript calls: with the worklet always
+  // pulled, the idle page cost about 1.4 CPU-seconds a minute on the demo laptop.
+  let users = 0;
+  const join = () => {
+    if (node !== null && users++ === 0) node.connect(mute);
+  };
+  const leave = () => {
+    if (node === null || users === 0) return;
+    if (--users === 0) node.disconnect();
+  };
   const session = new RecorderSession({
     bridge,
     openMic: (deviceId) =>
@@ -59,6 +70,7 @@ void setUp().then(({ ctx, node }) => {
     enumerate: () => navigator.mediaDevices.enumerateDevices(),
     connect: (stream) => {
       if (node === null) return () => undefined;
+      join(); // left again when the worklet reports this dictation 'ended' (after its last frame)
       const source = ctx.createMediaStreamSource(stream as unknown as MediaStream);
       source.connect(node);
       return () => source.disconnect();
@@ -70,7 +82,12 @@ void setUp().then(({ ctx, node }) => {
       return () => window.clearTimeout(t);
     },
   });
-  if (node !== null) node.port.onmessage = (e: MessageEvent<FromWorklet>) => session.onWorklet(e.data);
+  if (node !== null) {
+    node.port.onmessage = (e: MessageEvent<FromWorklet>) => {
+      if (e.data.type === 'ended') leave();
+      session.onWorklet(e.data);
+    };
+  }
 
   const cueBuffers = new Map<CueName, AudioBuffer>();
   function playCue(name: CueName): void {

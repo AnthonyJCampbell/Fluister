@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('fluisterRecorder', {
     getUserMediaMs: number;
     graphMs: number;
     firstSampleMs: number;
+    commandAt: number;
     trackSampleRate: number | null;
     trackChannels: number | null;
   }) => ipcRenderer.send('recorder:timing', t),

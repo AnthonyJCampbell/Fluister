@@ -69,6 +69,8 @@ test('records the whole fixture: first frame, 100 ms frames, its length within Â
   expect(stats.micClosed).toHaveLength(1);
   expect(stats.micClosed[0]!.tracksEnded).toBe(true);
   expect(stats.micClosed[0]!.sinceStopMs!).toBeLessThanOrEqual(500);
+  // The worklet answered the stop with its last partial frame and 'ended' (stop does not wait out its 300 ms limit).
+  expect(stats.stopMs!).toBeLessThan(250);
   // The parts of the start were measured once.
   expect(stats.timings).toHaveLength(1);
   expect(stats.timings[0]!.firstSampleMs).toBeGreaterThanOrEqual(stats.timings[0]!.getUserMediaMs);

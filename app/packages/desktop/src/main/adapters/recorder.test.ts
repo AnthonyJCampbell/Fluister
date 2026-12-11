@@ -5,10 +5,33 @@ import { createSim } from '../../../../../test-support/recorder-sim';
 const DEFAULT = { id: null, label: null };
 
 describe('recorder: start', () => {
-  it('denied by Windows privacy settings: mic_denied without asking the page', async () => {
-    const sim = createSim({ micAccess: 'denied' });
+  it('denied by Windows privacy settings: the failed open reports mic_denied', async () => {
+    const sim = createSim({ micAccess: 'denied', failOpen: { id: 'any', name: 'NotReadableError' } });
     expect(await sim.recorder.start('d1', DEFAULT)).toEqual({ ok: false, error: 'mic_denied' });
-    expect(sim.sent).toEqual([]);
+    const restricted = createSim({ micAccess: 'restricted', failOpen: { id: 'any', name: 'AbortError' } });
+    expect(await restricted.recorder.start('d1', DEFAULT)).toEqual({ ok: false, error: 'mic_denied' });
+  });
+
+  it('the privacy status is not asked on the way in (it blocks main for ~50–100 ms), only after a failure', async () => {
+    let asked = 0;
+    const sim = createSim({
+      micAccess: () => {
+        asked++;
+        return 'granted';
+      },
+    });
+    expect((await sim.recorder.start('d1', DEFAULT)).ok).toBe(true);
+    expect(asked).toBe(0);
+    await sim.recorder.cancel();
+    const failing = createSim({
+      micAccess: () => {
+        asked++;
+        return 'granted';
+      },
+      failOpen: { id: 'any', name: 'NotReadableError' },
+    });
+    expect(await failing.recorder.start('d1', DEFAULT)).toEqual({ ok: false, error: 'mic_unavailable' });
+    expect(asked).toBe(1);
   });
 
   it('getUserMedia refused: mic_denied; device busy: mic_unavailable; then a new start works', async () => {

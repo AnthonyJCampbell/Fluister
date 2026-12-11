@@ -66,6 +66,8 @@ export const recorderChannels = {
       getUserMediaMs: z.number().nonnegative(),
       graphMs: z.number().nonnegative(),
       firstSampleMs: z.number().nonnegative(),
+      /** Wall clock (epoch ms) when the start command reached the page: main subtracts its send time for the IPC hop. */
+      commandAt: z.number().nonnegative(),
       trackSampleRate: z.number().nonnegative().nullable(),
       trackChannels: z.number().int().nonnegative().nullable(),
     }),

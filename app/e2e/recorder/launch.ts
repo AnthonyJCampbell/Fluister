@@ -21,6 +21,7 @@ export interface HarnessStats {
   micClosed: { dictationId: string; tracksEnded: boolean; ms: number; sinceStopMs: number | null }[];
   cues: { name: CueName; played: boolean }[];
   firstFrameMs: number | null;
+  stopMs: number | null;
 }
 
 type Res = { ok: boolean; value?: Record<string, unknown>; error?: string };

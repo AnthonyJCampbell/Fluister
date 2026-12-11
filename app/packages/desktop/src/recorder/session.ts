@@ -36,6 +36,7 @@ export interface SessionBridge {
     getUserMediaMs: number;
     graphMs: number;
     firstSampleMs: number;
+    commandAt: number;
     trackSampleRate: number | null;
     trackChannels: number | null;
   }): void;
@@ -63,6 +64,8 @@ interface Active {
   gen: number;
   /** When the start command reached the page. */
   t0: number;
+  /** Wall clock at t0. */
+  commandAt: number;
   devicesMs: number;
   getUserMediaMs: number;
   graphMs: number;
@@ -92,6 +95,7 @@ export class RecorderSession {
       id: dictationId,
       gen: ++this.gen,
       t0,
+      commandAt: Date.now(),
       devicesMs: 0,
       getUserMediaMs: 0,
       graphMs: 0,
@@ -207,6 +211,7 @@ export class RecorderSession {
         getUserMediaMs: a.getUserMediaMs,
         graphMs: a.graphMs,
         firstSampleMs: this.deps.now() - a.t0,
+        commandAt: a.commandAt,
         trackSampleRate: settings.sampleRate ?? null,
         trackChannels: settings.channelCount ?? null,
       });

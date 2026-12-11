@@ -58,7 +58,7 @@ export class FakeTrack implements TrackLike {
 
 export interface SimOptions {
   devices?: { deviceId: string; label: string }[];
-  micAccess?: MicAccess;
+  micAccess?: MicAccess | (() => MicAccess);
   /** Thrown by getUserMedia (DOMException name) for a device id, or 'any'. */
   failOpen?: { id: string | null | 'any'; name: string };
   /** The page never says ready. */
@@ -160,7 +160,7 @@ export function createSim(opts: SimOptions = {}): Sim {
     target: () => target,
     ipc,
     isOurs: (e) => e.sender === OURS,
-    micAccess: () => opts.micAccess ?? 'granted',
+    micAccess: () => (typeof opts.micAccess === 'function' ? opts.micAccess() : (opts.micAccess ?? 'granted')),
     clock: {
       now: () => Date.now(),
       setTimeout(fn, ms) {
