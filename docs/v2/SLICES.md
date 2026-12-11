@@ -334,6 +334,28 @@ Sonnet for the rest; AUTOPILOT.md §5).
 | S25 | Paste-last and cycle-language shortcuts | `settings/pages/general/**`, `main/tray/**`, `main/app.ts` | S16, S18 |
 | S26 | Download resume (Range + sidecar) and free-space check before download | `core/src/models/**` | S9, S20 |
 
+### S31. Online engine: OpenAI (opt-in)
+- **Owns:** `engines/src/openai/**`, `core/src/secrets/**`, the online entries in `app/models/catalog.json`, the
+  "Online writing" section of `desktop/src/settings/pages/speech/**`, `desktop/src/main/ipc/secrets.ts` and
+  `desktop/src/shared/ipc/secrets.ts` (a new IPC domain), the settings migration that adds `speech.localModel` and
+  `online.consentAt`, the online fallback in `core/src/transcribe/**`, `app/scripts/bench-online.mjs`,
+  `desktop/src/main/app.ts` (registering the online engine, nothing else; never at the same time as S11, which
+  registers Whisper there), `docs/v2/manual-checks/S31.md`.
+- **Goal:** §4.4.5. The `openai` `SpeechEngine`, `SecretStore`, the key's IPC (save, status, test, clear; never
+  read back), fallback to the warm local model, overlay and tray badges, messages and log events from the spec.
+  Resolves the S31 TBDs (model ids, response format, language reporting, timeout) from OpenAI's current API
+  reference and appends a `DECISIONS.md` entry.
+- **Done when:** `openai-client.test.ts` (fake server: every route in §8.4, fields sent, no redirect, loopback-only
+  override), `secret-store.test.ts` (round trip, unavailable encryption, planted marker not in plain text, clear
+  deletes the file), `online-fallback.test.ts` (each `OnlineError` mid-dictation: remaining segments go local, text
+  complete, message right, auth/quota skip online until a new key), `online.e2e.ts` (consent flow, key never in an
+  IPC response or renderer, badge shown, privacy test from §8.5 with the key marker), lint fixture for `fetch`/`net`.
+  **Manual:** S31.md, run by Anthony with his own key: Test key, dictate the en-5s and nl-5s phrases online, pull
+  the network cable mid-dictation and see the fallback, Remove key. **Bench:** Anthony runs
+  `npm run bench:online` (key from `OPENAI_API_KEY` in his own terminal; agents never see a key) on the private
+  fixtures; the script prints WER and latency per clip next to S1a's table and stores no transcripts.
+- **Where:** local (safeStorage and the e2e need Windows). **Needs:** S16, S18. **~4 h.** **Review:** full.
+
 ## Phase 5: Swift app and macOS
 
 | Slice | Goal | Needs |
@@ -354,9 +376,9 @@ Push as wide as the dependency graph and the laptop allow.
 | 2 | S4, S5, S6, S7, S8, S9, S10, S30, then S16a | as wide as capacity allows; S16a after S6 and S30 |
 | 3 | S30b, S12, S13, S14, then S17, S24 | local, three at a time; critical ones first |
 | 4 | S16 | the first working app, Parakeet only (D27) |
-| 5 | S11, S15, S18, S22, S23, S25, S27 | S11 after the S1a bench; S15 after S11; S22, S23, S25 wait for S18 |
+| 5 | S11, S15, S18, S22, S23, S25, S27, S31 | S11 after the S1a bench; S15 after S11; S22, S23, S25, S31 wait for S18 |
 | 6 | S19, S20, S21, S26, S28 | |
 
 **Critical path:** S2 → S3 → S9 → S24 → S16 ≈ 14 agent hours. The S1a bench gates S11 and the final default, not
 the first working app (D27). S16a moves the first end-to-end run from S16 into Phase 1. Local work is the bottleneck (four cores, three local agents); cloud work is not.
-**If something must give:** S1c, S26, S25, S27–S28, S22, S23, S20, S19, S21 (installer), sounds.
+**If something must give:** S1c, S31, S26, S25, S27–S28, S22, S23, S20, S19, S21 (installer), sounds.
