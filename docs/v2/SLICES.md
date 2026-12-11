@@ -276,9 +276,12 @@ Sonnet for the rest; AUTOPILOT.md §5).
 - **Goal:** speak into any Windows app and the text appears. Parakeet is the only engine until S11, and
   `speech.model` defaults to it (D27). Replaces S16a's fakes with the real parts; the Windows Platform
   assembled; engines warm at start; machine → overlay mapping; lifecycle (§4.11); tray (§5.3) without History;
-  tray icon states; sounds (§5.6); notifications in accessibility mode; the test hook (§3.4).
-- **Done when:** `dictation.e2e.ts` (happy path, tap, busy press, Esc, no model, engine error, copied fallback,
-  copy failure, 10-minute cap with the fake clock, live segments arriving during recording), `privacy.e2e.ts`
+  tray icon states; sounds (§5.6); notifications in accessibility mode; the test hook (§3.4). The VAD runs in main
+  (D29, §4.4.4): the VAD model is checked against its catalogue SHA-256 before sherpa sees it, and every VAD exception
+  is caught, logged as `error` and turned into `transcribe_failed`.
+- **Done when:** `dictation.e2e.ts` (happy path, tap, busy press, Esc, no model, engine error, VAD error (the app keeps
+  running), copied fallback, copy failure, 10-minute cap with the fake clock, live segments arriving during
+  recording), a unit test that a corrupt or missing VAD model is refused before sherpa sees it, `privacy.e2e.ts`
   (§8.5), `lifecycle.e2e.ts` (single instance, quit cleanup, start-up purge, engines killed on quit),
   `testhook.packaged.test.ts`, `windows-platform.contract.test.ts`.
 - **Manual:** S16.md = the demo check: Wi-Fi off; English into Outlook or the browser; Dutch into Word; a 60 s

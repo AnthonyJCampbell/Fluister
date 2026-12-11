@@ -77,3 +77,11 @@ Agents append only for a TBD they own (AGENTS.md §5).
   (S16) ships with Parakeet only; S11 wires whisper.cpp in afterwards. The bench still decides the final default.
   Why: working dictation comes first, and S16 would otherwise wait for a bench that needs an idle laptop. Accepted
   costs: Parakeet's speed on this laptop is unmeasured, and it cannot be told which language to expect (D21).
+- D29 (2026-12-11, Anthony): the VAD runs in the main process, not in the speech host, for v2.0. Keep it, but stay on
+  the lookout for it. Why: the frozen `VadStream` contract (§3.3) is synchronous, so no process boundary can answer
+  it (S24, #62). Silero is small, about 1.8 MB and 2 % of real time. Accepted cost: a native Silero crash would
+  take the app down instead of being restarted. How the lookout works (SPEC §4.4.4): the VAD model is checked
+  against its catalogue SHA-256 before sherpa sees it, so a corrupt file never makes sherpa print its path; every
+  VAD exception is caught, logged and turned into `transcribe_failed`; and the first VAD error or unexplained end
+  of the main process opens a problem issue. That issue is the trigger to make `VadStream` asynchronous and move
+  the VAD into the host. D28 is reserved for #56.
