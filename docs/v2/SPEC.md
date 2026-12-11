@@ -437,12 +437,18 @@ works offline.
 1. **Audio stays in memory** (rule §2.3): the recorder streams 16 kHz mono 16-bit frames to main (§4.3).
 2. **Voice activity detection** runs on the frames as they arrive: Silero VAD through sherpa-onnx, in the speech
    host (§3.5), shared by both engines. Speech regions are padded by 200 ms on each side.
-3. **Live segmentation** (setting `speech.liveSegments`, default TBD(S1a)): while the user is still speaking,
-   each time a pause of at least 500 ms follows at least 3 s of speech (both TBD(S1a)), the speech since the
-   last cut is queued for the engine. A segment never exceeds 28 s: with no pause by then, cut at the quietest
-   100 ms of its last 3 s. The engine works through the queue one segment at a time while recording continues,
-   so at key release only the tail is left and long dictations finish almost as fast as short ones.
-   With it off, the whole recording, with silences longer than 1 s shortened to 1 s, goes to the engine at release.
+3. **Segmentation, always.** Every recording reaches the engine in segments, never in one piece: each time a pause
+   of at least 500 ms follows at least 3 s of speech (both TBD(S1a)), the speech since the last cut becomes a
+   segment. A segment never exceeds 28 s: with no pause by then, cut at the quietest 100 ms of its last 3 s.
+   Why: S1d found Parakeet silently dropping a whole sentence from a 47 s recording decoded in one piece
+   (WER 0.196), while the same audio in pause-separated segments came out at WER 0.01 (D22).
+   **Live segmentation** (setting `speech.liveSegments`, default TBD(S1a)) only decides *when* segments go to the
+   engine: on, each is queued as soon as it is cut, and the engine works through the queue one segment at a time
+   while recording continues, so at key release only the tail is left and long dictations finish almost as fast
+   as short ones; off, the same segments are made at release and then transcribed in order. Both give the same
+   segments for the same audio.
+   With silence filtering off (`audio.vad` false) there are no pauses to cut at: the recording is cut only by the
+   28 s rule, at the quietest 100 ms of each segment's last 3 s, measured on the raw audio level.
 4. **Pre-checks:** peak below −50 dBFS for the whole recording, or less than 250 ms of speech → `no_speech`,
    engine not run.
 5. **Join:** segment transcripts in order, one space apart, then the filter (§4.5) and the formatter (§4.6).
@@ -587,12 +593,12 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 | `shortcut.tapThresholdMs` | 300 | 150–1000 (hold mode only) |
 | `shortcut.pasteLast`, `shortcut.cycleLanguage` | null | KeyCombo or null (S25) |
 | `audio.deviceId`, `audio.deviceLabel` | null | |
-| `audio.vad` | true | silence filtering; live segmentation needs it |
+| `audio.vad` | true | silence filtering; live segmentation needs it; off, segments are cut only by the 28 s rule (§4.4.2) |
 | `speech.language` | `en` | en, nl, auto |
 | `speech.autoFallback` | `en` | en, nl |
 | `speech.model` | TBD(S1a) | catalogue id |
 | `speech.quality` | `fast` | fast, accurate (whisper only) |
-| `speech.liveSegments` | TBD(S1a), expected true | transcribe while speaking (§4.4.2) |
+| `speech.liveSegments` | TBD(S1a), expected true | transcribe while speaking (§4.4.2); off still segments, at release |
 | `text.format`, `text.spokenCommands`, `text.trailingSpace` | true | |
 | `text.spokenPunctuation` | false | |
 | `paste.method` | `clipboard` | clipboard, shiftInsert, type, copyOnly |

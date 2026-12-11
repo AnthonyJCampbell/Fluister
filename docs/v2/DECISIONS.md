@@ -53,6 +53,11 @@ Agents append only for a TBD they own (AGENTS.md §5).
 - D21 (2026-12-08, S1d): Parakeet is treated as an engine that cannot force or report a language, so the
   auto-language rerun (SPEC §4.4.2 step 6) does not apply to it. Why: sherpa-onnx 2.0.3 has no such option for this
   model, and setting one changed nothing.
+- D22 (2026-12-10, Anthony): every recording reaches the engine in segments cut at pauses (28 s cap), also with
+  live segmentation off; "off" only delays transcription until release. With VAD off, only the 28 s rule cuts.
+  Why: S1d measured Parakeet silently dropping a whole sentence from a 47 s recording decoded in one piece
+  (WER 0.196 against 0.01 in segments, PR #39). Anthony's instruction: whatever gives the best experience and the
+  lowest error rate.
 - D23 (2026-12-10, Anthony): the microphone is not left on between dictations. The audio engine stays running
   without it, and S14 brings the microphone start as low as it can; about 400 ms is acceptable only as a fallback.
   Why: S1b measured 1.5 to 3.9 s to the first frame, most of it from restarting the audio engine. (SPEC §4.3, §7)
