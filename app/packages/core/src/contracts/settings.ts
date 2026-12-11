@@ -39,6 +39,8 @@ export interface Settings {
     method: PasteMethod;
     /** 100–2000. */
     restoreDelayMs: number;
+    /** Keep dictations in the local Windows clipboard history (Win+V); never the cloud (D25). */
+    clipboardHistory: boolean;
   };
   history: { limit: 0 | 100 | 500 };
   overlay: { position: 'bottomCenter' | 'nearPointer' | 'off' };

@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import type { KeyCombo, Modifier } from '../contracts/types';
 import type { Settings, SettingsPatch } from '../contracts/settings';
+import { defaultSettings } from './defaults';
 
 /** The version of settings.json this build writes (§4.10: "a version field and a migration per version"). */
 export const SETTINGS_VERSION = 1;
@@ -59,9 +60,16 @@ const text = z.strictObject({
   trailingSpace: z.boolean(),
   spokenPunctuation: z.boolean(),
 });
-const paste = z.strictObject({
+const pasteFields = {
   method: z.enum(['clipboard', 'shiftInsert', 'type', 'copyOnly']),
   restoreDelayMs: z.number().int().min(100).max(2000),
+  clipboardHistory: z.boolean(),
+};
+// `clipboardHistory` came after settings version 1 (S13, D25): a file without it reads as the default. The patch
+// schema below uses the fields without that default, so a change to `paste.method` never resets it.
+const paste = z.strictObject({
+  ...pasteFields,
+  clipboardHistory: pasteFields.clipboardHistory.default(defaultSettings.paste.clipboardHistory),
 });
 const history = z.strictObject({ limit: z.union([z.literal(0), z.literal(100), z.literal(500)]) });
 const overlay = z.strictObject({ position: z.enum(['bottomCenter', 'nearPointer', 'off']) });
@@ -86,7 +94,7 @@ export const settingsPatchSchema: z.ZodType<SettingsPatch> = z.strictObject({
   audio: audio.partial().optional(),
   speech: speech.partial().optional(),
   text: text.partial().optional(),
-  paste: paste.partial().optional(),
+  paste: z.strictObject(pasteFields).partial().optional(),
   history: history.partial().optional(),
   overlay: overlay.partial().optional(),
   sounds: z.boolean().optional(),

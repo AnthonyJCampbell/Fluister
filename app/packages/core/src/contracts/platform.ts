@@ -30,7 +30,8 @@ export interface Platform {
     methods(): PasteMethod[];
     /** Decides copy-or-paste itself (§4.7); returns an error instead of pasting when unsafe. Never throws. */
     deliver(text: string, options: PasteOptions): Promise<Result<void, PasteError>>;
-    copy(text: string): Promise<Result<void, 'clipboard_busy'>>;
+    /** clipboardHistory: as in PasteOptions; default true (D25). */
+    copy(text: string, options?: { clipboardHistory: boolean }): Promise<Result<void, 'clipboard_busy'>>;
   };
   permissions: {
     status(kind: PermissionKind): Promise<PermissionStatus>;
