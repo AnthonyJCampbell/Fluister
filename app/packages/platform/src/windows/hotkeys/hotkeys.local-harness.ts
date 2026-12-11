@@ -1,0 +1,229 @@
+// Electron main process for hotkeys.local.test.ts: the real globalShortcut, RegisterHotKey, SendInput and focus calls.
+// Built by the test with Vite (Electron cannot load TypeScript), started with electron.exe, prints one JSON line
+// `RESULT {...}` and quits. With `--hold <accelerator>` it only holds that shortcut (another program, for in_use)
+// and prints HOLDING.
+import { spawn, type ChildProcess } from 'node:child_process';
+import { app, BrowserWindow, globalShortcut } from 'electron';
+import koffi from 'koffi';
+import { createWindowsFocus } from '../focus/index';
+import { anyModifierDown } from '../win32/keyboard';
+import { createWindowsHotkeys } from './index';
+
+const user32 = koffi.load('user32.dll');
+const KEYBDINPUT = koffi.struct('S12_KEYBDINPUT', {
+  wVk: 'uint16',
+  wScan: 'uint16',
+  dwFlags: 'uint32',
+  time: 'uint32',
+  dwExtraInfo: 'uintptr_t',
+});
+const MOUSEINPUT = koffi.struct('S12_MOUSEINPUT', {
+  dx: 'int32',
+  dy: 'int32',
+  mouseData: 'uint32',
+  dwFlags: 'uint32',
+  time: 'uint32',
+  dwExtraInfo: 'uintptr_t',
+});
+const INPUT = koffi.struct('S12_INPUT', {
+  type: 'uint32',
+  u: koffi.union('S12_INPUT_U', { mi: MOUSEINPUT, ki: KEYBDINPUT }),
+});
+const SendInput = user32.func('uint32_t __stdcall SendInput(uint32_t n, S12_INPUT *inputs, int size)');
+
+const VK = { SHIFT: 0x10, CONTROL: 0x11, MENU: 0x12, ESCAPE: 0x1b, PAUSE: 0x13, Q: 0x51, F19: 0x82, F20: 0x83 };
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function send(events: [vk: number, up: boolean][]): number {
+  const inputs = events.map(([vk, up]) => ({
+    type: 1,
+    u: { ki: { wVk: vk, wScan: 0, dwFlags: up ? 0x2 : 0, time: 0, dwExtraInfo: 0 } },
+  }));
+  return SendInput(inputs.length, inputs, koffi.sizeof(INPUT));
+}
+const tap = (mods: number[], vk: number) =>
+  send([
+    ...mods.map((m): [number, boolean] => [m, false]),
+    [vk, false],
+    [vk, true],
+    ...[...mods].reverse().map((m): [number, boolean] => [m, true]),
+  ]);
+
+const PAGE =
+  'data:text/html,' +
+  encodeURIComponent(
+    '<!doctype html><textarea id="t" autofocus></textarea><script>window.codes=[];' +
+      'addEventListener("keydown",e=>codes.push(e.key),true);</script>',
+  );
+
+const GetForegroundWindow = user32.func('intptr_t __stdcall GetForegroundWindow()');
+
+/** Windows' foreground lock can refuse a background-started process; minimise and restore usually wins (S1b). */
+async function bringToFront(win: BrowserWindow): Promise<void> {
+  const own = win.getNativeWindowHandle().readBigUInt64LE(0);
+  const inFront = () => BigInt(GetForegroundWindow() as number | bigint) === own;
+  for (let attempt = 0; attempt < 3 && !inFront(); attempt++) {
+    if (attempt > 0) {
+      win.minimize();
+      await sleep(200);
+      win.restore();
+    }
+    win.show();
+    win.focus();
+    win.webContents.focus();
+    await sleep(500);
+  }
+}
+
+async function hold(accelerator: string): Promise<void> {
+  await app.whenReady();
+  const ok = globalShortcut.register(accelerator, () => undefined);
+  process.stdout.write(ok ? 'HOLDING\n' : 'HOLD_FAILED\n');
+}
+
+async function main(): Promise<void> {
+  await app.whenReady();
+  const result: Record<string, unknown> = {};
+  const win = new BrowserWindow({ width: 400, height: 200, show: true });
+  await win.loadURL(PAGE);
+  await bringToFront(win);
+  const page = <T>(js: string) => win.webContents.executeJavaScript(js) as Promise<T>;
+  const codes = () => page<string[]>('codes.slice()');
+  const clearCodes = () => page('codes.length = 0');
+
+  // `codes` holds KeyboardEvent.key: SendInput here sends no scan code, so KeyboardEvent.code would be empty.
+  // Prove the environment: a key sent with SendInput reaches our own focused window.
+  send([
+    [VK.Q, false],
+    [VK.Q, true],
+  ]);
+  await sleep(300);
+  result.environment = { typed: await page<string>('document.getElementById("t").value'), codes: await codes() };
+
+  const focus = createWindowsFocus();
+  const ownHandle = win.getNativeWindowHandle().readBigUInt64LE(0).toString(10);
+  result.focus = {
+    target: await focus.foregroundTarget(),
+    ownHandle,
+    locked: await focus.isSessionLocked(),
+    self: focus.selfElevated(),
+  };
+
+  send([[VK.CONTROL, false]]);
+  await sleep(50);
+  const modDown = anyModifierDown();
+  send([[VK.CONTROL, true]]);
+  await sleep(50);
+  result.modifiers = { whileCtrlDown: modDown, afterRelease: anyModifierDown() };
+
+  const downs: Record<string, number> = { dictate: 0, cancel: 0, pasteLast: 0 };
+  const ups = { n: 0 };
+  const on = (id: string) => ({ down: () => void downs[id]!++, up: () => void ups.n++ });
+  const hotkeys = createWindowsHotkeys({ globalShortcut, window: win });
+  const F19: { mods: ('ctrl' | 'alt' | 'shift')[]; key: string } = { mods: ['ctrl', 'alt', 'shift'], key: 'F19' };
+  const MODS = [VK.CONTROL, VK.MENU, VK.SHIFT];
+
+  // 1. Register, press once: down fires once, the page never sees F19 (consumed).
+  result.register = hotkeys.register('dictate', F19, on('dictate'));
+  await clearCodes();
+  tap(MODS, VK.F19);
+  await sleep(400);
+  result.press = { downs: downs.dictate, pageSawF19: (await codes()).includes('F19') };
+
+  // 2. Hold with auto-repeat (repeated key-downs, 40 ms apart): still one down.
+  await sleep(800);
+  send(MODS.map((m): [number, boolean] => [m, false]));
+  for (let i = 0; i < 8; i++) {
+    send([[VK.F19, false]]);
+    await sleep(40);
+  }
+  send([[VK.F19, true], ...[...MODS].reverse().map((m): [number, boolean] => [m, true])]);
+  await sleep(400);
+  result.repeat = { downs: downs.dictate };
+
+  // 3. A second real press after release: counts.
+  await sleep(800);
+  tap(MODS, VK.F19);
+  await sleep(400);
+  result.secondPress = { downs: downs.dictate };
+
+  // 4. Pause on its own, through RegisterHotKey on our window.
+  result.pauseRegister = hotkeys.register('pasteLast', { mods: [], key: 'Pause' }, on('pasteLast'));
+  await clearCodes();
+  tap([], VK.PAUSE);
+  await sleep(400);
+  result.pause = { downs: downs.pasteLast, pageSawPause: (await codes()).includes('Pause') };
+
+  // 5. cancel = plain Esc.
+  result.escRegister = hotkeys.register('cancel', { mods: [], key: 'Escape' }, on('cancel'));
+  await clearCodes();
+  tap([], VK.ESCAPE);
+  await sleep(400);
+  result.esc = { downs: downs.cancel, pageSawEscape: (await codes()).includes('Escape') };
+
+  // 6. After unregisterAll the keys reach the page again and nothing fires.
+  hotkeys.unregisterAll();
+  await clearCodes();
+  tap(MODS, VK.F19);
+  tap([], VK.PAUSE);
+  tap([], VK.ESCAPE);
+  await sleep(400);
+  const seen = await codes();
+  result.afterUnregister = {
+    downs: { ...downs },
+    pageSawF19: seen.includes('F19'),
+    pageSawPause: seen.includes('Pause'),
+    pageSawEscape: seen.includes('Escape'),
+  };
+
+  // 7. Another program holds Ctrl+Alt+Shift+F20: in_use; after it quits: ok.
+  const holderReady = await startHolder('Control+Alt+Shift+F20');
+  result.inUse = {
+    holderReady,
+    whileHeld: hotkeys.register('dictate', { mods: ['ctrl', 'alt', 'shift'], key: 'F20' }, on('dictate')),
+  };
+  await stopHolder();
+  await sleep(300);
+  (result.inUse as Record<string, unknown>).afterHolderQuit = hotkeys.register(
+    'dictate',
+    { mods: ['ctrl', 'alt', 'shift'], key: 'F20' },
+    on('dictate'),
+  );
+  hotkeys.unregisterAll();
+  result.ups = ups.n;
+  result.capabilities = hotkeys.capabilities();
+
+  process.stdout.write(`RESULT ${JSON.stringify(result)}\n`);
+  app.quit();
+}
+
+let holder: ChildProcess | null = null;
+
+async function startHolder(accelerator: string): Promise<boolean> {
+  holder = spawn(process.execPath, [process.argv[1]!, '--hold', accelerator], { stdio: ['ignore', 'pipe', 'ignore'] });
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), 15_000);
+    holder!.stdout!.on('data', (d: Buffer) => {
+      if (String(d).includes('HOLDING')) {
+        clearTimeout(timer);
+        resolve(true);
+      }
+    });
+  });
+}
+
+async function stopHolder(): Promise<void> {
+  const h = holder;
+  if (h === null || h.exitCode !== null) return;
+  await new Promise<void>((resolve) => {
+    h.once('exit', () => resolve());
+    h.kill();
+  });
+}
+
+const holdIndex = process.argv.indexOf('--hold');
+const run = holdIndex !== -1 ? hold(process.argv[holdIndex + 1]!) : main();
+run.catch((e: unknown) => {
+  process.stdout.write(`RESULT ${JSON.stringify({ error: String(e) })}\n`);
+  app.exit(1);
+});
