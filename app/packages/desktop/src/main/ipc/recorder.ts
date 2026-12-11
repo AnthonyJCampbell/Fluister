@@ -1,5 +1,6 @@
-// IPC handlers for the `recorder` domain (SPEC §3.3). Stub from S3: S14 supplies the implementation; until then every invoke
-// channel answers IpcRefused('not_built') and every send channel is dropped.
+// IPC handlers for the `recorder` domain (SPEC §3.3). The recorder page only sends (frames, levels, answers); main
+// drives it with events. The implementation is adapters/recorder.ts, registered on the recorder window's own ipc by
+// recorder-window.ts.
 import { recorderChannels } from '../../shared/ipc/recorder';
 import {
   type DomainImpl,

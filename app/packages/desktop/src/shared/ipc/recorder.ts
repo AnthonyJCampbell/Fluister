@@ -52,6 +52,33 @@ export const recorderChannels = {
       ]),
     }),
   ),
+  /** S14: the page has its AudioContext and worklet running (sent once per page load); start waits for it. */
+  ready: send('recorder:ready', z.strictObject({ sampleRate: z.number().int().positive(), worklet: z.boolean() })),
+  /**
+   * S14: the parts of the microphone start, in ms from the start command reaching the page (§4.3: S14 measures them
+   * separately). Sent once per dictation, at its first sample.
+   */
+  timing: send(
+    'recorder:timing',
+    z.strictObject({
+      dictationId,
+      devicesMs: z.number().nonnegative(),
+      getUserMediaMs: z.number().nonnegative(),
+      graphMs: z.number().nonnegative(),
+      firstSampleMs: z.number().nonnegative(),
+      /** Wall clock (epoch ms) when the start command reached the page: main subtracts its send time for the IPC hop. */
+      commandAt: z.number().nonnegative(),
+      trackSampleRate: z.number().nonnegative().nullable(),
+      trackChannels: z.number().int().nonnegative().nullable(),
+    }),
+  ),
+  /** S14: the microphone tracks of a dictation were stopped (stop, cancel or lost; rule §2.3), `ms` after the command. */
+  micClosed: send(
+    'recorder:micClosed',
+    z.strictObject({ dictationId, tracksEnded: z.boolean(), ms: z.number().nonnegative() }),
+  ),
+  /** S14: a cue started playing (or could not: `played` false). */
+  cuePlayed: send('recorder:cuePlayed', z.strictObject({ name: cueName, played: z.boolean() })),
   devices: send(
     'recorder:devices',
     z.strictObject({
