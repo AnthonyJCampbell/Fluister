@@ -69,6 +69,8 @@ export interface AppDeps {
   notify?(code: MessageCode, params?: Record<string, string>): void;
   /** The tray status changed. */
   onStatus?(status: AppStatus): void;
+  /** Whether the machine runs on battery (`powerMonitor.isOnBatteryPower()`), for the `power` log event. */
+  onBattery?(): boolean;
   /** An error that needs a setting opens the matching page (§5.4); the Settings window is S18's. */
   openSettings?(page: 'models' | 'general'): void;
 }
@@ -321,7 +323,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
     },
     modelId: () => modelId,
     power(event) {
-      logger.event('power', { event, onBattery: null });
+      logger.event('power', { event, onBattery: deps.onBattery?.() ?? null });
       if (event === 'suspend') running.suspend();
       else if (event === 'lock-screen') running.lock();
       else if (event === 'resume') {

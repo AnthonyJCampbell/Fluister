@@ -143,6 +143,7 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
     newId: () => crypto.randomUUID(),
     playCue: (cue) => recorderWindow.recorder.playCue(cue),
     accessibility: () => app.isAccessibilitySupportEnabled(),
+    onBattery: () => powerMonitor.isOnBatteryPower(),
     notify(code, params) {
       if (!Notification.isSupported()) return;
       // Focus never moves (§5.6): a notification is shown, nothing is activated.
