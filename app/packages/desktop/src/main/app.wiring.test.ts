@@ -211,6 +211,35 @@ describe('Copy last dictation (§4.7)', () => {
   });
 });
 
+describe('Copy last dictation during a dictation', () => {
+  it('leaves the recording view up and the clipboard alone', async () => {
+    const t = await start();
+    await t.dictate();
+    await t.press();
+    await t.advance(500);
+    const views = t.views.length;
+    const writes = t.platform.control.clipboardWrites.length;
+    await t.app.copyLast();
+    expect(t.views).toHaveLength(views);
+    expect(t.views.at(-1)?.kind).toBe('recording');
+    expect(t.platform.control.clipboardWrites).toHaveLength(writes);
+    await t.app.quit();
+  });
+
+  it('a dictation started while the copy is under way keeps its recording view', async () => {
+    const t = await start();
+    await t.dictate();
+    const copying = t.app.copyLast();
+    t.platform.control.press('dictate');
+    await copying;
+    await settle();
+    await t.advance(500);
+    expect(t.views.at(-1)?.kind).toBe('recording');
+    expect(t.views.at(-1)).not.toHaveProperty('notice');
+    await t.app.quit();
+  });
+});
+
 describe('clipboard history setting on every paste call (§4.7, D25)', () => {
   it.each([true, false])('deliver, the copied fallback and copyLast all get %s', async (on) => {
     const t = await start({}, (s) => void s.update({ paste: { clipboardHistory: on } }));

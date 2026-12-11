@@ -326,9 +326,11 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
     transcriber,
     status: () => status,
     async copyLast() {
+      // Not during a dictation: the message would replace its recording view, and delivery owns the clipboard.
       const text = running.lastDictation();
-      if (text === null) return;
+      if (text === null || running.state() !== 'idle') return;
       const r = await platform.paste.copy(text, { clipboardHistory: deps.settings.get().paste.clipboardHistory });
+      if (running.state() !== 'idle') return; // a dictation started while the clipboard was being written
       if (r.ok) message('copied', DICTATION_TIMING.copiedShowMs, undefined, { cue: false });
       else message('copy_failed', DICTATION_TIMING.errorShowMs);
     },
