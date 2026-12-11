@@ -50,47 +50,68 @@ async function bundlePasteCode(): Promise<string> {
   return path.join(outDir, 'paste.cjs');
 }
 
+interface HarnessResult {
+  skipped?: string;
+  crashed?: string;
+  checks?: Check[];
+  errors?: unknown[];
+}
+
+/** The checks that need real SendInput; the harness reports one skipped check under REAL_SKIP when it cannot. */
+const REAL_CHECKS = ['real Ctrl+V delivered', 'real Shift+Insert delivered', 'own window received both pastes'];
+const REAL_SKIP = 'real paste into own window';
+
+async function runHarness(): Promise<HarnessResult> {
+  const electron = createRequire(import.meta.url)('electron') as string;
+  const bundle = await bundlePasteCode();
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const run = spawnSync(electron, [path.join(here, 'clipboard-roundtrip.harness.cjs'), bundle], {
+    env,
+    encoding: 'utf8',
+    timeout: 45_000,
+    windowsHide: false,
+  });
+  const line = run.stdout.split(/\r?\n/).find((l) => l.startsWith('S13RESULT '));
+  expect(line, `harness printed no result (exit ${run.status}); stderr: ${run.stderr.slice(0, 2000)}`).toBeDefined();
+  return JSON.parse(line!.slice('S13RESULT '.length)) as HarnessResult;
+}
+
 describe('clipboard round trip on the real Windows clipboard', () => {
-  it('writes, restores and pastes as §4.7 says', async (ctx) => {
-    if (process.platform !== 'win32') {
-      console.warn('ENVIRONMENT-SKIPPED: not Windows');
-      ctx.skip();
-    }
-    const electron = createRequire(import.meta.url)('electron') as string;
-    const bundle = await bundlePasteCode();
-    const env = { ...process.env };
-    delete env.ELECTRON_RUN_AS_NODE;
-    const run = spawnSync(electron, [path.join(here, 'clipboard-roundtrip.harness.cjs'), bundle], {
-      env,
-      encoding: 'utf8',
-      timeout: 45_000,
-      windowsHide: false,
-    });
-    const line = run.stdout.split(/\r?\n/).find((l) => l.startsWith('S13RESULT '));
-    expect(line, `harness printed no result (exit ${run.status}); stderr: ${run.stderr.slice(0, 2000)}`).toBeDefined();
-    const result = JSON.parse(line!.slice('S13RESULT '.length)) as {
-      skipped?: string;
-      crashed?: string;
-      checks?: Check[];
-      errors?: unknown[];
+  // One Electron run, shared by both tests.
+  let harness: Promise<HarnessResult> | undefined;
+
+  async function harnessChecks(skip: (note: string) => never): Promise<{ checks: Check[]; errors: unknown }> {
+    const environmentSkip = (why: string): never => {
+      console.warn(`ENVIRONMENT-SKIPPED: ${why}`);
+      return skip(`ENVIRONMENT-SKIPPED: ${why}`);
     };
-    if (result.skipped !== undefined) {
-      console.warn(`ENVIRONMENT-SKIPPED: ${result.skipped}`);
-      ctx.skip();
-    }
+    if (process.platform !== 'win32') environmentSkip('not Windows');
+    const result = await (harness ??= runHarness());
+    if (result.skipped !== undefined) environmentSkip(result.skipped);
     expect(result.crashed).toBeUndefined();
-    const checks = result.checks ?? [];
-    for (const c of checks.filter((c) => typeof c.detail === 'string' && c.detail.startsWith('ENVIRONMENT-SKIPPED'))) {
-      console.warn(`${c.name}: ${String(c.detail)}`);
-    }
+    return { checks: result.checks ?? [], errors: result.errors };
+  }
+
+  it('writes and restores as §4.7 says', async (ctx) => {
+    const { checks: all, errors } = await harnessChecks((note) => ctx.skip(note));
+    const checks = all.filter((c) => c.name !== REAL_SKIP && !REAL_CHECKS.includes(c.name));
     expect(checks.length).toBeGreaterThan(20);
-    // The SendInput part either ran or says why not.
-    const names = checks.map((c) => c.name);
-    expect(names.includes('own window received both pastes') || names.includes('real paste into own window')).toBe(
-      true,
-    );
-    console.info(`S13 round trip: ${checks.length} checks: ${names.join(' | ')}`);
+    console.info(`S13 round trip: ${checks.length} checks: ${checks.map((c) => c.name).join(' | ')}`);
     expect(checks.filter((c) => !c.ok)).toEqual([]);
-    expect(result.errors).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it('pastes into its own window with real SendInput', async (ctx) => {
+    const { checks } = await harnessChecks((note) => ctx.skip(note));
+    const skipped = checks.find((c) => c.name === REAL_SKIP);
+    if (skipped !== undefined) {
+      const why = String(skipped.detail);
+      console.warn(why);
+      ctx.skip(why);
+    }
+    const real = checks.filter((c) => REAL_CHECKS.includes(c.name));
+    expect(real.map((c) => c.name)).toEqual(REAL_CHECKS);
+    expect(real.filter((c) => !c.ok)).toEqual([]);
   });
 });
