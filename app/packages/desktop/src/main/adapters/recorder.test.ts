@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createSim } from '../../../../../test-support/recorder-sim';
 
 const DEFAULT = { id: null, label: null };
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe('recorder: start', () => {
   it('denied by Windows privacy settings: the failed open reports mic_denied', async () => {
@@ -153,6 +154,23 @@ describe('recorder: microphone lifecycle (rule §2.3)', () => {
     await sim.produce(0);
     expect(sim.tracks.every((t) => t.readyState === 'ended')).toBe(true);
     expect(sim.connected()).toBe(false);
+    expect(sim.session.active).toBe(null);
+  });
+
+  it('the page stopped while the microphone is still opening: answers at once, then closes it unconnected', async () => {
+    const sim = createSim({ openDelayMs: 100 });
+    const closed: { tracksEnded: boolean }[] = [];
+    sim.recorder.onMicClosed((e) => closed.push(e));
+    const start = sim.session.start('d1', DEFAULT);
+    await sleep(20);
+    const before = performance.now();
+    await sim.session.stop('d1');
+    expect(performance.now() - before).toBeLessThan(50);
+    await start;
+    await sim.produce(0);
+    expect(sim.tracks.map((t) => t.readyState)).toEqual(['ended']);
+    expect(sim.connected()).toBe(false);
+    expect(closed).toEqual([expect.objectContaining({ dictationId: 'd1', tracksEnded: true })]);
     expect(sim.session.active).toBe(null);
   });
 

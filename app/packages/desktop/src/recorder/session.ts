@@ -132,7 +132,7 @@ export class RecorderSession {
     }
     a.stream = opened.stream;
     if (a.cancelled || this.current !== a) {
-      // Cancelled while the microphone was opening: close it at once.
+      // Cancelled or stopped while the microphone was opening: close it at once.
       this.closeMic(a, t2);
       deps.bridge.started(dictationId, { ok: false, error: 'mic_unavailable' });
       return;
@@ -151,6 +151,14 @@ export class RecorderSession {
   async stop(dictationId: string): Promise<void> {
     const a = this.current;
     if (a === null || a.id !== dictationId) {
+      this.deps.bridge.stopped(dictationId, { ok: false, error: 'no_audio' });
+      return;
+    }
+    if (a.stream === null) {
+      // The microphone is still opening: start() closes it when it arrives (rule §2.3). No `begin` went to the
+      // worklet, so there is no last frame to wait for.
+      a.cancelled = true;
+      this.current = null;
       this.deps.bridge.stopped(dictationId, { ok: false, error: 'no_audio' });
       return;
     }

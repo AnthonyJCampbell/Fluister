@@ -61,6 +61,8 @@ export interface SimOptions {
   micAccess?: MicAccess | (() => MicAccess);
   /** Thrown by getUserMedia (DOMException name) for a device id, or 'any'. */
   failOpen?: { id: string | null | 'any'; name: string };
+  /** getUserMedia takes this long. */
+  openDelayMs?: number;
   /** The page never says ready. */
   noReady?: boolean;
   startTimeoutMs?: number;
@@ -111,6 +113,7 @@ export function createSim(opts: SimOptions = {}): Sim {
     },
     async openMic(deviceId) {
       opened.push(deviceId);
+      if (opts.openDelayMs !== undefined) await new Promise((r) => setTimeout(r, opts.openDelayMs));
       const f = opts.failOpen;
       if (f && (f.id === 'any' || f.id === deviceId)) throw Object.assign(new Error('x'), { name: f.name });
       const label =
