@@ -5,6 +5,7 @@ import { app, type BrowserWindow, Menu, type NativeImage, nativeImage, session, 
 import { GALLERY_KIND, registerGalleryWindow } from './gallery-window';
 import { installAppProtocol, registerAppScheme } from './protocol';
 import { hardenWebContents, installSessionSecurity } from './security';
+import { startTestApp } from './test-hook';
 import { isTestMode, PROBE_WINDOW, SHELL_HOOK_KEY, testPaths, type ShellTestHook } from './test-mode';
 import {
   appliedWebPreferences,
@@ -84,7 +85,13 @@ function start(): void {
 
   if (!app.isPackaged && process.env['FLUISTER_GALLERY'] === '1') createWindow(GALLERY_KIND, ctx).show();
 
-  if (testMode) exposeShellHook(ctx, menuTemplate, trayImage);
+  if (testMode) {
+    exposeShellHook(ctx, menuTemplate, trayImage);
+    // S16a: the dictation flow on fakes with the test hook (§3.4). S16 starts createApp with real parts outside tests.
+    startTestApp({ logsDir: app.getPath('logs') }).catch(() => {
+      process.stderr.write('Fluister test app failed to start\n'); // fixed text only (rule §2.1)
+    });
+  }
 }
 
 function exposeShellHook(
