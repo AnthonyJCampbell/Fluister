@@ -273,7 +273,8 @@ export function createWindowRecorder(deps: WindowRecorderDeps): WindowRecorder {
           a.settleStop = null;
           resolve();
         };
-        if (!send('stop', { dictationId: a.id })) a.settleStop();
+        // A page that is gone (no `ready` since) cannot answer.
+        if (readyInfo === null || !send('stop', { dictationId: a.id })) a.settleStop();
       });
       if (active === a) active = null;
       if (a.samples === 0) return { ok: false, error: 'no_audio' };
@@ -304,6 +305,7 @@ export function createWindowRecorder(deps: WindowRecorderDeps): WindowRecorder {
         const a = active;
         lost.fire();
         a.settleStart?.({ ok: false, error: 'mic_unavailable' });
+        a.settleStop?.();
       }
     },
     dispose() {

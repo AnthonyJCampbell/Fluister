@@ -230,14 +230,28 @@ describe('recorder: microphone lifecycle (rule §2.3)', () => {
   });
 
   it('the page crashes mid-recording: lost fires, stop answers from what main received', async () => {
-    const sim = createSim({ stopTimeoutMs: 50 });
+    const sim = createSim();
     let lost = 0;
     sim.recorder.on('lost', () => lost++);
     await sim.recorder.start('d1', DEFAULT);
     await sim.produce(200);
     sim.recorder.pageGone();
     expect(lost).toBe(1);
+    const before = performance.now();
     const stopped = await sim.recorder.stop();
+    expect(performance.now() - before).toBeLessThan(100);
+    expect(stopped.ok && stopped.value.durationMs).toBe(200);
+  });
+
+  it('the page crashes while stop is waiting for it: stop answers at once', async () => {
+    const sim = createSim();
+    await sim.recorder.start('d1', DEFAULT);
+    await sim.produce(200);
+    const before = performance.now();
+    const stop = sim.recorder.stop();
+    sim.recorder.pageGone();
+    const stopped = await stop;
+    expect(performance.now() - before).toBeLessThan(100);
     expect(stopped.ok && stopped.value.durationMs).toBe(200);
   });
 
