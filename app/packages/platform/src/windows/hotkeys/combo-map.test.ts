@@ -14,6 +14,8 @@ import {
   comboModifierFlags,
   comboToAccelerator,
   comboToVirtualKeys,
+  layoutVirtualKey,
+  usLayout,
   virtualKeyToCode,
 } from './combo-map';
 
@@ -50,6 +52,15 @@ describe('combo map: every key', () => {
     for (let i = 1; i <= 24; i++) expect(codes.has(`F${i}`)).toBe(true);
     for (const c of ['Space', 'Enter', 'Tab', 'Escape', 'ArrowUp', 'PageDown', 'Minus', 'Backquote', 'Pause'])
       expect(codes.has(c)).toBe(true);
+  });
+
+  it('gives every typing key its own scan code, and looks only those up in the layout', () => {
+    const typing = KEYS.filter((k) => k.scan !== undefined);
+    expect(typing).toHaveLength(26 + 10 + 11);
+    expect(new Set(typing.map((k) => k.scan)).size).toBe(typing.length);
+    for (const k of KEYS) expect(layoutVirtualKey(k.code, usLayout)).toBe(k.vk);
+    for (const k of KEYS) expect(layoutVirtualKey(k.code, () => 0)).toBe(k.scan === undefined ? k.vk : null);
+    expect(layoutVirtualKey('Nope', usLayout)).toBeNull();
   });
 
   it('uses the Win32 virtual-key values', () => {

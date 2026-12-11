@@ -10,7 +10,7 @@ import { createFakePlatform } from '../../fake/index';
 import { createWindowsFocus, type FocusWin32 } from '../focus/index';
 import { createWindowsPermissions } from '../permissions/index';
 import { createWindowsStartup } from '../startup/index';
-import { acceleratorToCombo } from './combo-map';
+import { acceleratorToCombo, usLayout } from './combo-map';
 import { createWindowsHotkeys, type GlobalShortcutLike, type HotkeyWindow, type NativeHotkeyApi } from './index';
 
 const onWindows = process.platform === 'win32';
@@ -63,7 +63,9 @@ function createWindowsPlatform(): Platform {
     hotkeys: createWindowsHotkeys({
       globalShortcut: electronLikeGlobalShortcut(),
       window: threadWindow,
-      ...(onWindows ? {} : { native: fakeNative(), repeatTiming: () => ({ delayMs: 500, periodMs: 33 }) }),
+      ...(onWindows
+        ? {}
+        : { native: fakeNative(), layout: usLayout, repeatTiming: () => ({ delayMs: 500, periodMs: 33 }) }),
     }),
     focus: createWindowsFocus(onWindows ? {} : { win32: fakeFocusWin32 }),
     paste: createFakePlatform().paste,

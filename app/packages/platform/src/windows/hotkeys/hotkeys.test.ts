@@ -2,7 +2,8 @@
 // for Pause, re-registering on resume. Electron and Win32 are fakes here; hotkeys.local.test.ts uses the real ones.
 import type { KeyCombo } from '@fluister/core/contracts/index';
 import { describe, expect, it, vi } from 'vitest';
-import { repeatTimingFrom } from '../win32/keyboard';
+import { repeatTimingFrom, virtualKeyForScan } from '../win32/keyboard';
+import { KEYS, usLayout, type LayoutLookup } from './combo-map';
 import { createWindowsHotkeys, type GlobalShortcutLike, type HotkeyWindow, type NativeHotkeyApi } from './index';
 import { DELAY_MARGIN_MS, PERIOD_MARGIN_MS, RepeatFilter } from './repeat-filter';
 
@@ -57,7 +58,16 @@ function fakeNative(fail = false) {
   return { api, held };
 }
 
-function setup(opts: { taken?: string[]; window?: boolean; nativeFails?: boolean } = {}) {
+/** French AZERTY, where it differs from US among the keys these tests use. */
+const AZERTY = new Map([
+  [0x10, 0x41], // KeyQ position: A
+  [0x1e, 0x51], // KeyA position: Q
+  [0x27, 0x4d], // Semicolon position: M
+  [0x35, 0xdf], // Slash position: VK_OEM_8, which Electron cannot name
+]);
+const azerty: LayoutLookup = (scan) => AZERTY.get(scan) ?? usLayout(scan);
+
+function setup(opts: { taken?: string[]; window?: boolean; nativeFails?: boolean; layout?: LayoutLookup } = {}) {
   let now = 0;
   const s = fakeShortcuts(opts.taken);
   const w = fakeWindow();
@@ -66,6 +76,7 @@ function setup(opts: { taken?: string[]; window?: boolean; nativeFails?: boolean
     globalShortcut: s.gs,
     ...(opts.window === false ? {} : { window: w.win }),
     native: n.api,
+    layout: opts.layout ?? usLayout,
     repeatTiming: () => TIMING,
     now: () => now,
   });
@@ -243,6 +254,57 @@ describe('Windows hotkeys', () => {
     hotkeys.reregisterAll();
     s.gs.register = original;
     expect(hotkeys.register('dictate', COMBO, handlers()).ok).toBe(true);
+  });
+});
+
+describe('Windows hotkeys on another keyboard layout', () => {
+  const ctrl = (key: string): KeyCombo => ({ mods: ['ctrl'], key });
+
+  it('registers the virtual key the layout gives the physical key (AZERTY)', () => {
+    const { hotkeys, s } = setup({ layout: azerty });
+    const q = handlers();
+    expect(hotkeys.register('dictate', ctrl('KeyQ'), q).ok).toBe(true);
+    expect(s.gs.register).toHaveBeenLastCalledWith('Control+A', expect.any(Function));
+    expect(hotkeys.register('pasteLast', ctrl('KeyA'), handlers()).ok).toBe(true);
+    expect(s.gs.register).toHaveBeenLastCalledWith('Control+Q', expect.any(Function));
+    expect(hotkeys.register('cycleLanguage', ctrl('Semicolon'), handlers()).ok).toBe(true);
+    expect(s.gs.register).toHaveBeenLastCalledWith('Control+M', expect.any(Function));
+    // Clash detection and the repeat filter go by the physical key.
+    expect(hotkeys.register('pasteLast', ctrl('KeyQ'), handlers())).toEqual({ ok: false, error: 'in_use' });
+    s.fire('Control+A');
+    s.fire('Control+A');
+    expect(q.down).toHaveBeenCalledTimes(1);
+    hotkeys.unregister('dictate');
+    expect(s.gs.unregister).toHaveBeenLastCalledWith('Control+A');
+  });
+
+  it('uses RegisterHotKey for a virtual key without an accelerator, and is invalid without any', () => {
+    const { hotkeys, n } = setup({ layout: azerty });
+    expect(hotkeys.register('dictate', ctrl('Slash'), handlers()).ok).toBe(true);
+    expect([...n.held.values()][0]!.vk).toBe(0xdf);
+    const empty = setup({ layout: () => 0 });
+    expect(empty.hotkeys.register('dictate', ctrl('KeyQ'), handlers())).toEqual({ ok: false, error: 'invalid' });
+    // Keys outside the typing block do not depend on the layout.
+    expect(empty.hotkeys.register('dictate', COMBO, handlers()).ok).toBe(true);
+  });
+
+  it('reregisterAll follows a layout change, also when two shortcuts trade keys', () => {
+    let current: LayoutLookup = usLayout;
+    const { hotkeys, s } = setup({ layout: (scan) => current(scan) });
+    const a = handlers();
+    hotkeys.register('dictate', ctrl('KeyA'), a);
+    hotkeys.register('pasteLast', ctrl('KeyQ'), handlers());
+    current = azerty;
+    const results = hotkeys.reregisterAll();
+    expect([...results.values()].every((r) => r.ok)).toBe(true);
+    s.fire('Control+Q');
+    expect(a.down).toHaveBeenCalledTimes(1);
+  });
+
+  it.runIf(process.platform === 'win32')('asks Windows for the current layout (real MapVirtualKeyExW)', () => {
+    const letters = KEYS.filter((k) => k.code.startsWith('Key')).map((k) => virtualKeyForScan(k.scan!));
+    expect(letters.every((vk) => vk > 0)).toBe(true);
+    expect(new Set(letters).size).toBe(26);
   });
 });
 

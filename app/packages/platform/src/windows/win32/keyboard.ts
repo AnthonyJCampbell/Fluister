@@ -1,5 +1,6 @@
 // Win32 keyboard bindings (koffi; this file loads user32 itself, SPEC §3.3): physical key state, the system's
-// keyboard repeat timing, and RegisterHotKey for keys Electron's globalShortcut cannot name.
+// keyboard repeat timing, the keyboard layout's virtual keys, and RegisterHotKey for keys Electron's globalShortcut
+// cannot name.
 // Loaded lazily, so importing this module on a machine without user32 (cloud CI) does not fail.
 import koffi from 'koffi';
 
@@ -10,6 +11,8 @@ interface User32 {
   SystemParametersInfoW: Fn<[number, number, number[], number], boolean>;
   RegisterHotKey: Fn<[number | bigint, number, number, number], boolean>;
   UnregisterHotKey: Fn<[number | bigint, number], boolean>;
+  GetKeyboardLayout: Fn<[number], number | bigint>;
+  MapVirtualKeyExW: Fn<[number, number, number | bigint], number>;
 }
 
 let user32: User32 | null = null;
@@ -24,6 +27,10 @@ function lib(): User32 {
     ),
     RegisterHotKey: dll.func('bool __stdcall RegisterHotKey(intptr_t hWnd, int id, uint32_t fsModifiers, uint32_t vk)'),
     UnregisterHotKey: dll.func('bool __stdcall UnregisterHotKey(intptr_t hWnd, int id)'),
+    GetKeyboardLayout: dll.func('intptr_t __stdcall GetKeyboardLayout(uint32_t idThread)'),
+    MapVirtualKeyExW: dll.func(
+      'uint32_t __stdcall MapVirtualKeyExW(uint32_t uCode, uint32_t uMapType, intptr_t dwhkl)',
+    ),
   };
   return user32;
 }
@@ -72,6 +79,14 @@ export function repeatTimingFrom(delaySetting: number, speedSetting: number): Re
   const s = Math.min(31, Math.max(0, Math.round(speedSetting)));
   const perSecond = 2.5 + (s * 27.5) / 31;
   return { delayMs: (d + 1) * 250, periodMs: Math.round(1000 / perSecond) };
+}
+
+const MAPVK_VSC_TO_VK_EX = 3;
+
+/** The virtual key this thread's keyboard layout gives a scan code; 0 when it has none. */
+export function virtualKeyForScan(scan: number): number {
+  const f = lib();
+  return f.MapVirtualKeyExW(scan, MAPVK_VSC_TO_VK_EX, f.GetKeyboardLayout(0));
 }
 
 /** fsModifiers flag: the OS sends no further WM_HOTKEY while the key auto-repeats. */

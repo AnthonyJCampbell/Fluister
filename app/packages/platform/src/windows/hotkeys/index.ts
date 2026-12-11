@@ -1,13 +1,22 @@
 // Platform.hotkeys for Windows (SPEC §3.3, §4.2). Key-down from Electron's globalShortcut, which consumes the combo.
 // Toggle mode only (D24): capabilities().keyUp is false and up() is never called. Auto-repeats are dropped
-// (repeat-filter.ts). Electron cannot name the Pause key, so a combo whose key has no accelerator is registered with
-// RegisterHotKey (MOD_NOREPEAT) on a window of ours instead; without such a window it is `invalid`.
+// (repeat-filter.ts). The combo names a physical key; its virtual key is looked up in the current keyboard layout at
+// each registration, so a layout change at run time needs reregisterAll(). Electron cannot name the Pause key (nor some
+// layout-specific keys), so those are registered with RegisterHotKey (MOD_NOREPEAT) on a window of ours instead;
+// without such a window they are `invalid`.
 // Electron objects are passed in (S16 wires them), so this module runs under Vitest.
 import type { HotkeyId, KeyCombo, Platform, Result } from '@fluister/core/contracts/index';
 import { CANCEL_COMBO } from '@fluister/core/settings/defaults';
 import { isValidCombo } from '@fluister/core/settings/schema';
 import * as keyboard from '../win32/keyboard';
-import { comboId, comboModifierFlags, comboToAccelerator, keyByCode } from './combo-map';
+import {
+  acceleratorFor,
+  comboId,
+  comboModifierFlags,
+  keyByCode,
+  layoutVirtualKey,
+  type LayoutLookup,
+} from './combo-map';
 import { RepeatFilter } from './repeat-filter';
 
 /** The part of Electron's globalShortcut this module uses. */
@@ -31,9 +40,11 @@ export interface NativeHotkeyApi {
 
 export interface WindowsHotkeysDeps {
   globalShortcut: GlobalShortcutLike;
-  /** For keys Electron cannot name (Pause). */
+  /** For keys Electron cannot name (Pause, some layout-specific keys). */
   window?: HotkeyWindow;
   native?: NativeHotkeyApi;
+  /** Virtual key of a scan code in the current keyboard layout. */
+  layout?: LayoutLookup;
   repeatTiming?: () => keyboard.RepeatTiming;
   now?: () => number;
 }
@@ -44,7 +55,7 @@ type Handlers = { down(): void; up(): void };
 export type WindowsHotkeys = Platform['hotkeys'] & {
   /**
    * Registers every current shortcut again with the OS (§4.2: on resume from sleep). Returns the result per id;
-   * an id that fails stays known, so a later call can try again.
+   * an id that fails stays known, so a later call can try again. Also needed after a keyboard layout change.
    */
   reregisterAll(): Map<HotkeyId, Result<void, RegisterError>>;
 };
@@ -65,6 +76,7 @@ const err = (error: RegisterError): Result<void, RegisterError> => ({ ok: false,
 
 export function createWindowsHotkeys(deps: WindowsHotkeysDeps): WindowsHotkeys {
   const native = deps.native ?? realNative;
+  const layout = deps.layout ?? keyboard.virtualKeyForScan;
   const filter = new RepeatFilter(deps.repeatTiming ?? keyboard.repeatTiming, deps.now ?? (() => performance.now()));
   const bindings = new Map<HotkeyId, Binding>();
   const nativeHandlers = new Map<number, () => void>();
@@ -94,7 +106,9 @@ export function createWindowsHotkeys(deps: WindowsHotkeysDeps): WindowsHotkeys {
 
   /** Registers the combo with the OS; on success returns how, so it can be undone. */
   function registerWithOs(id: HotkeyId, b: Omit<Binding, 'os'>): Result<Binding['os'], RegisterError> {
-    const accelerator = comboToAccelerator(b.combo);
+    const vk = layoutVirtualKey(b.combo.key, layout);
+    if (vk === null) return { ok: false, error: 'invalid' };
+    const accelerator = acceleratorFor(b.combo.mods, vk);
     // Look the binding up at fire time: register() may have swapped the handlers since.
     const current = () => {
       const now = bindings.get(id);
@@ -114,8 +128,7 @@ export function createWindowsHotkeys(deps: WindowsHotkeysDeps): WindowsHotkeys {
       return registered ? { ok: true, value: { kind: 'accelerator', accelerator } } : { ok: false, error: 'in_use' };
     }
     const hwnd = windowHandle();
-    const vk = keyByCode(b.combo.key)?.vk;
-    if (hwnd === null || vk === undefined) return { ok: false, error: 'invalid' };
+    if (hwnd === null) return { ok: false, error: 'invalid' };
     const nativeId = NATIVE_ID_BASE + (nextNativeId++ % 0x100);
     if (!native.register(hwnd, nativeId, comboModifierFlags(b.combo) | keyboard.MOD_NOREPEAT, vk))
       return { ok: false, error: 'in_use' };
@@ -180,9 +193,12 @@ export function createWindowsHotkeys(deps: WindowsHotkeysDeps): WindowsHotkeys {
 
     reregisterAll() {
       const results = new Map<HotkeyId, Result<void, RegisterError>>();
-      for (const [id, b] of bindings) {
+      // Release everything first: after a layout change one shortcut's new key can be another's old one.
+      for (const b of bindings.values()) {
         unregisterFromOs(b);
         filter.reset(b.key);
+      }
+      for (const [id, b] of bindings) {
         const r = registerWithOs(id, b);
         if (r.ok) b.os = r.value;
         results.set(id, r.ok ? ok : err(r.error));
