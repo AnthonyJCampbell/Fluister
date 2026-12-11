@@ -104,6 +104,13 @@ describe('recorder: start', () => {
     expect(sim.session.active).toBe(null);
   });
 
+  it('an AudioContext that is not at 16 kHz: mic_unavailable, no microphone opened', async () => {
+    const sim = createSim({ sampleRate: 48_000 });
+    expect(await sim.recorder.start('d1', DEFAULT)).toEqual({ ok: false, error: 'mic_unavailable' });
+    await sim.produce(0);
+    expect(sim.tracks).toEqual([]);
+  });
+
   it('reports the parts of the start once, at the first sample', async () => {
     const sim = createSim();
     const timings: unknown[] = [];

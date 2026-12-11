@@ -65,6 +65,8 @@ export interface SimOptions {
   openDelayMs?: number;
   /** Connecting the stream to the worklet throws. */
   failConnect?: boolean;
+  /** The AudioContext rate the page reports with `ready`. */
+  sampleRate?: number;
   /** The page never says ready. */
   noReady?: boolean;
   startTimeoutMs?: number;
@@ -183,7 +185,7 @@ export function createSim(opts: SimOptions = {}): Sim {
   });
   const pageReady = () => {
     ready = true;
-    ipc.deliver('recorder:ready', { sampleRate: 16_000, worklet: true });
+    ipc.deliver('recorder:ready', { sampleRate: opts.sampleRate ?? 16_000, worklet: true });
   };
   if (opts.noReady !== true) pageReady();
 
