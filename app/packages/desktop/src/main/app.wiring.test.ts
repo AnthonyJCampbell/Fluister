@@ -366,6 +366,39 @@ describe('power events (§4.1, §4.2)', () => {
   });
 });
 
+describe('a shortcut lost on resume (§4.2)', () => {
+  it('logs hotkey_failed per failed shortcut and shows hotkey_in_use for dictate', async () => {
+    const opened: string[] = [];
+    const t = await start({ openSettings: (page) => opened.push(page) });
+    Object.assign(t.platform.hotkeys, {
+      reregisterAll: () =>
+        new Map([
+          ['dictate', { ok: false, error: 'in_use' }],
+          ['cancel', { ok: false, error: 'invalid' }],
+        ]),
+    });
+    t.app.power('resume');
+    expect(t.logger.events('hotkey_failed').map((e) => e.fields)).toEqual([
+      { id: 'dictate', combo: 'ctrl+shift+Space', error: 'in_use' },
+      { id: 'cancel', combo: 'Escape', error: 'invalid' },
+    ]);
+    expect(t.views.filter((v) => v.kind === 'message')).toEqual([
+      { kind: 'message', code: 'hotkey_in_use', params: { shortcut: 'ctrl+shift+Space' } },
+    ]);
+    expect(opened).toEqual(['general']);
+    await t.app.quit();
+  });
+
+  it('says nothing when every shortcut registers again', async () => {
+    const t = await start();
+    Object.assign(t.platform.hotkeys, { reregisterAll: () => new Map([['dictate', { ok: true, value: undefined }]]) });
+    t.app.power('resume');
+    expect(t.logger.events('hotkey_failed')).toEqual([]);
+    expect(t.views).toEqual([]);
+    await t.app.quit();
+  });
+});
+
 describe('VAD model check at start-up (§4.4.4)', () => {
   it('a VAD model that failed its check fails the self-test: engine_failed, model_invalid logged', async () => {
     const t = await start({ vadProblem: 'model_invalid' });

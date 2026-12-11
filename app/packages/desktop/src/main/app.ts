@@ -12,10 +12,10 @@ import type { Platform } from '@fluister/core/contracts/platform';
 import type { Clock, Recorder, Transcriber, Vad } from '@fluister/core/contracts/ports';
 import type { HistoryStore, SettingsStore } from '@fluister/core/contracts/stores';
 import type { HistoryLimit } from '@fluister/core/contracts/history';
-import type { Language } from '@fluister/core/contracts/types';
+import type { HotkeyId, Language, Result } from '@fluister/core/contracts/types';
 import { createDictationMachine, type DictationEffect, type DictationMachine } from '@fluister/core/dictation/index';
 import type { FlushableLogger } from '@fluister/core/log/index';
-import { DICTATION_TIMING } from '@fluister/core/settings/defaults';
+import { CANCEL_COMBO, DICTATION_TIMING } from '@fluister/core/settings/defaults';
 import { filterTranscript } from '@fluister/core/text/filter/index';
 import { format } from '@fluister/core/text/format/index';
 import { createTranscriber, type FilterInput, type FilterOutput } from '@fluister/core/transcribe/index';
@@ -45,7 +45,12 @@ export type AppStatus = 'idle' | 'recording' | 'writing' | 'error';
 export type PowerEvent = 'suspend' | 'resume' | 'lock-screen' | 'unlock-screen';
 
 export interface AppDeps {
-  platform: Platform & { hotkeys: Platform['hotkeys'] & { reregisterAll?(): unknown } };
+  platform: Platform & {
+    hotkeys: Platform['hotkeys'] & {
+      /** Result per registered shortcut (S12). Without it, the dictate shortcut is registered anew. */
+      reregisterAll?(): ReadonlyMap<HotkeyId, Result<void, string>>;
+    };
+  };
   engine: SpeechEngine;
   /** null when no VAD is available; the pipeline then runs without live cuts or silence shortening. */
   vad: Vad | null;
@@ -310,12 +315,15 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
     });
     const text = comboText(combo);
     if (registered.ok) logger.event('hotkey_registered', { id: 'dictate', combo: text });
-    else {
-      logger.event('hotkey_failed', { id: 'dictate', combo: text, error: registered.error });
-      // §4.2: the app keeps running, says so and opens Settings › General (once the Settings window exists, S18).
-      message('hotkey_in_use', DICTATION_TIMING.errorShowMs, { shortcut: text }, { cue: false });
-      deps.openSettings?.('general');
-    }
+    else hotkeyFailed('dictate', registered.error);
+  }
+  function hotkeyFailed(id: HotkeyId, error: string): void {
+    const text = id === 'cancel' ? comboText(CANCEL_COMBO) : comboText(deps.settings.get().shortcut.combo);
+    logger.event('hotkey_failed', { id, combo: text, error });
+    if (id !== 'dictate') return;
+    // §4.2: the app keeps running, says so and opens Settings › General (once the Settings window exists, S18).
+    message('hotkey_in_use', DICTATION_TIMING.errorShowMs, { shortcut: text }, { cue: false });
+    deps.openSettings?.('general');
   }
   registerDictate();
 
@@ -352,7 +360,9 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
         if (again === undefined) {
           platform.hotkeys.unregister('dictate');
           registerDictate();
+          return;
         }
+        for (const [id, r] of again) if (!r.ok) hotkeyFailed(id, r.error);
       }
     },
     quit() {
