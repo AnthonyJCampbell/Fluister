@@ -7,7 +7,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { app, BrowserWindow, globalShortcut, powerMonitor } from 'electron';
 import koffi from 'koffi';
 import { createWindowsFocus } from '../focus/index';
-import { anyModifierDown } from '../win32/keyboard';
+import { anyModifierDown, repeatTiming } from '../win32/keyboard';
 import { createWindowsHotkeys } from './index';
 
 const user32 = koffi.load('user32.dll');
@@ -60,7 +60,7 @@ const PAGE =
 const GetForegroundWindow = user32.func('intptr_t __stdcall GetForegroundWindow()');
 
 /** Windows' foreground lock can refuse a background-started process; minimise and restore usually wins (S1b). */
-async function bringToFront(win: BrowserWindow): Promise<void> {
+async function bringToFront(win: BrowserWindow): Promise<boolean> {
   const own = win.getNativeWindowHandle().readBigUInt64LE(0);
   const inFront = () => BigInt(GetForegroundWindow() as number | bigint) === own;
   for (let attempt = 0; attempt < 3 && !inFront(); attempt++) {
@@ -74,6 +74,7 @@ async function bringToFront(win: BrowserWindow): Promise<void> {
     win.webContents.focus();
     await sleep(500);
   }
+  return inFront();
 }
 
 async function hold(accelerator: string): Promise<void> {
@@ -87,19 +88,10 @@ async function main(): Promise<void> {
   const result: Record<string, unknown> = {};
   const win = new BrowserWindow({ width: 400, height: 200, show: true });
   await win.loadURL(PAGE);
-  await bringToFront(win);
+  const inFront = await bringToFront(win);
   const page = <T>(js: string) => win.webContents.executeJavaScript(js) as Promise<T>;
   const codes = () => page<string[]>('codes.slice()');
   const clearCodes = () => page('codes.length = 0');
-
-  // `codes` holds KeyboardEvent.key: SendInput here sends no scan code, so KeyboardEvent.code would be empty.
-  // Prove the environment: a key sent with SendInput reaches our own focused window.
-  send([
-    [VK.Q, false],
-    [VK.Q, true],
-  ]);
-  await sleep(300);
-  result.environment = { typed: await page<string>('document.getElementById("t").value'), codes: await codes() };
 
   const focus = createWindowsFocus();
   const ownHandle = win.getNativeWindowHandle().readBigUInt64LE(0).toString(10);
@@ -110,6 +102,43 @@ async function main(): Promise<void> {
     self: focus.selfElevated(),
   };
 
+  // `codes` holds KeyboardEvent.key: SendInput here sends no scan code, so KeyboardEvent.code would be empty.
+  // Prove the environment: a key sent with SendInput reaches our own focused window. Without our window in front,
+  // send nothing at all: the keys would go to whatever the user is working in.
+  if (inFront) {
+    send([
+      [VK.Q, false],
+      [VK.Q, true],
+    ]);
+    await sleep(300);
+  }
+  const environment = { typed: await page<string>('document.getElementById("t").value'), codes: await codes() };
+  result.environment = environment;
+  if (!environment.typed.includes('q') && !environment.codes.includes('q')) {
+    process.stdout.write(`RESULT ${JSON.stringify(result)}\n`);
+    app.quit();
+    return;
+  }
+
+  try {
+    await keySequence(win, result, page, codes, clearCodes);
+  } finally {
+    // Whatever happened above, leave no key held down.
+    send([VK.CONTROL, VK.MENU, VK.SHIFT, VK.F19].map((k): [number, boolean] => [k, true]));
+  }
+
+  process.stdout.write(`RESULT ${JSON.stringify(result)}\n`);
+  app.quit();
+}
+
+/** Everything that sends keys, once the environment is proven. */
+async function keySequence(
+  win: BrowserWindow,
+  result: Record<string, unknown>,
+  page: <T>(js: string) => Promise<T>,
+  codes: () => Promise<string[]>,
+  clearCodes: () => Promise<unknown>,
+): Promise<void> {
   send([[VK.CONTROL, false]]);
   await sleep(50);
   const modDown = anyModifierDown();
@@ -133,7 +162,9 @@ async function main(): Promise<void> {
 
   // 2. Hold with auto-repeat (repeated key-downs, 40 ms apart): still one down.
   await sleep(800);
-  send(MODS.map((m): [number, boolean] => [m, false]));
+  send([...MODS, VK.F19].map((k): [number, boolean] => [k, false]));
+  // The first repeat comes after the system's keyboard delay, as with a real key.
+  await sleep(repeatTiming().delayMs);
   for (let i = 0; i < 8; i++) {
     send([[VK.F19, false]]);
     await sleep(40);
@@ -193,9 +224,6 @@ async function main(): Promise<void> {
   hotkeys.unregisterAll();
   result.ups = ups.n;
   result.capabilities = hotkeys.capabilities();
-
-  process.stdout.write(`RESULT ${JSON.stringify(result)}\n`);
-  app.quit();
 }
 
 let holder: ChildProcess | null = null;
