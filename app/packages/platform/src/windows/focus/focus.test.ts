@@ -115,6 +115,15 @@ describe('Windows startup', () => {
     expect(await s.get()).toBe(true);
   });
 
+  it('is off when Windows will not launch it, although the Run value is there', async () => {
+    const disabled = createWindowsStartup({
+      getLoginItemSettings: () => ({ openAtLogin: true, executableWillLaunchAtLogin: false }),
+      setLoginItemSettings: () => undefined,
+    });
+    expect(await disabled.get()).toBe(false);
+    expect(await disabled.set(true)).toEqual({ ok: false, error: 'failed' });
+  });
+
   it('fails when the write throws or does not take', async () => {
     const throwing = createWindowsStartup({
       getLoginItemSettings: () => {

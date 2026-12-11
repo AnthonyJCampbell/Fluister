@@ -4,14 +4,19 @@ import type { Platform } from '@fluister/core/contracts/index';
 
 /** The part of Electron's `app` this module uses. */
 export interface LoginItems {
-  getLoginItemSettings(): { openAtLogin: boolean };
+  /**
+   * `executableWillLaunchAtLogin` (Windows) is false when the Run value exists but is switched off in Task Manager or
+   * Settings > Apps > Startup; `openAtLogin` stays true then.
+   */
+  getLoginItemSettings(): { openAtLogin: boolean; executableWillLaunchAtLogin?: boolean };
   setLoginItemSettings(settings: { openAtLogin: boolean }): void;
 }
 
 export function createWindowsStartup(loginItems: LoginItems): Platform['startup'] {
   const read = (): boolean | null => {
     try {
-      return loginItems.getLoginItemSettings().openAtLogin === true;
+      const settings = loginItems.getLoginItemSettings();
+      return (settings.executableWillLaunchAtLogin ?? settings.openAtLogin) === true;
     } catch {
       return null;
     }
