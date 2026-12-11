@@ -112,9 +112,11 @@ async function main(): Promise<void> {
     ]);
     await sleep(300);
   }
-  const environment = { typed: await page<string>('document.getElementById("t").value'), codes: await codes() };
-  result.environment = environment;
-  if (!environment.typed.includes('q') && !environment.codes.includes('q')) {
+  // Only whether Q arrived leaves this process: the page may also hold what the user typed while our window had focus.
+  const arrived =
+    (await page<boolean>('document.getElementById("t").value.includes("q")')) || (await codes()).includes('q');
+  result.environment = { arrived };
+  if (!arrived) {
     process.stdout.write(`RESULT ${JSON.stringify(result)}\n`);
     app.quit();
     return;

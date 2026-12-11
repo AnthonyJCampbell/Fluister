@@ -17,7 +17,7 @@ const electronExe = createRequire(import.meta.url)('electron') as unknown as str
 type Ok = { ok: true } | { ok: false; error: string };
 interface HarnessResult {
   error?: string;
-  environment: { typed: string; codes: string[] };
+  environment: { arrived: boolean };
   focus: {
     target: { handle: string; elevated: boolean | 'unknown' } | null;
     ownHandle: string;
@@ -74,10 +74,9 @@ beforeAll(async () => {
   if (line === null) throw new Error(`harness printed no RESULT:\n${output}`);
   result = JSON.parse(line.slice('RESULT '.length)) as HarnessResult;
   if (result.error !== undefined) throw new Error(`harness failed: ${result.error}`);
-  const env = result.environment;
-  if (!env.typed.includes('q') && !env.codes.includes('q'))
+  if (!result.environment.arrived)
     skipReason =
-      `a key sent to our own window did not arrive (typed ${JSON.stringify(env.typed)}; our window in front: ` +
+      `a key sent to our own window did not arrive (our window in front: ` +
       `${String(result.focus.target?.handle === result.focus.ownHandle)}; session locked: ${String(result.focus.locked)})`;
 }, 120_000);
 
