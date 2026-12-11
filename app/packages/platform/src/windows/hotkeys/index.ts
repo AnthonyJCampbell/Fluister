@@ -28,6 +28,8 @@ export interface GlobalShortcutLike {
 
 /** The part of an Electron BrowserWindow (any hidden window of ours) needed for RegisterHotKey. */
 export interface HotkeyWindow {
+  /** A destroyed Electron window throws on every other member. */
+  isDestroyed(): boolean;
   getNativeWindowHandle(): Buffer;
   hookWindowMessage(message: number, callback: (wParam: Buffer, lParam: Buffer) => void): void;
   unhookWindowMessage(message: number): void;
@@ -86,13 +88,13 @@ export function createWindowsHotkeys(deps: WindowsHotkeysDeps): WindowsHotkeys {
   let hooked = false;
 
   function windowHandle(): bigint | null {
-    if (deps.window === undefined) return null;
+    if (deps.window === undefined || deps.window.isDestroyed()) return null;
     const buf = deps.window.getNativeWindowHandle();
     return buf.length >= 8 ? buf.readBigUInt64LE(0) : BigInt(buf.readUInt32LE(0));
   }
 
   function hook(): void {
-    if (hooked || deps.window === undefined) return;
+    if (hooked || deps.window === undefined || deps.window.isDestroyed()) return;
     deps.window.hookWindowMessage(keyboard.WM_HOTKEY, (wParam) => {
       const id = wParam.length >= 8 ? Number(wParam.readBigUInt64LE(0)) : wParam.readUInt32LE(0);
       nativeHandlers.get(id)?.();
@@ -102,8 +104,18 @@ export function createWindowsHotkeys(deps: WindowsHotkeysDeps): WindowsHotkeys {
 
   function unhookIfIdle(): void {
     if (!hooked || nativeHandlers.size > 0 || deps.window === undefined) return;
-    deps.window.unhookWindowMessage(keyboard.WM_HOTKEY);
+    // A destroyed window has lost its hooks already.
+    if (!deps.window.isDestroyed()) deps.window.unhookWindowMessage(keyboard.WM_HOTKEY);
     hooked = false;
+  }
+
+  /** Releasing is best effort (it also runs at quit): a step that throws must not keep the others held. */
+  function attempt(step: () => void): void {
+    try {
+      step();
+    } catch {
+      // Nothing left to do for this step; Windows drops our registrations when the process ends.
+    }
   }
 
   /** Registers the combo with the OS; on success returns how, so it can be undone. */
@@ -141,15 +153,16 @@ export function createWindowsHotkeys(deps: WindowsHotkeysDeps): WindowsHotkeys {
   }
 
   function unregisterFromOs(b: Binding): void {
-    if (b.os === null) return;
-    if (b.os.kind === 'accelerator') {
-      deps.globalShortcut.unregister(b.os.accelerator);
-    } else {
-      native.unregister(b.os.hwnd, b.os.nativeId);
-      nativeHandlers.delete(b.os.nativeId);
-      unhookIfIdle();
-    }
+    const os = b.os;
+    if (os === null) return;
     b.os = null;
+    if (os.kind === 'accelerator') {
+      attempt(() => deps.globalShortcut.unregister(os.accelerator));
+    } else {
+      attempt(() => void native.unregister(os.hwnd, os.nativeId));
+      nativeHandlers.delete(os.nativeId);
+      attempt(unhookIfIdle);
+    }
   }
 
   function validFor(id: HotkeyId, combo: KeyCombo): boolean {

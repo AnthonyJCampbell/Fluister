@@ -34,6 +34,7 @@ function electronLikeGlobalShortcut(): GlobalShortcutLike {
 
 /** A window handle of 0 makes RegisterHotKey post to the thread queue: registration is real, delivery is not. */
 const threadWindow: HotkeyWindow = {
+  isDestroyed: () => false,
   getNativeWindowHandle: () => Buffer.alloc(8),
   hookWindowMessage: () => undefined,
   unhookWindowMessage: () => undefined,

@@ -30,14 +30,22 @@ function fakeShortcuts(taken: string[] = []) {
 
 function fakeWindow() {
   let hook: ((w: Buffer, l: Buffer) => void) | null = null;
+  let destroyed = false;
+  /** Like Electron: members of a destroyed window throw. */
+  const alive = () => {
+    if (destroyed) throw new TypeError('Object has been destroyed');
+  };
   const handle = Buffer.alloc(8);
   handle.writeBigUInt64LE(0x1234n);
   const win: HotkeyWindow = {
-    getNativeWindowHandle: () => handle,
+    isDestroyed: () => destroyed,
+    getNativeWindowHandle: () => (alive(), handle),
     hookWindowMessage: vi.fn((_msg, cb) => {
+      alive();
       hook = cb;
     }),
     unhookWindowMessage: vi.fn(() => {
+      alive();
       hook = null;
     }),
   };
@@ -46,7 +54,7 @@ function fakeWindow() {
     w.writeBigUInt64LE(BigInt(id));
     hook?.(w, Buffer.alloc(8));
   };
-  return { win, send, hooked: () => hook !== null };
+  return { win, send, hooked: () => hook !== null, destroy: () => (destroyed = true) };
 }
 
 function fakeNative(fail = false) {
@@ -190,6 +198,27 @@ describe('Windows hotkeys', () => {
     hotkeys.unregister('dictate'); // no-op
     hotkeys.unregisterAll();
     expect(s.callbacks.size).toBe(0);
+  });
+
+  it('unregisterAll releases everything after the Pause window is destroyed, and when a step throws', () => {
+    const { hotkeys, s, w, n } = setup();
+    hotkeys.register('pasteLast', PAUSE, handlers());
+    hotkeys.register('dictate', COMBO, handlers());
+    hotkeys.register('cancel', { mods: [], key: 'Escape' }, handlers());
+    w.destroy();
+    n.api.unregister = () => {
+      throw new Error('native');
+    };
+    const release = s.gs.unregister;
+    s.gs.unregister = vi.fn((accel: string) => {
+      release(accel);
+      if (accel === 'Control+Shift+Space') throw new Error('electron');
+    });
+    expect(() => hotkeys.unregisterAll()).not.toThrow();
+    expect(s.gs.unregister).toHaveBeenCalledWith('Control+Shift+Space');
+    expect(s.gs.unregister).toHaveBeenCalledWith('Escape');
+    expect(w.win.unhookWindowMessage).not.toHaveBeenCalled();
+    expect(hotkeys.register('pasteLast', PAUSE, handlers())).toEqual({ ok: false, error: 'invalid' });
   });
 
   it('registers Pause with RegisterHotKey (MOD_NOREPEAT) on the given window', () => {
