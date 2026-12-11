@@ -127,6 +127,18 @@ describe('cues (§5.6)', () => {
   });
 });
 
+describe('overlay', () => {
+  it('begin() runs once for every recording', async () => {
+    let begins = 0;
+    const t = await start({ overlay: { begin: () => void begins++, show: () => undefined } });
+    await t.dictate();
+    expect(begins).toBe(1);
+    await t.dictate();
+    expect(begins).toBe(2);
+    await t.app.quit();
+  });
+});
+
 describe('tray status', () => {
   it('mic_lost while recording: the status stays writing until the text is delivered', async () => {
     const t = await start();
