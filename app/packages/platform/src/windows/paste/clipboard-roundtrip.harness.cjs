@@ -192,7 +192,20 @@ async function pasteIntoOwnWindow() {
   await win.loadURL('data:text/html,<textarea id="t" autofocus></textarea>');
   win.show();
   win.focus();
-  await sleep(500);
+  await sleep(300);
+  // Windows refuses focus to a process started in the background; minimize + restore is an activation it allows.
+  // No keys are sent to any other window to get there.
+  for (
+    let i = 0;
+    i < 3 && Number(GetForegroundWindow()) !== Number(win.getNativeWindowHandle().readBigUInt64LE(0));
+    i++
+  ) {
+    win.minimize();
+    await sleep(200);
+    win.restore();
+    win.focus();
+    await sleep(300);
+  }
   await win.webContents.executeJavaScript('document.getElementById("t").focus()');
   const own = Number(win.getNativeWindowHandle().readBigUInt64LE(0));
   if (Number(GetForegroundWindow()) !== own) {

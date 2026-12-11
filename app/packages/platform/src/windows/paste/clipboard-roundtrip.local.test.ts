@@ -84,6 +84,12 @@ describe('clipboard round trip on the real Windows clipboard', () => {
       console.warn(`${c.name}: ${String(c.detail)}`);
     }
     expect(checks.length).toBeGreaterThan(20);
+    // The SendInput part either ran or says why not.
+    const names = checks.map((c) => c.name);
+    expect(names.includes('own window received both pastes') || names.includes('real paste into own window')).toBe(
+      true,
+    );
+    console.info(`S13 round trip: ${checks.length} checks: ${names.join(' | ')}`);
     expect(checks.filter((c) => !c.ok)).toEqual([]);
     expect(result.errors).toEqual([]);
   });
