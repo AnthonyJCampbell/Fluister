@@ -21,7 +21,7 @@ export const defaultSettings: Settings = {
     liveSegments: true, // TBD(S1a)
   },
   text: { format: true, spokenCommands: true, trailingSpace: true, spokenPunctuation: false },
-  paste: { method: 'clipboard', restoreDelayMs: 500 },
+  paste: { method: 'clipboard', restoreDelayMs: 500, clipboardHistory: true },
   history: { limit: 100 },
   overlay: { position: 'bottomCenter' },
   sounds: true,

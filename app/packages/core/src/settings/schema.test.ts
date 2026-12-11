@@ -60,7 +60,7 @@ describe('settings schema (SPEC §4.10)', () => {
       spokenPunctuation: false,
     });
     expect(defaultSettings.audio).toEqual({ deviceId: null, deviceLabel: null, vad: true });
-    expect(defaultSettings.paste).toEqual({ method: 'clipboard', restoreDelayMs: 500 });
+    expect(defaultSettings.paste).toEqual({ method: 'clipboard', restoreDelayMs: 500, clipboardHistory: true });
     expect(defaultSettings.history.limit).toBe(100);
     expect(defaultSettings.overlay.position).toBe('bottomCenter');
     expect([

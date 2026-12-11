@@ -20,6 +20,8 @@ export interface PasteOptions {
   method: PasteMethod;
   restoreDelayMs: number;
   expectedTarget: ForegroundTarget | null;
+  /** Whether the dictated text may appear in the local Windows clipboard history (Win+V); default true (D25). */
+  clipboardHistory?: boolean;
 }
 export type PasteError =
   | 'target_changed'
