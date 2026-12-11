@@ -186,7 +186,7 @@ export class ParakeetEngine implements SpeechEngine {
     // If the new host dies too, call() waits for the one after it (a few times, then the next request says crashed).
     for (let attempt = 0; attempt < 3 && this.loaded === msg; attempt++) {
       const id = this.nextId++;
-      const answer = await this.call(id, [{ ...msg, id }]);
+      const answer = await this.call(id, [{ ...msg, id }], false);
       if (answer?.type === 'loaded') break;
       if (answer !== null) {
         // The host answered but could not load it: the model is gone or broken.
@@ -198,8 +198,13 @@ export class ParakeetEngine implements SpeechEngine {
   }
 
   /** Sends the messages of request `id` once a host is ready; resolves with its answer, or null if the host died. */
-  private async call(id: number, messages: ToHost[]): Promise<Answer> {
+  private async call(id: number, messages: ToHost[], afterReload = true): Promise<Answer> {
     if (!(await this.link.whenReady())) return null;
+    // A host that just came back reloads the model first; requests wait for that.
+    while (afterReload && this.reloading !== null) {
+      await this.reloading;
+      if (!(await this.link.whenReady())) return null;
+    }
     return new Promise<Answer>((resolve) => {
       this.pending.set(id, resolve);
       for (const m of messages) {

@@ -68,8 +68,9 @@ export function superviseHost(options: SupervisorOptions): SupervisedHost {
       if (m === null) return;
       if (m.type === 'ready') {
         ready = true;
-        settleWaiters(true);
+        // Listeners first: the engine's reload must reach the host before requests that were waiting.
         for (const l of [...readyListeners]) l();
+        settleWaiters(true);
       }
       for (const l of [...messageListeners]) l(m);
     });
