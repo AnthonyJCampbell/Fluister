@@ -193,6 +193,35 @@ describe('Copy last dictation (§4.7)', () => {
   });
 });
 
+describe('clipboard history setting on every paste call (§4.7, D25)', () => {
+  it.each([true, false])('deliver, the copied fallback and copyLast all get %s', async (on) => {
+    const t = await start({}, (s) => void s.update({ paste: { clipboardHistory: on } }));
+    const { paste } = t.platform;
+    const seen: [string, boolean | undefined][] = [];
+    const deliver = paste.deliver.bind(paste);
+    const copy = paste.copy.bind(paste);
+    paste.deliver = (text, options) => {
+      seen.push(['deliver', options.clipboardHistory]);
+      return deliver(text, options);
+    };
+    paste.copy = (text, options) => {
+      seen.push(['copy', options?.clipboardHistory]);
+      return copy(text, options);
+    };
+    await t.dictate();
+    t.platform.control.injectFails = true; // the paste fails, so the machine copies instead
+    await t.dictate();
+    await t.app.copyLast();
+    expect(seen).toEqual([
+      ['deliver', on],
+      ['deliver', on],
+      ['copy', on],
+      ['copy', on],
+    ]);
+    await t.app.quit();
+  });
+});
+
 describe('language and model', () => {
   it('setLanguage stores the language the next dictation uses', async () => {
     const t = await start();

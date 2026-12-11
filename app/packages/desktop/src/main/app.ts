@@ -216,8 +216,18 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
   const transcriber = watch.transcriber(pipeline);
 
   // ---- the machine ----
+  // §4.7, D25: the machine does not know the clipboard history setting, so its paste calls get it added here.
+  const clipboardHistory = (): boolean => deps.settings.get().paste.clipboardHistory;
+  const machinePlatform: Platform = {
+    ...platform,
+    paste: {
+      methods: () => platform.paste.methods(),
+      deliver: (text, options) => platform.paste.deliver(text, { ...options, clipboardHistory: clipboardHistory() }),
+      copy: (text) => platform.paste.copy(text, { clipboardHistory: clipboardHistory() }),
+    },
+  };
   const running: DictationMachine = createDictationMachine({
-    platform,
+    platform: machinePlatform,
     recorder: deps.recorder,
     transcriber,
     clock,
