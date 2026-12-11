@@ -49,7 +49,7 @@ describe('settings schema (SPEC §4.10)', () => {
     expect(defaultSettings.speech).toEqual({
       language: 'en',
       autoFallback: 'en',
-      model: 'base-q5_1',
+      model: 'parakeet-tdt-0.6b-v3-int8',
       quality: 'fast',
       liveSegments: true,
     });

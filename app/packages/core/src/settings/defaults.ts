@@ -16,7 +16,7 @@ export const defaultSettings: Settings = {
   speech: {
     language: 'en',
     autoFallback: 'en',
-    model: 'base-q5_1', // TBD(S1a)
+    model: 'parakeet-tdt-0.6b-v3-int8', // TBD(S1a); Parakeet until the bench has run (D27)
     quality: 'fast',
     liveSegments: true, // TBD(S1a)
   },
