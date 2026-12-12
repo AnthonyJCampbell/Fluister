@@ -42,10 +42,18 @@ test('General: mode, tap threshold, sign-in, sounds and overlay position are sto
   await expect.poll(async () => (await stored()).shortcut.tapThresholdMs).toBe(500);
   await s.page.getByRole('switch', { name: t.general.launchAtLogin }).click();
   await expect.poll(async () => (await stored()).launchAtLogin).toBe(true);
+  expect(await s.call('events')).toContain('startup:true');
   await s.page.getByRole('switch', { name: t.general.sounds }).click();
   await expect.poll(async () => (await stored()).sounds).toBe(false);
   await s.page.getByRole('combobox', { name: t.general.overlay }).selectOption('nearPointer');
   await expect.poll(async () => (await stored()).overlay.position).toBe('nearPointer');
+});
+
+test('General: a failed sign-in change is not stored and the page says so', async () => {
+  await s.call('setStartupFails', true);
+  await s.page.getByRole('switch', { name: t.general.launchAtLogin }).click();
+  await expect(s.page.getByRole('alert')).toContainText(t.saveFailed);
+  expect((await stored()).launchAtLogin).toBe(false);
 });
 
 test('Speech: language, fallback, quality and live segments are stored', async () => {

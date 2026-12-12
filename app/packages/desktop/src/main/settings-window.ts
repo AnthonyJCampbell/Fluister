@@ -76,7 +76,14 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
   const regs = [
     registerSettingsIpc(ipc, isOurs, {
       get: () => deps.settings.get(),
-      update: (patch) => deps.settings.update(patch),
+      update: async (patch) => {
+        // Launch at sign-in lives in the OS; set it first and store the value only if Windows accepted it.
+        if (patch.launchAtLogin !== undefined) {
+          const set = await deps.platform.startup.set(patch.launchAtLogin);
+          if (!set.ok) return { ok: false as const, error: 'io' as const };
+        }
+        return deps.settings.update(patch);
+      },
       pendingPage: () => {
         const page = pending;
         pending = null;

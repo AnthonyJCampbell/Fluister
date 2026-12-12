@@ -16,6 +16,7 @@ interface Harness {
   setPermission(p: 'granted' | 'denied'): void;
   setDevices(d: { id: string; label: string }[]): void;
   setApplyResult(r: 'ok' | 'in_use' | 'invalid'): void;
+  setStartupFails(f: boolean): void;
   level(db: number): void;
 }
 

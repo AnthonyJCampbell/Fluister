@@ -35,6 +35,8 @@ let devices = [
   { id: 'mic-1', label: 'Test microphone' },
   { id: 'mic-2', label: 'Second microphone' },
 ];
+let startupEnabled = false;
+let startupFails = false;
 let applyResult: 'ok' | 'in_use' | 'invalid' = 'ok';
 const log = {
   /** 'suspend' | 'resume' | 'apply:<id>:<combo>' | 'meter:start' | 'meter:stop' | 'logfolder' | 'external:<url>' */
@@ -70,8 +72,13 @@ void app.whenReady().then(() => {
         openSettings: () => undefined,
       },
       startup: {
-        get: () => Promise.resolve(false),
-        set: () => Promise.resolve({ ok: true as const, value: undefined }),
+        get: () => Promise.resolve(startupEnabled),
+        set: (enabled) => {
+          if (startupFails) return Promise.resolve({ ok: false as const, error: 'failed' as const });
+          startupEnabled = enabled;
+          log.events.push(`startup:${enabled}`);
+          return Promise.resolve({ ok: true as const, value: undefined });
+        },
       },
     },
     listDevices: () => Promise.resolve(devices),
@@ -111,6 +118,9 @@ void app.whenReady().then(() => {
     },
     setApplyResult: (r: 'ok' | 'in_use' | 'invalid') => {
       applyResult = r;
+    },
+    setStartupFails: (f: boolean) => {
+      startupFails = f;
     },
     level: (db: number) => meterListener?.(db),
   };
