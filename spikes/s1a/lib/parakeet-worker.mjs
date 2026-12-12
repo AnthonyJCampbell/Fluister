@@ -13,7 +13,8 @@ process.on('message', ({ id, samples }) => {
   try {
     const float = Float32Array.from(samples, (s) => s / 32768);
     const r = parakeet.transcribe(float);
-    process.send({ id, text: r.text, language: r.language, ms: r.ms, peakMb: Math.round(process.resourceUsage().maxRSS / 1024) });
+    process.send({ id, text: r.text, language: r.language, ms: r.ms,
+      peakMb: Math.round(process.resourceUsage().maxRSS / 1024), rssMb: Math.round(process.memoryUsage().rss / 1048576) });
   } catch (err) {
     process.send({ id, error: String(err?.message ?? err) });
   }

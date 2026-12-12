@@ -8,14 +8,18 @@ import { performance } from 'node:perf_hooks';
 import { S1D_DIR, engineDir, whisperModelPath } from './paths.mjs';
 import { cliEngine, startServer } from './whisper.mjs';
 
-/** Peak working set of a Windows process in MB, or null if it cannot be read. */
-export function peakWorkingSetMb(pid) {
-  if (process.platform !== 'win32' || !pid) return null;
+/** Current and peak working set of a Windows process in MB ({ rssMb, peakMb }), nulls if unreadable. */
+export function workingSetMb(pid) {
+  if (process.platform !== 'win32' || !pid) return { rssMb: null, peakMb: null };
   try {
-    const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Process -Id ${Number(pid)}).PeakWorkingSet64`], { encoding: 'utf8' });
-    return Math.round(Number(out.trim()) / 1048576);
-  } catch { return null; }
+    const out = execFileSync('powershell.exe', ['-NoProfile', '-Command',
+      `$p = Get-Process -Id ${Number(pid)}; "$($p.WorkingSet64) $($p.PeakWorkingSet64)"`], { encoding: 'utf8' });
+    const [rss, peak] = out.trim().split(/\s+/).map((n) => Math.round(Number(n) / 1048576));
+    return { rssMb: rss, peakMb: peak };
+  } catch { return { rssMb: null, peakMb: null }; }
 }
+
+export const peakWorkingSetMb = (pid) => workingSetMb(pid).peakMb;
 
 /**
  * Whisper via a warm server or per-run cli.
@@ -43,6 +47,7 @@ export function whisperCandidate({ tag, variant, modelId, modelFile, threads, mo
       };
     },
     peakMemoryMb: () => (engine?.pid ? peakWorkingSetMb(engine.pid) : null),
+    memoryMb: () => (engine?.pid ? workingSetMb(engine.pid) : { rssMb: null, peakMb: null }),
     stop: () => engine?.stop(),
   };
 }
@@ -54,6 +59,7 @@ export function parakeetCandidate({ threads, s1dDir = S1D_DIR }) {
   let child = null;
   let seq = 0;
   let lastPeak = null;
+  let lastRss = null;
   const pending = new Map();
   return {
     id: `parakeet/int8/t${threads}`, engine: 'parakeet', mode: 'host', variant: 'cpu', model: 'parakeet-tdt-0.6b-v3-int8', threads,
@@ -72,7 +78,7 @@ export function parakeetCandidate({ threads, s1dDir = S1D_DIR }) {
           const p = pending.get(m.id);
           if (!p) return;
           pending.delete(m.id);
-          if (m.error) p.reject(new Error(m.error)); else { lastPeak = m.peakMb; p.resolve(m); }
+          if (m.error) p.reject(new Error(m.error)); else { lastPeak = m.peakMb; lastRss = m.rssMb; p.resolve(m); }
         });
       });
     },
@@ -86,6 +92,7 @@ export function parakeetCandidate({ threads, s1dDir = S1D_DIR }) {
       return { ms: Math.round(performance.now() - start), text: m.text, language: m.language, languageProbability: null, segments: [{ text: m.text }] };
     },
     peakMemoryMb: () => lastPeak,
+    memoryMb: () => ({ rssMb: lastRss, peakMb: lastPeak }),
     async stop() {
       if (!child || child.exitCode !== null) return;
       const done = new Promise((r) => child.once('exit', r));

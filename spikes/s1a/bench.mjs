@@ -72,7 +72,7 @@ async function vadFor(samples) {
 
 async function main() {
   const { values } = parseArgs({ options: {
-    runs: { type: 'string', default: '10' }, only: { type: 'string' }, clips: { type: 'string' },
+    runs: { type: 'string', default: '10' }, only: { type: 'string' }, clips: { type: 'string' }, config: { type: 'string' },
     out: { type: 'string', default: 'results.csv' }, fleurs: { type: 'string', default: '0' }, plan: { type: 'string', default: 'full' }, 'dry-run': { type: 'boolean', default: false },
   } });
   const runs = Number(values.runs);
@@ -109,7 +109,8 @@ async function main() {
     }
     try {
       await cand.transcribe(clips[0].samples, { language: clips[0].language }); // warm-up, discarded
-      for (const config of spec.configs) {
+      const pick = values.config?.split(',').map(Number); // --config 0,2: only these configuration indices
+      for (const config of spec.configs.filter((_, i) => !pick || pick.includes(i))) {
         let tooSlow = false; // once set, remaining clips of this configuration get one run (enough for WER)
         for (const clip of clips) {
           if (config.shortOnly && !clip.short) continue;
@@ -144,6 +145,15 @@ async function main() {
                 (engineMs / clip.audioMs).toFixed(3), w.toFixed(1), detected, loadMs, ''])}\n`);
             }
             times.push(engineMs);
+            // Engine memory after every run (the Parakeet worker reports its own; whisper-server is read by pid).
+            const mem = cand.memoryMb();
+            appendFileSync(join(RESULTS_DIR, 'memory-per-run.jsonl'), `${JSON.stringify({ ts: new Date().toISOString(), candidate: cand.id,
+              quality: config.quality, audioCtx: config.audioCtx, clip: clip.id, run, segments: durations.length, ...mem })}\n`);
+            if (cand.engine === 'parakeet' && mem.rssMb > 2048) { // finding for the warm speech host: restart, note it
+              await cand.stop();
+              await cand.start();
+              appendFileSync(join(RESULTS_DIR, 'memory-per-run.jsonl'), `${JSON.stringify({ ts: new Date().toISOString(), candidate: cand.id, clip: clip.id, run, event: 'worker restarted: rss > 2048 MB' })}\n`);
+            }
             const cap = earlyDropCapMs(clip.id);
             if (run === 3 && cap !== null && median(times) > cap) {
               tooSlow = true;
