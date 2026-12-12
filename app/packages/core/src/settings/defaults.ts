@@ -18,7 +18,9 @@ export const defaultSettings: Settings = {
     autoFallback: 'en',
     model: 'parakeet-tdt-0.6b-v3-int8', // S1a's bench picked this too (D27; Anthony confirms)
     quality: 'fast',
-    liveSegments: true, // S1a: Parakeet 1.6 s on nl-30s with it on, 2.4 s off; the 1.6 s counts ~1.3 s of trailing silence in that recording, a prompt release gives ~2.0-2.4 s (open point, REPORT §0a)
+    // S1a: Parakeet takes 1.6 s on nl-30s with live segmentation on, 2.4 s off. The 1.6 s counts about 1.3 s of
+    // trailing silence in that recording; a prompt release gives about 2.0-2.4 s (open point, REPORT §0a).
+    liveSegments: true,
   },
   text: { format: true, spokenCommands: true, trailingSpace: true, spokenPunctuation: false },
   paste: { method: 'clipboard', restoreDelayMs: 500, clipboardHistory: true },
