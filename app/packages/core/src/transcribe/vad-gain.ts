@@ -81,22 +81,39 @@ export class VadGain {
 
   private emit(block: Int16Array, out: Int16Array, at: number): void {
     let peak = 0;
-    for (const s of block) peak = Math.max(peak, Math.abs(s));
+    for (let i = 0; i < block.length; i++) {
+      const a = block[i]! < 0 ? -block[i]! : block[i]!;
+      if (a > peak) peak = a;
+    }
     this.peaks.push(peak);
     if (this.peaks.length > this.p.levelBlocks) this.peaks.shift();
-    const sorted = [...this.peaks].sort((a, b) => b - a);
-    const level = sorted[Math.min(this.p.rank, sorted.length) - 1]!;
+    const level = rankth(this.peaks, this.p.rank);
     const want = level > 0 ? this.p.targetDbfs - 20 * Math.log10(level / FULL_SCALE) : this.p.maxGainDb;
     let db = Math.min(Math.max(want, 0), this.p.maxGainDb);
-    // Never clip the copy.
+    // Never clip the copy: |sample| × factor ≤ peak × factor ≤ full scale.
     if (peak > 0) db = Math.max(0, Math.min(db, 20 * Math.log10(FULL_SCALE / peak)));
-    const factor = 10 ** (db / 20);
-    for (let i = 0; i < block.length; i++) out[at + i] = clamp(Math.round(block[i]! * factor));
     this.applied.push(db);
     this.maxDb = Math.max(this.maxDb, db);
+    if (db === 0) {
+      out.set(block, at);
+      return;
+    }
+    const factor = 10 ** (db / 20);
+    for (let i = 0; i < block.length; i++) out[at + i] = Math.round(block[i]! * factor);
   }
 }
 
-function clamp(x: number): number {
-  return Math.max(-32768, Math.min(FULL_SCALE, x));
+/** The rank-th largest value (1 = the largest), or the smallest when there are fewer values; without sorting. */
+function rankth(values: readonly number[], rank: number): number {
+  const top: number[] = [];
+  for (const v of values) {
+    if (top.length === rank && v <= top[rank - 1]!) continue;
+    let i = top.length < rank ? top.length : rank - 1;
+    while (i > 0 && top[i - 1]! < v) {
+      top[i] = top[i - 1]!;
+      i--;
+    }
+    top[i] = v;
+  }
+  return top[top.length - 1]!;
 }
