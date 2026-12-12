@@ -501,6 +501,47 @@ class HoldingVad implements Vad {
   }
 }
 
+/**
+ * Like HoldingVad, and a speech start is also reported only `delayMs` after it happened (SherpaVadStream's
+ * DETECTION_LATENCY_MS, about 314 ms), so a word shorter than that is reported only by the flush.
+ */
+class DelayedStartVad implements Vad {
+  readonly inner = new FakeVad();
+  constructor(
+    private readonly delayMs = 314,
+    private readonly holdMs = 814,
+  ) {}
+  async createStream(): Promise<VadStream> {
+    const inner = await this.inner.createStream();
+    let fed = 0;
+    let queue: VadEvent[] = [];
+    const releasable = (i: number): boolean => {
+      const ev = queue[i]!;
+      const nowMs = fed / SPM;
+      if (ev.kind === 'speechStart') return nowMs >= ev.atMs + this.delayMs;
+      return nowMs >= ev.atMs + this.holdMs || (i + 1 < queue.length && releasable(i + 1));
+    };
+    const drain = (): VadEvent[] => {
+      const out: VadEvent[] = [];
+      while (queue.length > 0 && releasable(0)) out.push(queue.shift()!);
+      return out;
+    };
+    return {
+      push: (samples) => {
+        fed += samples.length;
+        queue.push(...inner.push(samples));
+        return drain();
+      },
+      flush: () => {
+        const out = [...drain(), ...queue, ...inner.flush()];
+        queue = [];
+        return out;
+      },
+      dispose: () => inner.dispose(),
+    };
+  }
+}
+
 const SPEECH_4S = words(amps(10, 2)); // 3.9 s of speech
 
 describe('Transcriber: the stop (S30c, #70)', () => {
@@ -514,6 +555,16 @@ describe('Transcriber: the stop (S30c, #70)', () => {
         value: { text: amps(10, 2).map(word).join(' '), language: 'en' },
       });
     }
+  });
+
+  it('a word shorter than the start delay, after a pause, is kept when the flush reports the cut and the word', async () => {
+    // 3.9 s of speech, 600 ms of pause, a 200 ms word, stop: the real VAD reports the cut and the word's start and
+    // end only in the flush. Dropping the flush's cuts leaves the 3.9 s of speech without a segment.
+    const r = await dictate([[300, 0], ...SPEECH_4S, [520, 0], [200, 4000], [50, 0]], { vad: new DelayedStartVad() });
+    expect(r.result).toEqual({
+      ok: true,
+      value: { text: [...amps(10, 2), 4000].map(word).join(' '), language: 'en' },
+    });
   });
 
   it('speech that runs into the stop ends up in the tail segment', async () => {
