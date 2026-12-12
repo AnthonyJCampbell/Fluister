@@ -70,6 +70,7 @@ void setUp().then(({ ctx, node, mute }) => {
         audio: deviceId === null ? { ...AUDIO_CONSTRAINTS } : { ...AUDIO_CONSTRAINTS, deviceId: { exact: deviceId } },
       }) as Promise<unknown> as Promise<StreamLike>,
     enumerate: () => navigator.mediaDevices.enumerateDevices(),
+    onDeviceChange: (fn) => navigator.mediaDevices.addEventListener('devicechange', fn),
     connect: (stream) => {
       if (node === null) return () => undefined;
       join(); // left again when the worklet reports this dictation 'ended' (after its last frame)

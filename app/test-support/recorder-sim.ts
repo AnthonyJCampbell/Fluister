@@ -39,12 +39,20 @@ export class FakeTrack implements TrackLike {
   constructor(
     readonly label: string,
     readonly deviceId: string | null,
+    /** The device's group, as Chromium reports it in the track's settings (null: not reported). */
+    readonly groupId: string | null = null,
   ) {}
   stop(): void {
     this.readyState = 'ended';
   }
   getSettings() {
-    return { sampleRate: 48_000, channelCount: 2 };
+    // Opened as the system default, Chromium reports the virtual id 'default' and the real device's group.
+    return {
+      sampleRate: 48_000,
+      channelCount: 2,
+      deviceId: this.deviceId ?? 'default',
+      ...(this.groupId === null ? {} : { groupId: this.groupId }),
+    };
   }
   addEventListener(_type: 'ended', fn: () => void): void {
     this.endedListeners.push(fn);
@@ -56,8 +64,14 @@ export class FakeTrack implements TrackLike {
   }
 }
 
+export interface SimDevice {
+  deviceId: string;
+  label: string;
+  groupId?: string;
+}
+
 export interface SimOptions {
-  devices?: { deviceId: string; label: string }[];
+  devices?: SimDevice[];
   micAccess?: MicAccess | (() => MicAccess);
   /** Thrown by getUserMedia (DOMException name) for a device id, or 'any'. */
   failOpen?: { id: string | null | 'any'; name: string };
@@ -82,8 +96,13 @@ export interface Sim {
   /** Ids getUserMedia was asked for (null = system default). */
   opened: (string | null)[];
   connected(): boolean;
-  /** Feeds `ms` of tone through the worklet if a microphone is connected, then lets the IPC settle. */
-  produce(ms: number, amplitude?: number): Promise<void>;
+  /**
+   * Feeds `ms` of audio through the worklet if a microphone is connected, then lets the IPC settle: a 440 Hz tone of
+   * this amplitude, or the samples a function returns for each sample index.
+   */
+  produce(ms: number, signal?: number | ((i: number) => number)): Promise<void>;
+  /** The device list changes (plugged, unplugged): enumerate() reports the new list and `devicechange` fires. */
+  changeDevices(devices: SimDevice[]): Promise<void>;
   /** Commands main sent to the page, by channel. */
   sent: { channel: string; payload: unknown }[];
   pageReady(): void;
@@ -96,7 +115,8 @@ export function createSim(opts: SimOptions = {}): Sim {
   const tracks: FakeTrack[] = [];
   const opened: (string | null)[] = [];
   const sent: Sim['sent'] = [];
-  const devices = opts.devices ?? [{ deviceId: 'mic-1', label: 'Fake microphone' }];
+  let devices: SimDevice[] = opts.devices ?? [{ deviceId: 'mic-1', label: 'Fake microphone', groupId: 'group-1' }];
+  const deviceChangeListeners: (() => void)[] = [];
   let connectedStream: StreamLike | null = null;
 
   const core = new PcmCore((msg: FromWorklet) => queueMicrotask(() => session.onWorklet(msg)));
@@ -120,15 +140,14 @@ export function createSim(opts: SimOptions = {}): Sim {
       if (opts.openDelayMs !== undefined) await new Promise((r) => setTimeout(r, opts.openDelayMs));
       const f = opts.failOpen;
       if (f && (f.id === 'any' || f.id === deviceId)) throw Object.assign(new Error('x'), { name: f.name });
-      const label =
-        deviceId === null
-          ? (devices[0]?.label ?? 'Default')
-          : (devices.find((d) => d.deviceId === deviceId)?.label ?? '');
-      const track = new FakeTrack(label, deviceId);
+      const device = deviceId === null ? devices[0] : devices.find((d) => d.deviceId === deviceId);
+      const label = device?.label ?? (deviceId === null ? 'Default' : '');
+      const track = new FakeTrack(label, deviceId, device?.groupId ?? null);
       tracks.push(track);
       return { getTracks: () => [track] };
     },
-    enumerate: async () => devices.map((d) => ({ kind: 'audioinput', ...d })),
+    enumerate: async () => devices.map((d) => ({ kind: 'audioinput', groupId: '', ...d })),
+    onDeviceChange: (fn) => deviceChangeListeners.push(fn),
     connect(stream) {
       if (opts.failConnect === true) throw new Error('connect');
       connectedStream = stream;
@@ -198,13 +217,21 @@ export function createSim(opts: SimOptions = {}): Sim {
     sent,
     pageReady,
     connected: () => connectedStream !== null,
-    async produce(ms, amplitude = 0.3) {
+    async changeDevices(list) {
+      devices = list;
+      for (const fn of deviceChangeListeners) fn();
       await settle();
+      await settle();
+    },
+    async produce(ms, signal = 0.3) {
+      await settle();
+      const sample =
+        typeof signal === 'function' ? signal : (i: number) => signal * Math.sin((i * 2 * Math.PI * 440) / 16_000);
       const quanta = Math.round((ms * 16) / 128);
       for (let q = 0; q < quanta; q++) {
         if (connectedStream === null) break;
         const block = new Float32Array(128);
-        for (let i = 0; i < 128; i++) block[i] = amplitude * Math.sin(((q * 128 + i) * 2 * Math.PI * 440) / 16_000);
+        for (let i = 0; i < 128; i++) block[i] = sample(q * 128 + i);
         // The worklet reads inputs after the page's messages to it, as on the audio thread.
         await Promise.resolve();
         core.process(block);
