@@ -1,6 +1,7 @@
 // Builds harness-main.ts to <outDir>/main.cjs. With --run <mode> [arg] it then starts it on the real microphone,
 // after `npm run build` (docs/v2/manual-checks/S14.md). Modes: measure [n], listen [seconds], fallback, cues, idle.
 //   node e2e/recorder/build-harness.mjs <outDir> [--run <mode> [arg]]
+// FLUISTER_HARNESS_ENTRY=app-main.ts builds the app-wiring main for app-recorder.e2e.ts instead (S14b).
 import { spawn } from 'node:child_process';
 import { builtinModules, createRequire } from 'node:module';
 import path from 'node:path';
@@ -18,7 +19,7 @@ await build({
   logLevel: 'warn',
   ssr: { noExternal: true, target: 'node' },
   build: {
-    ssr: path.join(here, 'harness-main.ts'),
+    ssr: path.join(here, process.env.FLUISTER_HARNESS_ENTRY ?? 'harness-main.ts'),
     outDir,
     emptyOutDir: false,
     target: 'node22',

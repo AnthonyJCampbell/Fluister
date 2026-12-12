@@ -3,7 +3,7 @@
 // this adapter only counts samples and the peak for stop()'s answer.
 // Electron-free: the window's event target, its ipc and the microphone access check are injected (recorder-window.ts
 // passes the real ones), so the adapter runs in unit and contract tests.
-import type { Clock, Recorder } from '@fluister/core/contracts/ports';
+import type { Clock, Recorder, Vad, VadStream } from '@fluister/core/contracts/ports';
 import type { Result } from '@fluister/core/contracts/types';
 import type { z } from 'zod';
 import { int16PeakDbfs } from '../../recorder/levels';
@@ -54,6 +54,8 @@ export interface WindowRecorder extends Recorder {
   /** Every time a dictation's microphone tracks stop (rule §2.3). */
   onMicClosed(cb: (e: { dictationId: string; tracksEnded: boolean; ms: number }) => void): () => void;
   onCuePlayed(cb: (e: { name: CueName; played: boolean }) => void): () => void;
+  /** The recorder page's AudioContext state as it last reported it; null before it has (§4.3, S14b). */
+  audioState(): 'running' | 'suspended' | 'closed' | null;
   /** Resolves once the page has its AudioContext running. */
   whenReady(): Promise<{ sampleRate: number; worklet: boolean }>;
   /** The page reloaded (crash recovery): wait for its ready again. */
@@ -105,6 +107,7 @@ export function createWindowRecorder(deps: WindowRecorderDeps): WindowRecorder {
   const cues = listeners<[{ name: CueName; played: boolean }]>();
 
   let readyInfo: { sampleRate: number; worklet: boolean } | null = null;
+  let audio: 'running' | 'suspended' | 'closed' | null = null;
   let readyWaiters: ((info: { sampleRate: number; worklet: boolean }) => void)[] = [];
   let active: Active | null = null;
   let requestId = 0;
@@ -163,6 +166,9 @@ export function createWindowRecorder(deps: WindowRecorderDeps): WindowRecorder {
       },
       cuePlayed(p) {
         cues.fire(p);
+      },
+      audioState(p) {
+        audio = p.state;
       },
     },
     deps.onRefused,
@@ -298,10 +304,12 @@ export function createWindowRecorder(deps: WindowRecorderDeps): WindowRecorder {
     onTiming: (cb) => timings.add(cb),
     onMicClosed: (cb) => closed.add(cb),
     onCuePlayed: (cb) => cues.add(cb),
+    audioState: () => audio,
     whenReady: () =>
       readyInfo !== null ? Promise.resolve(readyInfo) : new Promise((resolve) => readyWaiters.push(resolve)),
     pageGone() {
       readyInfo = null;
+      audio = null;
       // The page's microphone went with it; the dictation is over.
       if (active !== null) {
         const a = active;
@@ -313,6 +321,38 @@ export function createWindowRecorder(deps: WindowRecorderDeps): WindowRecorder {
     dispose() {
       registration.dispose();
       active = null;
+    },
+  };
+}
+
+// S14b (#72): part of the app's recorder wiring. The state machine calls transcriber.begin() (which asks the VAD for a
+// stream) just before recorder.start(), and building a Silero stream is synchronous native work in main: 55–100 ms
+// per dictation on the demo laptop, about 600 ms for the first in a process. Main could not pass the start command to
+// the recorder page, nor take the page's first frame, until it was done. This wrapper builds each stream only once
+// the recorder has delivered its first frame (or lost the microphone, or after FIRST_FRAME_WAIT_MS), after the
+// first-frame listeners have run, so the start cue and the overlay go out first. Frames that arrive meanwhile wait in
+// the pipeline's buffer, which feeds them to the VAD as soon as the stream exists (§4.4.2).
+/** The state machine's first-frame timer (§4.1): after it, the dictation is over anyway. */
+export const FIRST_FRAME_WAIT_MS = 2_000;
+
+export function vadAfterFirstFrame(vad: Vad, recorder: Pick<Recorder, 'on'>, clock: Clock): Vad {
+  return {
+    createStream(): Promise<VadStream> {
+      return new Promise<VadStream>((resolve, reject) => {
+        let waiting = true;
+        const go = (): void => {
+          if (!waiting) return;
+          waiting = false;
+          offFirst();
+          offLost();
+          cancelTimer();
+          // After the current listener loop: the first-frame listeners (start cue, overlay) run before the VAD set-up.
+          queueMicrotask(() => vad.createStream().then(resolve, reject));
+        };
+        const offFirst = recorder.on('firstFrame', go);
+        const offLost = recorder.on('lost', go);
+        const cancelTimer = clock.setTimeout(go, FIRST_FRAME_WAIT_MS);
+      });
     },
   };
 }
