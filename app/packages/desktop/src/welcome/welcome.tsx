@@ -43,7 +43,11 @@ function Welcome() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [practice, setPractice] = useState('');
 
-  useEffect(() => heading.current?.focus(), []);
+  const ready = settings !== null;
+  // The heading exists only once settings have loaded; the window opens with focus on it.
+  useEffect(() => {
+    if (ready) heading.current?.focus();
+  }, [ready]);
 
   // While capturing, main has unregistered every shortcut; always give them back.
   useEffect(() => {

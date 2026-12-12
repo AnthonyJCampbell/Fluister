@@ -41,6 +41,12 @@ export async function launchWelcome(opts: { firstRunDone?: boolean } = {}): Prom
   if (opts.firstRunDone !== true) {
     page = await app.firstWindow();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  } else {
+    await expect
+      .poll(() =>
+        app.evaluate(() => (globalThis as unknown as Record<string, unknown>)['__welcomeHarness'] !== undefined),
+      )
+      .toBe(true);
   }
   const call: LaunchedWelcome['call'] = (name, ...args) =>
     app.evaluate(
