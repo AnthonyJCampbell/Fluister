@@ -28,7 +28,11 @@ export interface Bridge {
   openExternal(link: 'privacyMicrophone'): Promise<boolean>;
 }
 
-export const bridge = (window as unknown as { fluisterSettings: Bridge }).fluisterSettings;
+/** Looked up on each call, so importing a page (the registry unit test) does not need the preload's window. */
+export const bridge: Bridge = new Proxy({} as Bridge, {
+  get: (_target, name) =>
+    (window as unknown as { fluisterSettings: Record<string | symbol, unknown> }).fluisterSettings[name],
+});
 
 export interface SettingsState {
   settings: Settings | null;
