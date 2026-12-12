@@ -1,0 +1,10 @@
+{
+  "repo": "ggml-org/whisper.cpp",
+  "tag": "b5907",
+  "variant": "blas",
+  "asset": "whisper-blas-bin-x64.zip",
+  "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-blas-bin-x64.zip",
+  "sha256": "98a4691eb23a3a2afe91b0773bea5b2b4bcd5e7432a49e588724e84268711f11",
+  "size": 21955392,
+  "folder": "Release"
+}
