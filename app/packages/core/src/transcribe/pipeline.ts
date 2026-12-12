@@ -9,6 +9,7 @@ import { PIPELINE } from '../settings/defaults';
 import { msToSamples, padRegions, peakDbfs, SampleBuffer, samplesToMs, shortenSilences, quietestCut } from './audio';
 import { SerialQueue, type QueueEvents, type QueueTask } from './queue';
 import { Segmenter } from './segmenter';
+import { VadGain } from './vad-gain';
 
 export type PipelineParams = { [K in keyof typeof PIPELINE]: number };
 
@@ -89,8 +90,12 @@ class Session {
   /** Resolves when the VAD stream is ready (or failed, or there is none). */
   vadReady: Promise<void> = Promise.resolve();
   vadFailed = false;
-  /** Samples the VAD has seen. */
+  /** Samples the VAD has seen (before the gain holds back a partial block). */
   vadPos = 0;
+  /** The VAD hears a gain-normalised copy (D30); the buffer keeps the original. */
+  readonly gain = new VadGain();
+  /** Sum of squares of every raw sample, for `rmsDbfs`. */
+  sumSquares = 0;
   /** Progress per job (0..1), for finish's onProgress. */
   readonly jobProgress: number[] = [];
   onProgress: ((fraction: number) => void) | null = null;
@@ -170,6 +175,7 @@ class Pipeline implements Transcriber {
     const s = this.session;
     if (s === null || samples.length === 0) return;
     s.buffer.append(samples);
+    for (const x of samples) s.sumSquares += x * x;
     if (s.stream !== null) this.feedVad(s);
   }
 
@@ -204,14 +210,35 @@ class Pipeline implements Transcriber {
     const useVad = this.deps.vad !== null && !s.vadFailed && s.stream !== null;
     if (useVad) {
       this.feedVad(s);
-      s.segmenter.advance(s.stream!.flush(), total);
+      // The held partial block, then the flush. The cuts this makes are queued like any other: the segmenter has
+      // already moved past them, so dropping them loses the speech before them (#70: no tail segment at stop).
+      const stream = s.stream!;
+      const before = s.segmenter.lastCut;
+      const events = [...stream.push(s.gain.flush()), ...stream.flush()];
+      this.enqueueCuts(s, before, s.segmenter.advance(events, total));
     }
 
     // Pre-checks (step 4).
     const audioMs = samplesToMs(total);
     const speech = useVad ? s.segmenter.regions() : [{ start: 0, end: total }];
     const speechMs = useVad ? samplesToMs(s.segmenter.speechIn(0, total)) : null;
+    const levels = {
+      speechMs: speechMs === null ? null : Math.round(speechMs),
+      rmsDbfs: rmsDbfs(s.sumSquares, total),
+      vadGainDb: useVad ? round1(s.gain.maxGainDb) : null,
+    };
     if (peakDbfs(s.buffer.peak) < this.p.silencePeakDbfs || (speechMs ?? audioMs) < this.p.minSpeechMs) {
+      // Logged here too: a quiet microphone is exactly the case these fields are for.
+      this.deps.logger.event('transcription_finished', {
+        dictationId: s.id,
+        ms: this.deps.clock.now() - began,
+        rtf: null,
+        chars: 0,
+        segmentsDropped: 0,
+        detectedLanguage: null,
+        languageProbability: null,
+        ...levels,
+      });
       return { ok: false, error: 'no_speech' };
     }
     this.release(s);
@@ -254,6 +281,7 @@ class Pipeline implements Transcriber {
       segmentsDropped: filtered.segmentsDropped,
       detectedLanguage: detected.language,
       languageProbability: detected.probability,
+      ...levels,
     });
     if (text.trim() === '') return { ok: false, error: 'no_speech' };
     return { ok: true, value: { text, language: detected.language } };
@@ -263,16 +291,20 @@ class Pipeline implements Transcriber {
   private feedVad(s: Session): void {
     if (s.stream === null || s.vadPos >= s.buffer.length) return;
     const total = s.buffer.length;
-    const events = s.stream.push(s.buffer.slice(s.vadPos, total));
+    const events = s.stream.push(s.gain.push(s.buffer.view(s.vadPos, total)));
     s.vadPos = total;
     const before = s.segmenter.lastCut;
-    const cuts = s.segmenter.advance(events, total);
+    this.enqueueCuts(s, before, s.segmenter.advance(events, total));
+    if (!s.released && this.passesPreChecks(s)) this.release(s);
+  }
+
+  /** Queues the segments between `before` (the last cut until now) and each new cut. */
+  private enqueueCuts(s: Session, before: number, cuts: readonly number[]): void {
     let from = before;
     for (const cut of cuts) {
       this.enqueue(s, from, cut);
       from = cut;
     }
-    if (!s.released && this.passesPreChecks(s)) this.release(s);
   }
 
   /**
@@ -404,6 +436,16 @@ function isEnNl(language: string): boolean {
 
 function identity(text: string): string {
   return text;
+}
+
+function round1(x: number): number {
+  return Math.round(x * 10) / 10;
+}
+
+/** RMS level of the whole raw recording (dBFS, one decimal); null when it is empty or digital silence. */
+function rmsDbfs(sumSquares: number, samples: number): number | null {
+  if (samples === 0 || sumSquares === 0) return null;
+  return round1(20 * Math.log10(Math.sqrt(sumSquares / samples) / 32768));
 }
 
 function round3(x: number): number {
