@@ -9,6 +9,7 @@ import type { CatalogEntry } from '@fluister/core/contracts/catalog';
 import { FileHistoryStore } from '@fluister/core/history/store';
 import type { FlushableLogger } from '@fluister/core/log/index';
 import { createModelStore, parseCatalog } from '@fluister/core/models/index';
+import { CANCEL_COMBO } from '@fluister/core/settings/defaults';
 import { FileSettingsStore } from '@fluister/core/settings/store';
 import { messages } from '@fluister/core/strings/messages';
 import { ParakeetEngine } from '@fluister/engines/parakeet/engine';
@@ -125,6 +126,7 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
     threads: PARAKEET_THREADS,
   });
 
+  const idleListeners = new Set<(idle: boolean) => void>();
   let overlay: ReturnType<typeof createOverlay> | null = null;
   let stopMeter = (): void => undefined;
   const fluister = await createApp({
@@ -158,6 +160,7 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
     onStatus: (status) => {
       // The microphone belongs to the dictation: the Settings level meter gives it up (S18).
       if (status !== 'idle') stopMeter();
+      for (const l of idleListeners) l(status === 'idle');
       opts.onStatus(status);
     },
     openSettings: opts.openSettings,
@@ -194,6 +197,10 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
         meterListeners.add(cb);
         return () => meterListeners.delete(cb);
       },
+      onIdle(cb) {
+        idleListeners.add(cb);
+        return () => idleListeners.delete(cb);
+      },
     },
     applyShortcut(id, combo) {
       // pasteLast and cycleLanguage arrive with S25.
@@ -203,11 +210,20 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
       if (!r.ok) platform.hotkeys.register('dictate', settings.get().shortcut.combo, dictateHandlers);
       return r;
     },
-    suspendShortcuts: () => platform.hotkeys.unregister('dictate'),
+    // SPEC §3.3: while capturing, every shortcut is off; afterwards dictate (and Esc, if a dictation is running) return.
+    suspendShortcuts: () => platform.hotkeys.unregisterAll(),
     resumeShortcuts() {
-      platform.hotkeys.unregister('dictate');
+      platform.hotkeys.unregisterAll();
       const r = platform.hotkeys.register('dictate', settings.get().shortcut.combo, dictateHandlers);
       if (!r.ok) logger.event('hotkey_failed', { id: 'dictate', combo: 'settings', error: r.error });
+      const state = fluister.machine.state();
+      if (state === 'recording' || state === 'transcribing') {
+        const esc = platform.hotkeys.register('cancel', CANCEL_COMBO, {
+          down: () => fluister.machine.escape(),
+          up: () => undefined,
+        });
+        if (!esc.ok) logger.event('hotkey_failed', { id: 'cancel', combo: 'Escape', error: esc.error });
+      }
     },
     capabilities: () => platform.hotkeys.capabilities(),
   };

@@ -17,6 +17,10 @@ interface Harness {
   setDevices(d: { id: string; label: string }[]): void;
   setApplyResult(r: 'ok' | 'in_use' | 'invalid'): void;
   setStartupFails(f: boolean): void;
+  setModel(id: string): void;
+  setIdle(idle: boolean): void;
+  minimize(): void;
+  restore(): void;
   level(db: number): void;
 }
 

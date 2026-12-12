@@ -38,6 +38,8 @@ export interface MicMeter {
   start(): void;
   stop(): void;
   onLevel(cb: (peakDbfs: number) => void): () => void;
+  /** Called with false when the microphone goes to a dictation and true when the app is idle again. */
+  onIdle(cb: (idle: boolean) => void): () => void;
 }
 
 export interface SettingsWindowDeps {
@@ -71,6 +73,27 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
   let pending: SettingsPage | null = null;
   let capturing = false;
   let stopMeter: (() => void) | null = null;
+  // The Microphone page holds a meter subscription; the meter itself pauses while the window is not in use.
+  let wantMeter = false;
+  let paused = false;
+  const resetLevel = () => {
+    if (!win.isDestroyed()) emit(win.webContents, settingsChannels.level, { peakDbfs: -Infinity });
+  };
+  /** Subscribes once; `meter.start` is idempotent and refuses during a dictation, so it is asked every time. */
+  const armMeter = () => {
+    if (win.isDestroyed()) return;
+    stopMeter ??= deps.meter.onLevel((peakDbfs) => {
+      if (!win.isDestroyed()) emit(win.webContents, settingsChannels.level, { peakDbfs });
+    });
+    deps.meter.start();
+  };
+  const disarmMeter = () => {
+    if (stopMeter === null) return;
+    stopMeter();
+    stopMeter = null;
+    deps.meter.stop();
+    resetLevel();
+  };
 
   const ipc = win.webContents.ipc;
   const regs = [
@@ -92,16 +115,12 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
       devices: () => deps.listDevices(),
       micPermission: () => deps.platform.permissions.status('microphone'),
       meterStart: () => {
-        if (stopMeter !== null) return;
-        stopMeter = deps.meter.onLevel((peakDbfs) => {
-          if (!win.isDestroyed()) emit(win.webContents, settingsChannels.level, { peakDbfs });
-        });
-        deps.meter.start();
+        wantMeter = true;
+        if (!paused) armMeter();
       },
       meterStop: () => {
-        stopMeter?.();
-        stopMeter = null;
-        deps.meter.stop();
+        wantMeter = false;
+        disarmMeter();
       },
     }),
     registerShortcutIpc(ipc, isOurs, {
@@ -143,6 +162,7 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
   win.on('close', (e) => {
     if (!win.isDestroyed() && !quitting) {
       e.preventDefault();
+      paused = true;
       endSession();
       win.hide();
     }
@@ -154,17 +174,31 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
   };
   app.on('before-quit', onBeforeQuit);
 
+  // The microphone goes to a dictation and comes back: show an empty meter, then re-arm.
+  const stopIdle = deps.meter.onIdle((idle) => {
+    if (!idle) resetLevel();
+    else if (wantMeter && !paused) armMeter();
+  });
+  const pause = () => {
+    paused = true;
+    disarmMeter();
+  };
+  const resume = () => {
+    paused = false;
+    if (wantMeter) armMeter();
+  };
+  win.on('minimize', pause);
+  win.on('blur', pause);
+  win.on('restore', resume);
+  win.on('focus', resume);
+
   /** Capture and the meter must not outlive the window being on screen. */
   function endSession(): void {
     if (capturing) {
       capturing = false;
       deps.resumeShortcuts();
     }
-    if (stopMeter !== null) {
-      stopMeter();
-      stopMeter = null;
-      deps.meter.stop();
-    }
+    disarmMeter();
   }
 
   win.webContents.on('render-process-gone', () => {
@@ -191,6 +225,7 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
       app.off('before-quit', onBeforeQuit);
       endSession();
       stopChanges();
+      stopIdle();
       for (const r of regs) r.dispose();
       if (!win.isDestroyed()) win.destroy();
     },

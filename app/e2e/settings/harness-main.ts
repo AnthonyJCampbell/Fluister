@@ -43,6 +43,7 @@ const log = {
   events: [] as string[],
 };
 let meterListener: ((db: number) => void) | null = null;
+let idleListener: ((idle: boolean) => void) | null = null;
 let win: SettingsWindow;
 
 void app.whenReady().then(() => {
@@ -85,6 +86,12 @@ void app.whenReady().then(() => {
     meter: {
       start: () => log.events.push('meter:start'),
       stop: () => log.events.push('meter:stop'),
+      onIdle: (cb) => {
+        idleListener = cb;
+        return () => {
+          idleListener = null;
+        };
+      },
       onLevel: (cb) => {
         meterListener = cb;
         return () => {
@@ -122,6 +129,13 @@ void app.whenReady().then(() => {
     setStartupFails: (f: boolean) => {
       startupFails = f;
     },
+    setModel: (id: string) => {
+      settings = structuredClone({ ...settings, speech: { ...settings.speech, model: id } });
+      for (const l of listeners) l(settings);
+    },
+    setIdle: (idle: boolean) => idleListener?.(idle),
+    minimize: () => win.window.minimize(),
+    restore: () => win.window.restore(),
     level: (db: number) => meterListener?.(db),
   };
   Object.defineProperty(globalThis, '__settingsHarness', { value: harness, enumerable: false });

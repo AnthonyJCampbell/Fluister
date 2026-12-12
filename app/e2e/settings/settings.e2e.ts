@@ -57,6 +57,7 @@ test('General: a failed sign-in change is not stored and the page says so', asyn
 });
 
 test('Speech: language, fallback, quality and live segments are stored', async () => {
+  await s.call('setModel', 'small-q5_1');
   await go(t.pages.speech);
   await s.page.getByRole('combobox', { name: t.speech.language }).selectOption('nl');
   await expect.poll(async () => (await stored()).speech.language).toBe('nl');
@@ -67,6 +68,45 @@ test('Speech: language, fallback, quality and live segments are stored', async (
   const before = (await stored()).speech.liveSegments;
   await s.page.getByRole('switch', { name: t.speech.liveSegments }).click();
   await expect.poll(async () => (await stored()).speech.liveSegments).toBe(!before);
+});
+
+test('Speech: Quality is shown for a Whisper model only', async () => {
+  await go(t.pages.speech);
+  await expect(s.page.getByRole('combobox', { name: t.speech.language })).toBeVisible();
+  await expect(s.page.getByRole('combobox', { name: t.speech.quality })).toHaveCount(0);
+  await s.call('setModel', 'small-q5_1');
+  await expect(s.page.getByRole('combobox', { name: t.speech.quality })).toBeVisible();
+});
+
+test('Microphone: the meter pauses while a dictation or a minimised window needs the microphone, then re-arms', async () => {
+  await go(t.pages.microphone);
+  const starts = async () => (await s.call('events')).filter((e) => e === 'meter:start').length;
+  await expect.poll(starts).toBe(1);
+  await s.call('level', -20);
+  await expect(s.page.getByRole('meter', { name: t.microphone.level })).toHaveAttribute('aria-valuenow', '-20');
+  // A dictation takes the microphone (main stops the meter), then the app is idle again.
+  await s.call('setIdle', false);
+  await expect(s.page.getByRole('meter', { name: t.microphone.level })).toHaveAttribute('aria-valuenow', '-60');
+  await s.call('setIdle', true);
+  await expect.poll(starts).toBe(2);
+  // Minimising stops the meter; restoring starts it again.
+  const stops = async () => (await s.call('events')).filter((e) => e === 'meter:stop').length;
+  const before = await stops();
+  await s.call('minimize');
+  await expect.poll(stops).toBeGreaterThan(before);
+  await s.call('restore');
+  await expect.poll(starts).toBe(3);
+});
+
+test('Microphone: revisiting the page leaves no listeners behind', async () => {
+  const warnings: string[] = [];
+  s.page.on('console', (m) => warnings.push(m.text()));
+  s.app.process().stderr?.on('data', (d: Buffer) => warnings.push(String(d)));
+  for (let i = 0; i < 15; i++) {
+    await go(t.pages.microphone);
+    await go(t.pages.text);
+  }
+  expect(warnings.filter((w) => /MaxListeners/i.test(w))).toEqual([]);
 });
 
 test('Microphone: device and silence filtering are stored; the meter follows the level and stops on leaving', async () => {
