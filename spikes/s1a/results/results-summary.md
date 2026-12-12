@@ -2,8 +2,12 @@
 
 | Configuration | quality | -ac | live | load ms | 5 s median (max EN/NL) | 30 s median | 70 s after release | WER EN | WER NL | WER |
 |---|---|---|---|---|---|---|---|---|---|---|
-| parakeet/int8/t4 | fast | 0 | off | 5604 | 948 | – | – | 0.0 | 7.7 | 3.9 |
-| parakeet/int8/t4 | fast | 0 | on | 5604 | 24 | – | – | 0.0 | 7.7 | 3.9 |
+| parakeet/int8/t4 | fast | 0 | off | 4633 | 822 | 2416 | 5571 | 1.4 | 4.8 | 3.1 |
+| parakeet/int8/t4 | fast | 0 | on | 4633 | 0 | 1609 | 531 | 1.4 | 4.8 | 3.1 |
+| parakeet/int8/t6 | fast | 0 | off | 2537 | 734 | – | – | 0.0 | 7.7 | 3.9 |
+| parakeet/int8/t6 | fast | 0 | on | 2537 | 0 | – | – | 0.0 | 7.7 | 3.9 |
+| parakeet/int8/t8 | fast | 0 | off | 2712 | 899 | – | – | 0.0 | 7.7 | 3.9 |
+| parakeet/int8/t8 | fast | 0 | on | 2712 | 0 | – | – | 0.0 | 7.7 | 3.9 |
 | whisper-server/cpu/small-q8_0/t4 | accurate | 0 | off | 1114 | 10672 | 32443 | 54576 | 1.4 | 9.5 | 5.5 |
 | whisper-server/cpu/small-q8_0/t4 | accurate | 0 | on | 1114 | 9688 | 23155 | 17340 | 1.4 | 9.5 | 5.5 |
 | whisper-server/blas/small-q8_0/t4 | accurate | 0 | off | 553 | 8400 | 34988 | 54510 | 1.4 | 9.5 | 5.5 |
@@ -123,7 +127,10 @@
 - dropped whisper-server/cpu/small-q5_1/t8|fast|0|true: not measured on every fixture
 - dropped whisper-cli/cpu/base-q5_1/t4|fast|0|false: not measured on every fixture
 - dropped whisper-cli/cpu/small-q5_1/t4|fast|0|false: not measured on every fixture
-- dropped parakeet/int8/t4|fast|0|false: not measured on every fixture
-- dropped parakeet/int8/t4|fast|0|true: not measured on every fixture
+- dropped parakeet/int8/t4|fast|0|false: 30 s median 2416 ms > 2000
+- dropped parakeet/int8/t6|fast|0|false: not measured on every fixture
+- dropped parakeet/int8/t6|fast|0|true: not measured on every fixture
+- dropped parakeet/int8/t8|fast|0|false: not measured on every fixture
+- dropped parakeet/int8/t8|fast|0|true: not measured on every fixture
 
-**No pick:** no configuration meets the latency limits.
+**Pick:** parakeet/int8/t4|fast|0|true: lowest WER (3.1).
