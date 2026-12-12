@@ -299,8 +299,9 @@ Sonnet for the rest; AUTOPILOT.md §5).
 - **Owns:** `desktop/src/settings/**` (incl. navigation, router and stub pages for Models and History),
   `desktop/src/preload/settings.ts`, `desktop/src/main/settings-window.ts`,
   `desktop/src/main/ipc/{settings,shortcut,app}.ts`, `desktop/src/shared/ipc/{settings,shortcut,app}.ts`,
-  `core/src/strings/settings.ts`, and `desktop/src/main/main.ts` only to register the settings window and fill
-  S16's empty `openSettings` stub.
+  `core/src/strings/settings.ts`; and, only to open the window from the app: `desktop/src/main/main.ts` (register
+  the settings window, fill S16's empty `openSettings` stub) and `desktop/src/main/lifecycle/real-app.ts` (expose
+  the parts `SettingsWindowDeps` needs: settings store, Platform, recorder device list, level meter).
 - **Goal:** §5.4 pages General, Speech, Microphone (level meter), Text, About; navigation; shortcut capture
   (unregister all while capturing). Pages register in `pages/registry.ts` as `{ id, title, Component, enabled }`;
   Models and History are stubs with `enabled: false`.
