@@ -318,7 +318,9 @@ Sonnet for the rest; AUTOPILOT.md §5).
 
 ### S20. Models page
 - **Owns:** `desktop/src/settings/pages/models/**`, `desktop/src/main/ipc/models.ts`,
-  `desktop/src/shared/ipc/models.ts`, `core/src/strings/models.ts`.
+  `desktop/src/shared/ipc/models.ts`, `core/src/strings/models.ts`; and, only to connect the page: its entry in
+  `settings/pages/registry.ts`, `preload/settings.ts` and `main/settings-window.ts` (expose and register the models
+  IPC), and `lifecycle/real-app.ts` (pass the models dependency built from the model store).
 - **Done when:** `models-page.e2e.ts` (every state in §5.4 via the test server; measured speed shown; page enabled
   in the registry), a11y included. **Where:** local. **Needs:** S9, S18. **~2 h.**
 
