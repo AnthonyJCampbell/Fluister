@@ -1,0 +1,12 @@
+{
+  // Core sources only: no Node types, so a Node API cannot even type-check in core (SPEC §3.2).
+  // DOM lib only for platform-neutral globals the contracts use (AbortSignal, TextEncoder).
+  // Core test files are type-checked by tsconfig.node.json (tests are exempt from the import bans).
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": []
+  },
+  "include": ["packages/core/src/**/*.ts"],
+  "exclude": ["packages/core/src/**/*.test.ts", "packages/core/src/**/*.e2e.ts"]
+}

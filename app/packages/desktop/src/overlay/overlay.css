@@ -1,0 +1,9 @@
+/* The window is transparent: only the pill paints. */
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}

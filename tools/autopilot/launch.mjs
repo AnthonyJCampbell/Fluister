@@ -47,12 +47,16 @@ function startAgent(args) {
 function removeWorktree(rec) {
   const path = rec?.worktree ? worktreePath(rec.worktree) : null;
   if (!path || !existsSync(path)) return null;
-  try {
-    run('git', ['worktree', 'remove', '--force', path]);
-    return path;
-  } catch {
-    return null;
+  // claude --bg locks its worktree and keeps an idle process in it, so let claude remove both first.
+  // The session transcript survives `claude rm`, so `result` still works afterwards.
+  const id = rec.agentId ?? rec.sessionId;
+  for (const args of [['stop', id], ['rm', id]]) {
+    try { run('claude', args, { timeout: 60000 }); } catch { /* already stopped or removed */ }
   }
+  try { if (existsSync(path)) run('git', ['worktree', 'remove', '--force', '--force', path]); } catch { /* reported below */ }
+  try { run('git', ['worktree', 'prune']); } catch { /* best effort */ }
+  try { run('git', ['branch', '-D', `worktree-${rec.worktree}`]); } catch { /* pushed under another name, or gone */ }
+  return existsSync(path) ? null : path;
 }
 
 function builder() {

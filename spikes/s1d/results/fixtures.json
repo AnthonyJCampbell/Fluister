@@ -1,0 +1,353 @@
+{
+ "when": "2026-12-10T10:23:07.596Z",
+ "results": [
+  {
+   "name": "jfk",
+   "status": "ran",
+   "audioMs": 11000,
+   "ms": 2079,
+   "loadMs": 6212,
+   "peakMemoryMb": 861,
+   "wer": 0,
+   "cutsMs": [
+    4640
+   ],
+   "segments": [
+    {
+     "startMs": 94,
+     "endMs": 4640,
+     "reason": "pause",
+     "decidedAtMs": 4940,
+     "speechMs": 3140
+    },
+    {
+     "startMs": 5182,
+     "endMs": 10720,
+     "reason": "end",
+     "decidedAtMs": 11000,
+     "speechMs": 4644
+    }
+   ],
+   "regions": [
+    {
+     "startMs": 294,
+     "endMs": 2264
+    },
+    {
+     "startMs": 3270,
+     "endMs": 4440
+    },
+    {
+     "startMs": 5382,
+     "endMs": 7672
+    },
+    {
+     "startMs": 8166,
+     "endMs": 10520
+    }
+   ],
+   "text": "And so, my fellow Americans, ask not what your country can do for you. Ask what you can do for your country.",
+   "peakDbfs": -2.1,
+   "segmented": {
+    "wer": 0,
+    "ms": [
+     950,
+     992
+    ],
+    "text": "And so, my fellow Americans, ask not What your country can do for you. Ask what you can do for your country."
+   }
+  },
+  {
+   "name": "en-5s",
+   "status": "ran",
+   "audioMs": 6600,
+   "ms": 1333,
+   "loadMs": 5469,
+   "peakMemoryMb": 818,
+   "wer": 0,
+   "cutsMs": [
+    5376
+   ],
+   "segments": [
+    {
+     "startMs": 990,
+     "endMs": 5376,
+     "reason": "pause",
+     "decidedAtMs": 5676,
+     "speechMs": 3812
+    }
+   ],
+   "regions": [
+    {
+     "startMs": 1190,
+     "endMs": 4504
+    },
+    {
+     "startMs": 4678,
+     "endMs": 5176
+    }
+   ],
+   "peakDbfs": -4.1,
+   "segmented": {
+    "wer": 0,
+    "ms": [
+     806
+    ]
+   }
+  },
+  {
+   "name": "nl-5s",
+   "status": "ran",
+   "audioMs": 6340,
+   "ms": 1591,
+   "loadMs": 5616,
+   "peakMemoryMb": 815,
+   "wer": 0.077,
+   "cutsMs": [
+    5056
+   ],
+   "segments": [
+    {
+     "startMs": 958,
+     "endMs": 5056,
+     "reason": "pause",
+     "decidedAtMs": 5356,
+     "speechMs": 3698
+    }
+   ],
+   "regions": [
+    {
+     "startMs": 1158,
+     "endMs": 4856
+    }
+   ],
+   "peakDbfs": -2.4,
+   "segmented": {
+    "wer": 0,
+    "ms": [
+     991
+    ]
+   }
+  },
+  {
+   "name": "en-30s",
+   "status": "ran",
+   "audioMs": 18260,
+   "ms": 5696,
+   "loadMs": 6707,
+   "peakMemoryMb": 943,
+   "wer": 0.058,
+   "cutsMs": [
+    8672,
+    16640
+   ],
+   "segments": [
+    {
+     "startMs": 1022,
+     "endMs": 8672,
+     "reason": "pause",
+     "decidedAtMs": 8972,
+     "speechMs": 7250
+    },
+    {
+     "startMs": 8862,
+     "endMs": 16640,
+     "reason": "pause",
+     "decidedAtMs": 16940,
+     "speechMs": 6884
+    }
+   ],
+   "regions": [
+    {
+     "startMs": 1222,
+     "endMs": 8472
+    },
+    {
+     "startMs": 9062,
+     "endMs": 13112
+    },
+    {
+     "startMs": 13606,
+     "endMs": 16440
+    }
+   ],
+   "peakDbfs": -0.8,
+   "segmented": {
+    "wer": 0.058,
+    "ms": [
+     1992,
+     1948
+    ]
+   }
+  },
+  {
+   "name": "nl-30s",
+   "status": "ran",
+   "audioMs": 18650,
+   "ms": 4719,
+   "loadMs": 5613,
+   "peakMemoryMb": 947,
+   "wer": 0.036,
+   "cutsMs": [
+    8736,
+    17568
+   ],
+   "segments": [
+    {
+     "startMs": 1022,
+     "endMs": 8736,
+     "reason": "pause",
+     "decidedAtMs": 9036,
+     "speechMs": 7044
+    },
+    {
+     "startMs": 8862,
+     "endMs": 17568,
+     "reason": "pause",
+     "decidedAtMs": 17868,
+     "speechMs": 7510
+    }
+   ],
+   "regions": [
+    {
+     "startMs": 1222,
+     "endMs": 3800
+    },
+    {
+     "startMs": 4070,
+     "endMs": 8536
+    },
+    {
+     "startMs": 9062,
+     "endMs": 13112
+    },
+    {
+     "startMs": 13510,
+     "endMs": 15128
+    },
+    {
+     "startMs": 15526,
+     "endMs": 17368
+    }
+   ],
+   "peakDbfs": -1.4,
+   "segmented": {
+    "wer": 0.018,
+    "ms": [
+     1532,
+     1495
+    ]
+   }
+  },
+  {
+   "name": "en-70s-pauses",
+   "status": "ran",
+   "audioMs": 46880,
+   "ms": 12899,
+   "loadMs": 6846,
+   "peakMemoryMb": 1260,
+   "wer": 0.196,
+   "cutsMs": [
+    9376,
+    13728,
+    28512,
+    38944
+   ],
+   "segments": [
+    {
+     "startMs": 478,
+     "endMs": 9376,
+     "reason": "pause",
+     "decidedAtMs": 9676,
+     "speechMs": 8260
+    },
+    {
+     "startMs": 9534,
+     "endMs": 13728,
+     "reason": "pause",
+     "decidedAtMs": 14028,
+     "speechMs": 3794
+    },
+    {
+     "startMs": 13950,
+     "endMs": 28512,
+     "reason": "pause",
+     "decidedAtMs": 28812,
+     "speechMs": 9892
+    },
+    {
+     "startMs": 32574,
+     "endMs": 38944,
+     "reason": "pause",
+     "decidedAtMs": 39244,
+     "speechMs": 5970
+    },
+    {
+     "startMs": 42430,
+     "endMs": 45344,
+     "reason": "end",
+     "decidedAtMs": 46880,
+     "speechMs": 2514
+    }
+   ],
+   "regions": [
+    {
+     "startMs": 678,
+     "endMs": 5016
+    },
+    {
+     "startMs": 5254,
+     "endMs": 9176
+    },
+    {
+     "startMs": 9734,
+     "endMs": 13528
+    },
+    {
+     "startMs": 14150,
+     "endMs": 16952
+    },
+    {
+     "startMs": 21222,
+     "endMs": 28312
+    },
+    {
+     "startMs": 32774,
+     "endMs": 38744
+    },
+    {
+     "startMs": 42630,
+     "endMs": 45144
+    }
+   ],
+   "peakDbfs": -1,
+   "segmented": {
+    "wer": 0.01,
+    "ms": [
+     1581,
+     908,
+     2680,
+     1645,
+     800
+    ]
+   }
+  },
+  {
+   "name": "silence-10s",
+   "status": "ran",
+   "audioMs": 11810,
+   "ms": 2538,
+   "loadMs": 7956,
+   "peakMemoryMb": 895,
+   "wer": 0,
+   "cutsMs": [],
+   "segments": [],
+   "regions": [],
+   "peakDbfs": -29.8,
+   "segmented": {
+    "wer": 0,
+    "ms": []
+   }
+  }
+ ]
+}

@@ -47,3 +47,48 @@ Agents append only for a TBD they own (AGENTS.md §5).
   exceptions.
 - D19 (2026-12-08, Anthony): the PM keeps a build log of how the project was built, including what went wrong and
   where the method changed. (BUILD_LOG.md)
+- D20 (2026-12-08, S1d): Parakeet and Silero VAD come from the sherpa-onnx maintainer's Hugging Face repositories,
+  pinned to a commit (SPEC §4.4.4). Why: official export, and a commit cannot change under us, unlike the
+  `silero_vad.onnx` release asset, which found the same speech in every case tried. (spikes/s1d/REPORT.md)
+- D21 (2026-12-08, S1d): Parakeet is treated as an engine that cannot force or report a language, so the
+  auto-language rerun (SPEC §4.4.2 step 6) does not apply to it. Why: sherpa-onnx 2.0.3 has no such option for this
+  model, and setting one changed nothing.
+- D22 (2026-12-10, Anthony): every recording reaches the engine in segments cut at pauses (28 s cap), also with
+  live segmentation off; "off" only delays transcription until release. With VAD off, only the 28 s rule cuts.
+  Why: S1d measured Parakeet silently dropping a whole sentence from a 47 s recording decoded in one piece
+  (WER 0.196 against 0.01 in segments, PR #39). Anthony's instruction: whatever gives the best experience and the
+  lowest error rate.
+- D23 (2026-12-10, Anthony): the microphone is not left on between dictations. The audio engine stays running
+  without it, and S14 brings the microphone start as low as it can; about 400 ms is acceptable only as a fallback.
+  Why: S1b measured 1.5 to 3.9 s to the first frame, most of it from restarting the audio engine. (SPEC §4.3, §7)
+- D24 (2026-12-10, Anthony): toggle only, no hold mode in v2.0. Ctrl+Shift+F12 is not a suggested or default
+  shortcut: on the demo laptop F12 puts the machine to sleep. (SPEC §4.2)
+- D25 (2026-12-10, Anthony): dictations may appear in the local Windows clipboard history, as a setting that is on
+  by default; the cloud clipboard stays excluded. This changes hard rule §2.2. (SPEC §2, §4.7, §4.10)
+- D26 (2026-12-08, S1b): the default shortcut is Ctrl+Shift+Space (SPEC §4.2, §4.10). Why: in the packaged spike it
+  registers, is consumed (own window and Google Docs), reports `in_use` when another process holds it, and key-up
+  polling saw both release orders with physical keys, Ctrl first and Space first (CHECKLIST step 2). Its known weakness (Ctrl+Shift+Esc
+  belongs to Windows) only affects hold mode. Ctrl+Alt+Space is the alternative to suggest. The check in Word (CHECKLIST step 1) is still open, because Word is not
+  installed and Google Docs stood in; if Word shows a non-breaking space, this flips.
+  Also verified by S1b and corrected in SPEC §3.4, §4.3, §4.7: Playwright cannot attach to the packaged build;
+  `AudioContext({ sampleRate: 16000 })` is honoured; the atomic clipboard write with the opt-out raw formats works
+  through Electron 45's async clipboard API. Evidence: `spikes/s1b/REPORT.md` and `spikes/s1b/raw/`.
+- D27 (2026-12-11, Anthony): Parakeet is the default engine until S1a's bench has run, and the first working app
+  (S16) ships with Parakeet only; S11 wires whisper.cpp in afterwards. The bench still decides the final default.
+  Why: working dictation comes first, and S16 would otherwise wait for a bench that needs an idle laptop. Accepted
+  costs: Parakeet's speed on this laptop is unmeasured, and it cannot be told which language to expect (D21).
+- D29 (2026-12-11, Anthony): the VAD runs in the main process, not in the speech host, for v2.0. Keep it, but stay on
+  the lookout for it. Why: the frozen `VadStream` contract (§3.3) is synchronous, so no process boundary can answer
+  it (S24, #62). Silero is small, about 1.8 MB and 2 % of real time. Accepted cost: a native Silero crash would
+  take the app down instead of being restarted. How the lookout works (SPEC §4.4.4): the VAD model is checked
+  against its catalogue SHA-256 before sherpa sees it, so a corrupt file never makes sherpa print its path; every
+  VAD exception is caught, logged and turned into `transcribe_failed`; and the first VAD error or unexplained end
+  of the main process opens a problem issue. That issue is the trigger to make `VadStream` asynchronous and move
+  the VAD into the host. D28 is reserved for #56.
+- D30 (2026-12-11, Anthony; started 2026-12-12): the VAD hears a gain-normalised copy of the audio; the engine,
+  the "too quiet" pre-check and the raw-level cut keep the original. Why: S1d found that Silero, as pinned, hears no
+  speech at a −40 dBFS peak, and Anthony's built-in microphone speaks at −31 to −44 dBFS (#68). His decision was to
+  try this at once if the first dictation lost speech, and the S16 demo check did (#70: one recording with no
+  segment, one tail lost). Rejected: a lower Silero threshold (S1d: restored less, and lets noise through) and
+  relying on the Windows input volume (fragile on other microphones). A pipeline fault is not ruled out yet, so
+  S30c checks for one first. (SPEC §4.4.2, §6)

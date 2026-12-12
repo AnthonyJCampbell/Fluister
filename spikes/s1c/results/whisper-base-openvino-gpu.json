@@ -1,0 +1,153 @@
+{
+  "candidate": "openvino-gpu",
+  "model": "base",
+  "modelFile": "ggml-base-q5_1.bin",
+  "runs": 5,
+  "host": {
+    "at": "2026-12-08T18:30:50.771Z",
+    "otherCpuPercent": 15,
+    "freeMemoryMb": 5353
+  },
+  "loadMs": 6649,
+  "firstRequestMs": 696,
+  "latency": {
+    "jfk-5s.wav": {
+      "medianMs": 706,
+      "allMs": [
+        741,
+        648,
+        706,
+        723,
+        631
+      ]
+    },
+    "jfk.wav": {
+      "medianMs": 802,
+      "allMs": [
+        802,
+        804,
+        799,
+        767,
+        803
+      ]
+    },
+    "jfk-28s.wav": {
+      "medianMs": 2813,
+      "allMs": [
+        2730,
+        2642,
+        2959,
+        2892,
+        2813
+      ]
+    }
+  },
+  "clips": [
+    {
+      "name": "jfk",
+      "lang": "en",
+      "ms": 1170,
+      "errors": 0,
+      "words": 22,
+      "text": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country."
+    },
+    {
+      "name": "en_us-0",
+      "lang": "en",
+      "ms": 1225,
+      "errors": 0,
+      "words": 15,
+      "text": "When you call someone who is thousands of miles away, you are using a satellite."
+    },
+    {
+      "name": "en_us-1",
+      "lang": "en",
+      "ms": 1736,
+      "errors": 6,
+      "words": 33,
+      "text": "Now, widely available throughout the Archipelago, Japanese cuisine features an array of simply\n seasoned dishes, the predominant flavorings, the Japanese favorite being peanut chili's\n sugar, especially Japanese coconut sugar and various aromatic spices."
+    },
+    {
+      "name": "en_us-2",
+      "lang": "en",
+      "ms": 1050,
+      "errors": 2,
+      "words": 21,
+      "text": "The UN also hopes to finalize a fund to help countries affected by global warming to cope with the impacts."
+    },
+    {
+      "name": "en_us-3",
+      "lang": "en",
+      "ms": 1231,
+      "errors": 8,
+      "words": 10,
+      "text": "then lock us in to delete and seeing the passions"
+    },
+    {
+      "name": "en_us-4",
+      "lang": "en",
+      "ms": 850,
+      "errors": 0,
+      "words": 8,
+      "text": "The major religion in Moldova is Orthodox Christian."
+    },
+    {
+      "name": "nl_nl-0",
+      "lang": "nl",
+      "ms": 1030,
+      "errors": 5,
+      "words": 15,
+      "text": "Voorgesangeld 2006 kunnen organisaties beter besteren met een aanpak op basis van het continueel model."
+    },
+    {
+      "name": "nl_nl-1",
+      "lang": "nl",
+      "ms": 1254,
+      "errors": 10,
+      "words": 14,
+      "text": "Faak is draag dat ik te bij zich aan draag en het via muren over op mensen."
+    },
+    {
+      "name": "nl_nl-2",
+      "lang": "nl",
+      "ms": 1803,
+      "errors": 4,
+      "words": 24,
+      "text": "Bij een verkeersdroom wordt gekeken naar de bewegingen van individuele bestuurders en voortuigen tussen twee punten...\n ...en de interacties die plaatsvinden tussen de invitiefie doen."
+    },
+    {
+      "name": "nl_nl-3",
+      "lang": "nl",
+      "ms": 1302,
+      "errors": 10,
+      "words": 21,
+      "text": "Vanafboekjaar 2005 financiëert het Kongers het initiatief tegen obsceniteit en verklaren dat de FBI-tenagenten moet inzetten op volwassen in pornografie."
+    },
+    {
+      "name": "nl_nl-4",
+      "lang": "nl",
+      "ms": 1441,
+      "errors": 15,
+      "words": 21,
+      "text": "Dat is de minestres, dat is de positieve de aanwezerige levenskracht.\n Iedereen man is in staat de vredenheid en totaler rust bereiken."
+    }
+  ],
+  "wer": {
+    "en": 14.7,
+    "nl": 46.3
+  },
+  "gpu": {
+    "gpuSeconds": 10,
+    "samples": 100
+  },
+  "backendLog": [
+    "load_backend: loaded CPU backend from …/ggml-cpu-haswell.dll",
+    "whisper_backend_init_gpu: device 0: CPU (type: 0)",
+    "whisper_backend_init_gpu: no GPU found",
+    "whisper_ctx_init_openvino_encoder_with_state: loading OpenVINO model from '…/ggml-base-q5_1-encoder-openvino.xml'",
+    "whisper_ctx_init_openvino_encoder_with_state: first run on a device may take a while ...",
+    "whisper_openvino_init: path_model = …/ggml-base-q5_1-encoder-openvino-cache",
+    "whisper_ctx_init_openvino_encoder_with_state: OpenVINO model loaded",
+    "system_info: n_threads = 4 / 8 | WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | "
+  ]
+}

@@ -1,0 +1,56 @@
+# AGENTS.md §5: a PR that changes the spec, the agents' rules or (once S3 is merged) the contracts needs one of the
+# labels spec, spec-clarification or process (PM.md §2 says who may use which). A tripwire, not a lock: the reviewer
+# checks it too. Separate from ci.yml so that label changes re-run this check without cancelling verify.
+name: spec-guard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spec-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  spec-guard:
+    name: spec-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check protected files against labels
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          protected='^(docs/v2/(SPEC|SLICES|AGENTS|PM|REVIEW|AUTOPILOT)\.md|\.claude/|tools/autopilot/'
+          # The contracts are frozen once S3 has created them on the base branch.
+          if [ -n "$(git ls-tree -d "$BASE_SHA" app/packages/core/src/contracts)" ]; then
+            protected="${protected}|app/packages/core/src/contracts/"
+          fi
+          protected="${protected})"
+          # --no-renames lists a moved file under its old path too; quotePath=false keeps non-ASCII names unquoted.
+          changed="$(git -c core.quotePath=false diff --name-only --no-renames "$BASE_SHA"..."$HEAD_SHA")"
+          hits="$(printf '%s\n' "$changed" | grep -E "$protected" || true)"
+          if [ -z "$hits" ]; then
+            echo "No protected files changed."
+            exit 0
+          fi
+          echo "Protected files changed:"
+          printf '%s\n' "$hits" | sed 's/^/  /'
+          labels="$(printf '%s' "$LABELS_JSON" | jq -r '.[]')"
+          if printf '%s\n' "$labels" | grep -qxE 'spec|spec-clarification|process'; then
+            echo "Allowed by label."
+            exit 0
+          fi
+          echo "::error::This PR changes protected files (AGENTS.md §5) but has none of the labels spec, spec-clarification or process."
+          exit 1
