@@ -8,8 +8,8 @@ describe('page registry (SPEC §5.4)', () => {
     expect([...pages.map((p) => p.id)].sort()).toEqual([...settingsPage.options].sort());
   });
 
-  it('Models and History are disabled stubs until S20 and S22', () => {
-    expect(pages.filter((p) => !p.enabled).map((p) => p.id)).toEqual(['models', 'history']);
-    expect(enabledPages().map((p) => p.id)).toEqual(['general', 'speech', 'microphone', 'text', 'about']);
+  it('History is a disabled stub until S22', () => {
+    expect(pages.filter((p) => !p.enabled).map((p) => p.id)).toEqual(['history']);
+    expect(enabledPages().map((p) => p.id)).toEqual(['general', 'speech', 'microphone', 'text', 'models', 'about']);
   });
 });

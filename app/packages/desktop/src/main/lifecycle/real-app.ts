@@ -10,7 +10,7 @@ import type { CatalogEntry } from '@fluister/core/contracts/catalog';
 import { FileHistoryStore } from '@fluister/core/history/store';
 import type { FlushableLogger } from '@fluister/core/log/index';
 import { createModelStore, parseCatalog } from '@fluister/core/models/index';
-import { CANCEL_COMBO } from '@fluister/core/settings/defaults';
+import { CANCEL_COMBO, defaultSettings } from '@fluister/core/settings/defaults';
 import { FileSettingsStore } from '@fluister/core/settings/store';
 import { messages } from '@fluister/core/strings/messages';
 import { ParakeetEngine } from '@fluister/engines/parakeet/engine';
@@ -241,6 +241,15 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
       }
     },
     capabilities: () => platform.hotkeys.capabilities(),
+    models: {
+      store: models,
+      activeId: () => settings.get().speech.model,
+      defaultId: defaultSettings.speech.model,
+      measured: () => ({}), // app/models/measured.json is S1a's (#42); S9's mapping of its ids comes with it
+      // The engine reloads when `speech.model` changes (app.ts); a model that fails to start shows engine_failed there.
+      activate: async (id) =>
+        (await settings.update({ speech: { model: id } })).ok ? { ok: true } : { ok: false, error: 'engine_failed' },
+    },
   };
 
   return {

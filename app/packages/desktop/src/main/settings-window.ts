@@ -4,9 +4,11 @@ import type { Platform } from '@fluister/core/contracts/platform';
 import type { SettingsStore } from '@fluister/core/contracts/stores';
 import type { KeyCombo, Result } from '@fluister/core/contracts/types';
 import { app, type BrowserWindow } from 'electron';
+import { modelsChannels } from '../shared/ipc/models';
 import { settingsChannels, type SettingsPage } from '../shared/ipc/settings';
 import { registerAppIpc } from './ipc/app';
 import { emit } from './ipc/register';
+import { createModelsImpl, registerModelsIpc, type ModelsDeps } from './ipc/models';
 import { registerSettingsIpc } from './ipc/settings';
 import { registerShortcutIpc } from './ipc/shortcut';
 import { openExternal } from './security';
@@ -58,6 +60,8 @@ export interface SettingsWindowDeps {
   capabilities(): { keyUp: boolean; detectsConflicts: boolean };
   appInfo: { version: string; commit: string; os: 'windows' | 'mac' };
   openLogFolder(): void;
+  /** The Models page (S20). Without it the page's channels answer `not_built`. */
+  models?: Omit<ModelsDeps, 'emitProgress' | 'emitChanged'>;
 }
 
 export interface SettingsWindow {
@@ -144,6 +148,21 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
         return saved.ok ? { ok: true as const, value: undefined } : { ok: false as const, error: 'invalid' as const };
       },
     }),
+    registerModelsIpc(
+      ipc,
+      isOurs,
+      deps.models === undefined
+        ? {}
+        : createModelsImpl({
+            ...deps.models,
+            emitProgress: (p) => {
+              if (!win.isDestroyed()) emit(win.webContents, modelsChannels.progress, p);
+            },
+            emitChanged: () => {
+              if (!win.isDestroyed()) emit(win.webContents, modelsChannels.changed, undefined);
+            },
+          }),
+    ),
     registerAppIpc(ipc, isOurs, {
       info: () => deps.appInfo,
       openLogFolder: () => {
@@ -155,7 +174,10 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
   ];
 
   const stopChanges = deps.settings.onChange((s) => {
-    if (!win.isDestroyed()) emit(win.webContents, settingsChannels.changed, s);
+    if (win.isDestroyed()) return;
+    emit(win.webContents, settingsChannels.changed, s);
+    // The model in use may have changed (tray, Speech page): the Models page re-reads its list.
+    emit(win.webContents, modelsChannels.changed, undefined);
   });
 
   // Closing hides: the first close shows the still_running notice (S16's lifecycle), the window is reused.
