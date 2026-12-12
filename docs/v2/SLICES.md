@@ -328,6 +328,52 @@ Sonnet for the rest; AUTOPILOT.md §5).
 - **Done when:** `installer.local.test.ts` (silent install to a temp folder, start, self-tests, uninstall).
   **Manual:** S21.md (install, dictate, uninstall). **Where:** local. **Needs:** S15. **~2 h.**
 
+### Follow-ups from the first dictation (S16 demo check, 2026-12-12)
+
+### S30c. The VAD hears quiet speech (D30, #68)
+- **Owns:** `core/src/transcribe/**`, `core/src/contracts/log-events.ts` (the three new `transcription_finished`
+  fields only), and `engines/src/vad/**` only if a cause below sits in `SherpaVad`.
+- **Goal:** §4.4.2 step 2 as amended by D30: a streaming gain on the VAD's input only, and the new
+  `transcription_finished` fields (§6). First rule out pipeline causes for the speech lost in the S16 demo check
+  (#70): Dutch try 1 (7.2 s recorded, no segment at all) and step 4 (speech running into the stop gave no tail
+  segment). Check that the VAD is flushed at stop while speech is still open, and that a second dictation in a row
+  behaves like the first. Fix what you find, with a test, and say in the PR which cause it was.
+- **Done when:** `pipeline.test.ts` (or a new `vad-gain.test.ts`) through the real Silero VAD from the dev cache:
+  the S1d quiet set (`jfk.wav` scaled to a −30, −40 and −45 dBFS peak) gets at least 90 % of the speech the −3 dBFS
+  original gets; a −1 dBFS click 100 ms before quiet speech does not stop that speech being found; noise at
+  −60 dBFS RMS gives less than 250 ms of speech; the engine receives the original samples, bit for bit; speech that
+  runs into the stop ends up in the tail segment; two dictations in a row on one pipeline give the same segments;
+  the log carries `speechMs`, `rmsDbfs` and `vadGainDb`. Coverage stays ≥ 90/85.
+- **Manual:** none of its own; Anthony's next dictations, with the new log fields as evidence.
+- **Where:** local. **Needs:** S24, S30. **~2 h.** **Review:** full. Runs before S30b (both own
+  `core/src/transcribe/**`).
+
+### S14b. Fast microphone start in the app (#72)
+- **Owns:** S14's files (`desktop/src/recorder/**`, `desktop/src/preload/recorder.ts`,
+  `desktop/src/main/recorder-window.ts`, `desktop/src/main/ipc/recorder.ts`, `desktop/src/shared/ipc/recorder.ts`,
+  `desktop/src/main/adapters/recorder.ts`), and `desktop/src/main/app.ts` for the recorder wiring only.
+- **Goal:** §4.3 and §7 in the real app. The S14 harness reaches the first frame in 43–133 ms, even after 5 minutes
+  idle, but the app took about 1.25 s unless the previous dictation had ended a few seconds earlier (#72). Find
+  where the app and the harness differ and fix it. Leads, unverified: the hidden recorder window is throttled in
+  the background, or the `AudioContext` does not stay running between dictations as §4.3 says.
+- **Done when:** an e2e test in the app's own wiring (fake device) shows the first frame within 400 ms after 30 s
+  idle with the recorder window hidden, and the `AudioContext` stays `running` between dictations; the PR names
+  the cause.
+- **Manual:** S14b.md: `recording_first_frame` in the app after about 10 s, 60 s and 5 minutes idle; every value
+  ≤ 400 ms, median ≤ 200 ms.
+- **Where:** local. **Needs:** S16. **~1.5 h.** **Review:** full.
+
+### S10b. Visible keyboard focus in the UI kit (#71)
+- **Owns:** `desktop/src/ui/**`, `desktop/src/gallery/**`.
+- **Goal:** §5.1 and WCAG 2.4.7: every interactive kit component shows a visible focus indicator on keyboard focus,
+  in light, dark and contrast themes. The S10 manual check found one only on the radio buttons. Lead, unverified:
+  Fluent UI v9 draws its ring only when FluentProvider's keyboard detection sets `data-fui-focus-visible`; check
+  that this runs in our windows under the CSP.
+- **Done when:** `focus.e2e.ts`: Tab reaches every interactive control in the gallery, and each shows an outline
+  or ring that its unfocused state lacks, in light, dark and forced colours; the confirm dialog traps focus and
+  Esc closes it.
+- **Manual:** S10.md step 4 again. **Where:** local. **Needs:** S10. **~1 h.** **Review:** light. Before S18.
+
 ## Phase 4: more features (in this order)
 
 | Slice | Goal | Owns (besides its own new files) | Needs |
@@ -357,6 +403,7 @@ Push as wide as the dependency graph and the laptop allow.
 | 2 | S4, S5, S6, S7, S8, S9, S10, S30, then S16a | as wide as capacity allows; S16a after S6 and S30 |
 | 3 | S30b, S12, S13, S14, then S17, S24 | local, three at a time; critical ones first |
 | 4 | S16 | the first working app, Parakeet only (D27) |
+| 4b | S30c, S14b, S10b, then S30b | follow-ups from the S16 demo check; S30c before S30b (same files); S10b before S18 |
 | 5 | S11, S15, S18, S22, S23, S25, S27 | S11 after the S1a bench; S15 after S11; S22, S23, S25 wait for S18 |
 | 6 | S19, S20, S21, S26, S28 | |
 
