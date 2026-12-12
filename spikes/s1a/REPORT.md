@@ -92,10 +92,14 @@ measure.
 
 ## 0b. Side findings
 
-- **`-ac` (audio context sized to the clip, 5 s clips):** base's WER rose by 3.8 to 54 points (BLAS base-q5 went to
-  69 %: hallucinated text); small's did not rise (11.6 → 7.7, one word) and got 5–6× faster (small-q8 BLAS 1.6 s),
-  but still missed the 1.5 s limit; turbo with `-ac` took 7.4–11.5 s and its WER rose from 0 to 16.6. SPEC asks
-  for WER within 1 point, so `-ac` stays off.
+- **`-ac` (audio context sized to the clip, 5 s clips only):** base's WER rose by 3.8 to 54 points (BLAS base-q5
+  went to 69 %: hallucinated text); turbo with `-ac` took 7.4-11.5 s and its WER rose from 0 to 16.6. SPEC asks for
+  WER within 1 point, so `-ac` stays off for base and turbo. **Small is different:** its WER did not rise (11.6 ->
+  7.7, one word) and it got 5-6x faster; with live segmentation on it meets the 5 s limit (0.70-1.70 s over the
+  four small configurations; live off 1.6-2.6 s). So the "WER within 1 point" reason does not hold for small.
+  What holds: `-ac` was only measured on the 5 s clips (2 clips, so one word is 3.9 points), and small without it
+  fails the 30 s limit (15-35 s), which `-ac` does not address. Whether small with `-ac` is worth it as a
+  whisper option is left open for S11; it does not change the pick.
 - **Threads** (5 s clips, live off, CPU build): whisper base t4/t6/t8 = 3.4/4.2/3.9 s, small 15.7/15.3/18.0 s:
   no gain beyond 4; turbo-q5 77.6/70.1/67.5 s: 10–13 % faster with more threads, irrelevant at those times.
   Parakeet t4/t6/t8 = 0.73/0.63/0.89 s: t6 about 0.1 s faster, t8 slower. Recommended 4 for both (the physical
@@ -208,7 +212,7 @@ node compare.mjs                                 # -ac, threads, cli vs server
 | whisper asset (§4.4.3) | BLAS (`whisper-blas-bin-x64.zip`), b5907 | §0b |
 | whisper-server vs cli (§4.4.3) | server is usable (no temp files, all fields, cancel at the next window), so it stays; but cli measured faster, and S11 must find the server's extra cost per request | §3, §0b |
 | whisper threads (§4.4.3) | 4 | §0b |
-| `-ac` (§4.4.3) | off: does not keep WER within 1 point | §0b |
+| `-ac` (§4.4.3) | off for base and turbo (WER rises); small with `-ac` did not raise WER and meets the 5 s limit with live on, but was only measured on 5 s clips: left open for S11 | §0b |
 | Output format (§4.4.3) | whisper-server `verbose_json` | §3 |
 | Non-ASCII paths (§4.4.3) | `cwd` = model folder, `-m` = bare file name; 8.3 names are off here | §3; Spec question 1 in #42 |
 | Parakeet threads (§4.4.4) | 4 | §0b |

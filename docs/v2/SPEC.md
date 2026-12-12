@@ -503,9 +503,11 @@ works offline.
   finds the server's extra cost per request before it relies on the server.
 - **Arguments.** Always the language (`en`, `nl` or `auto`). Threads 4, the physical cores (S1a: 6 and 8 were no faster).
   Quality `fast` = `-bs 2 -bo 2` (default), `accurate` = `-bs 5 -bo 5`; S1a times both. `--suppress-nst`.
-  Timestamps on (so long audio advances by segment), stripped by the parser. No `-ac`: S1a found that it does not
-  keep WER within 1 point (base rose by 3.8 to 54 points on the 5 s clips; small did not rise, but stayed above the
-  5 s limit). Output format: whisper-server `response_format=verbose_json`, the only output with
+  Timestamps on (so long audio advances by segment), stripped by the parser. No `-ac` by default: S1a found that it
+  does not keep WER within 1 point for base (rose by 3.8 to 54 points on the 5 s clips) and large-v3-turbo (0 to
+  16.6). For small it did not raise WER (11.6 to 7.7) and, with live segmentation on, met the 5 s limit
+  (0.70–1.70 s), but it was only measured on 5 s clips and small without it fails the 30 s limit; S11 decides
+  whether small gets `-ac`. Output format: whisper-server `response_format=verbose_json`, the only output with
   `no_speech_prob`/`avg_logprob` and language probabilities; UTF-8 intact (S1a). whisper-cli's JSON also echoes
   the model path, so it is never logged.
 - **Non-ASCII paths** (the model path; audio files in cli mode): whisper reads arguments in the system code page,
