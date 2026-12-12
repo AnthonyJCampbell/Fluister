@@ -1,0 +1,14 @@
+{
+  "parakeet/int8/t4": {
+    "peakMb": 1205,
+    "loadMs": 4633
+  },
+  "parakeet/int8/t6": {
+    "peakMb": 865,
+    "loadMs": 2537
+  },
+  "parakeet/int8/t8": {
+    "peakMb": 862,
+    "loadMs": 2712
+  }
+}
