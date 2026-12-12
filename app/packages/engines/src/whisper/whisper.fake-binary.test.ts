@@ -211,6 +211,27 @@ describe('Whisper engine, server mode (fake whisper-server)', () => {
     expect(await eventually(() => !isRunning(pid))).toBe(true);
   });
 
+  it('a spawn that throws synchronously → load resolves crashed (the start attempt never rejects)', async () => {
+    engine = new WhisperEngine(
+      rig.options({
+        spawn: () => {
+          throw new Error('spawn EPERM');
+        },
+      }),
+    );
+    expect(await engine.load(rig.model)).toEqual({ ok: false, error: 'crashed' });
+  });
+
+  it('a server that dies after every ready: 3 restarts (4 spawns), then none until the next transcribe', async () => {
+    engine = new WhisperEngine(rig.options({ env: { FAKE_SERVER_START: 'die-after-ready' } }));
+    expect(await engine.load(rig.model)).toEqual({ ok: true, value: undefined });
+    expect(await eventually(() => rig.starts().length === 4)).toBe(true);
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(rig.starts()).toHaveLength(4);
+    await engine.transcribe(speech, opts(), never());
+    expect(await eventually(() => rig.starts().length >= 5)).toBe(true);
+  });
+
   it('load: wrong engine, wrong or missing files → model_invalid; no engine → engine_missing', async () => {
     engine = new WhisperEngine(rig.options());
     expect(await engine.load({ ...rig.model, engine: 'parakeet' })).toEqual({ ok: false, error: 'model_invalid' });

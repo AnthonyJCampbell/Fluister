@@ -318,6 +318,8 @@ export class WhisperEngine implements SpeechEngine {
   // ---- server mode ----
 
   private startServer(model: LoadedModel): Promise<Result<void, EngineError>> {
+    // The attempt never rejects: callers await it, or run it with `void` (serverDied), and a throw (a spawn that throws
+    // synchronously, say) must become 'crashed' rather than an unhandled rejection.
     const attempt = (async (): Promise<Result<void, EngineError>> => {
       const port = await freeLoopbackPort();
       const proc = this.start(
@@ -361,7 +363,7 @@ export class WhisperEngine implements SpeechEngine {
       this.server = server;
       proc.onExit = () => this.serverDied(server);
       return { ok: true, value: undefined };
-    })();
+    })().catch((): Result<void, EngineError> => ({ ok: false, error: 'crashed' }));
     this.starting = attempt;
     void attempt.finally(() => {
       if (this.starting === attempt) this.starting = null;
