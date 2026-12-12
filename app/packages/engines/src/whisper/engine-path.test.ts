@@ -87,8 +87,7 @@ describe('engine path resolver', () => {
       // File symlinks need Developer Mode or admin on Windows; a directory junction needs neither.
       symlinkSync(outside, link, 'junction');
     }
-    const r = resolveEngineExe(dir, 'whisper-server.exe');
-    expect(r.ok).toBe(false);
+    expect(resolveEngineExe(dir, 'whisper-server.exe')).toEqual({ ok: false, error: 'refused' });
   });
 
   it('never hands out a path outside the engine folder (property over many names)', () => {
