@@ -26,5 +26,17 @@
   "whisper-server/cpu/large-v3-turbo-q8_0/t4": {
     "peakMb": 1096,
     "loadMs": 1724
+  },
+  "whisper-server/cpu/large-v3-turbo-q5_0/t6": {
+    "peakMb": 787,
+    "loadMs": 941
+  },
+  "whisper-server/cpu/large-v3-turbo-q5_0/t8": {
+    "peakMb": 787,
+    "loadMs": 1124
+  },
+  "whisper-cli/cpu/large-v3-turbo-q5_0/t4": {
+    "peakMb": null,
+    "loadMs": 0
   }
 }

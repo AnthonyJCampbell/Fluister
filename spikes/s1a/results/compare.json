@@ -103,6 +103,58 @@
         "n": 20
       },
       "werDelta": -3.9
+    },
+    "large-v3-turbo-q5_0/cpu": {
+      "full": {
+        "medianMs": 77645,
+        "wer": 0,
+        "n": 4
+      },
+      "ac": {
+        "medianMs": 11496,
+        "wer": 16.6,
+        "n": 4
+      },
+      "werDelta": 16.6
+    },
+    "large-v3-turbo-q5_0/blas": {
+      "full": {
+        "medianMs": 41656,
+        "wer": 0,
+        "n": 4
+      },
+      "ac": {
+        "medianMs": 8257,
+        "wer": 16.6,
+        "n": 4
+      },
+      "werDelta": 16.6
+    },
+    "large-v3-turbo-q8_0/cpu": {
+      "full": {
+        "medianMs": 56395,
+        "wer": 0,
+        "n": 4
+      },
+      "ac": {
+        "medianMs": 8101,
+        "wer": 16.6,
+        "n": 4
+      },
+      "werDelta": 16.6
+    },
+    "large-v3-turbo-q8_0/blas": {
+      "full": {
+        "medianMs": 41205,
+        "wer": 0,
+        "n": 4
+      },
+      "ac": {
+        "medianMs": 7398,
+        "wer": 16.6,
+        "n": 4
+      },
+      "werDelta": 16.6
     }
   },
   "cliVsServer": {
@@ -131,6 +183,19 @@
         "n": 4
       },
       "loadCostMs": -6235
+    },
+    "large-v3-turbo-q5_0": {
+      "cli": {
+        "medianMs": 38901,
+        "wer": 0,
+        "n": 4
+      },
+      "server": {
+        "medianMs": 77645,
+        "wer": 0,
+        "n": 4
+      },
+      "loadCostMs": -38744
     }
   },
   "threads": {
@@ -179,6 +244,30 @@
       "t4": {
         "medianMs": 10360,
         "wer": 11.6,
+        "n": 4
+      }
+    },
+    "large-v3-turbo-q5_0": {
+      "t4": {
+        "medianMs": 77645,
+        "wer": 0,
+        "n": 4
+      },
+      "t6": {
+        "medianMs": 70149,
+        "wer": 0,
+        "n": 4
+      },
+      "t8": {
+        "medianMs": 67472,
+        "wer": 0,
+        "n": 4
+      }
+    },
+    "large-v3-turbo-q8_0": {
+      "t4": {
+        "medianMs": 56395,
+        "wer": 0,
         "n": 4
       }
     },
@@ -239,6 +328,26 @@
     "small-q8_0/blas": {
       "medianMs": 7880,
       "wer": 11.6,
+      "n": 4
+    },
+    "large-v3-turbo-q5_0/cpu": {
+      "medianMs": 77645,
+      "wer": 0,
+      "n": 4
+    },
+    "large-v3-turbo-q5_0/blas": {
+      "medianMs": 41656,
+      "wer": 0,
+      "n": 4
+    },
+    "large-v3-turbo-q8_0/cpu": {
+      "medianMs": 56395,
+      "wer": 0,
+      "n": 4
+    },
+    "large-v3-turbo-q8_0/blas": {
+      "medianMs": 41205,
+      "wer": 0,
       "n": 4
     }
   }
