@@ -46,9 +46,13 @@ export function MicrophonePage({ state, headingRef }: PageProps) {
 
   useEffect(() => {
     refresh();
-    bridge.onLevel(setDb);
+    const off = bridge.onLevel(setDb);
     bridge.meterStart();
-    return () => bridge.meterStop();
+    return () => {
+      off();
+      bridge.meterStop();
+      setDb(-Infinity);
+    };
   }, [refresh]);
 
   if (settings === null) return null;

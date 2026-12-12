@@ -66,8 +66,9 @@ function Settings() {
   }, []);
 
   useEffect(() => {
-    bridge.onNavigate(open);
+    const off = bridge.onNavigate(open);
     void bridge.pendingPage().then((p) => p !== null && open(p));
+    return off;
   }, [open]);
 
   // After the new page has rendered; not on the first load, where the window itself takes focus.

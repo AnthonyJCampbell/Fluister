@@ -11,11 +11,15 @@ type ShortcutResult = { ok: true; value: undefined } | { ok: false; error: 'in_u
 contextBridge.exposeInMainWorld('fluisterSettings', {
   get: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),
   update: (patch: SettingsPatch): Promise<Saved> => ipcRenderer.invoke('settings:update', patch),
-  onChanged(listener: (settings: Settings) => void): void {
-    ipcRenderer.on('settings:changed', (_e, s: Settings) => listener(s));
+  onChanged(listener: (settings: Settings) => void): () => void {
+    const on = (_e: unknown, s: Settings) => listener(s);
+    ipcRenderer.on('settings:changed', on);
+    return () => void ipcRenderer.removeListener('settings:changed', on);
   },
-  onNavigate(listener: (page: SettingsPage) => void): void {
-    ipcRenderer.on('settings:navigate', (_e, p: { page: SettingsPage }) => listener(p.page));
+  onNavigate(listener: (page: SettingsPage) => void): () => void {
+    const on = (_e: unknown, p: { page: SettingsPage }) => listener(p.page);
+    ipcRenderer.on('settings:navigate', on);
+    return () => void ipcRenderer.removeListener('settings:navigate', on);
   },
   pendingPage: (): Promise<SettingsPage | null> => ipcRenderer.invoke('settings:pendingPage'),
   devices: (): Promise<{ id: string; label: string }[]> => ipcRenderer.invoke('settings:devices'),
@@ -27,8 +31,10 @@ contextBridge.exposeInMainWorld('fluisterSettings', {
   meterStop(): void {
     ipcRenderer.send('settings:meterStop');
   },
-  onLevel(listener: (peakDbfs: number) => void): void {
-    ipcRenderer.on('settings:level', (_e, l: { peakDbfs: number }) => listener(l.peakDbfs));
+  onLevel(listener: (peakDbfs: number) => void): () => void {
+    const on = (_e: unknown, l: { peakDbfs: number }) => listener(l.peakDbfs);
+    ipcRenderer.on('settings:level', on);
+    return () => void ipcRenderer.removeListener('settings:level', on);
   },
   shortcutCapabilities: (): Promise<{ keyUp: boolean; detectsConflicts: boolean }> =>
     ipcRenderer.invoke('shortcut:capabilities'),

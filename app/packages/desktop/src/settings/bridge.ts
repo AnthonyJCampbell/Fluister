@@ -11,14 +11,14 @@ export type ShortcutResult = { ok: true; value: undefined } | { ok: false; error
 export interface Bridge {
   get(): Promise<Settings>;
   update(patch: SettingsPatch): Promise<Saved>;
-  onChanged(listener: (settings: Settings) => void): void;
-  onNavigate(listener: (page: SettingsPage) => void): void;
+  onChanged(listener: (settings: Settings) => void): () => void;
+  onNavigate(listener: (page: SettingsPage) => void): () => void;
   pendingPage(): Promise<SettingsPage | null>;
   devices(): Promise<{ id: string; label: string }[]>;
   micPermission(): Promise<'granted' | 'denied' | 'unknown' | 'not_needed'>;
   meterStart(): void;
   meterStop(): void;
-  onLevel(listener: (peakDbfs: number) => void): void;
+  onLevel(listener: (peakDbfs: number) => void): () => void;
   shortcutCapabilities(): Promise<{ keyUp: boolean; detectsConflicts: boolean }>;
   beginCapture(): Promise<void>;
   endCapture(): Promise<void>;
@@ -47,10 +47,11 @@ export function useSettings(): SettingsState {
   const [saveFailed, setSaveFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    bridge.onChanged((s) => live && setSettings(s));
+    const off = bridge.onChanged((s) => live && setSettings(s));
     void bridge.get().then((s) => live && setSettings(s));
     return () => {
       live = false;
+      off();
     };
   }, []);
   const update = useCallback(async (patch: SettingsPatch) => {
