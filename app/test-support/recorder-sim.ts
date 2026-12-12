@@ -79,7 +79,7 @@ export interface SimOptions {
   openDelayMs?: number;
   /** Connecting the stream to the worklet throws. */
   failConnect?: boolean;
-  /** The AudioContext rate the page reports with `ready`. */
+  /** The AudioContext rate the page reports with `ready`; the worklet core runs at it and produce() feeds it. */
   sampleRate?: number;
   /** The page never says ready. */
   noReady?: boolean;
@@ -97,8 +97,8 @@ export interface Sim {
   opened: (string | null)[];
   connected(): boolean;
   /**
-   * Feeds `ms` of audio through the worklet if a microphone is connected, then lets the IPC settle: a 440 Hz tone of
-   * this amplitude, or the samples a function returns for each sample index.
+   * Feeds `ms` of audio at the context's rate through the worklet if a microphone is connected, then lets the IPC
+   * settle: a 440 Hz tone of this amplitude, or the samples a function returns for each sample index.
    */
   produce(ms: number, signal?: number | ((i: number) => number)): Promise<void>;
   /** The device list changes (plugged, unplugged): enumerate() reports the new list and `devicechange` fires. */
@@ -119,7 +119,12 @@ export function createSim(opts: SimOptions = {}): Sim {
   const deviceChangeListeners: (() => void)[] = [];
   let connectedStream: StreamLike | null = null;
 
-  const core = new PcmCore((msg: FromWorklet) => queueMicrotask(() => session.onWorklet(msg)));
+  const rate = opts.sampleRate ?? 16_000;
+  // The worklet core at the context's rate: above 16 kHz it resamples, as in the page.
+  const core = new PcmCore(
+    (msg: FromWorklet) => queueMicrotask(() => session.onWorklet(msg)),
+    rate > 16_000 ? rate : 16_000,
+  );
 
   // Page → main: what the preload's functions do.
   const send = (name: string) => (payload: unknown) => queueMicrotask(() => ipc.deliver(`recorder:${name}`, payload));
@@ -226,8 +231,8 @@ export function createSim(opts: SimOptions = {}): Sim {
     async produce(ms, signal = 0.3) {
       await settle();
       const sample =
-        typeof signal === 'function' ? signal : (i: number) => signal * Math.sin((i * 2 * Math.PI * 440) / 16_000);
-      const quanta = Math.round((ms * 16) / 128);
+        typeof signal === 'function' ? signal : (i: number) => signal * Math.sin((i * 2 * Math.PI * 440) / rate);
+      const quanta = Math.round((ms * rate) / 1000 / 128);
       for (let q = 0; q < quanta; q++) {
         if (connectedStream === null) break;
         const block = new Float32Array(128);

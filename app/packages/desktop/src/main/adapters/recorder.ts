@@ -222,8 +222,8 @@ export function createWindowRecorder(deps: WindowRecorderDeps): WindowRecorder {
       const info = await waitReady(startTimeoutMs);
       // Cancelled or stopped while waiting: the page is never told to open the microphone (rule §2.3).
       if (active !== a) return { ok: false, error: 'mic_unavailable' };
-      // Frames are taken to be 16 kHz and the worklet does not resample, so another rate cannot be recorded.
-      if (info === null || !info.worklet || info.sampleRate !== SAMPLE_RATE) {
+      // Above 16 kHz the worklet resamples to 16 kHz itself (§4.3, #75); a slower context cannot be recorded.
+      if (info === null || !info.worklet || info.sampleRate < SAMPLE_RATE) {
         active = null;
         return { ok: false, error: 'mic_unavailable' };
       }

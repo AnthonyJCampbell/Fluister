@@ -1,6 +1,6 @@
 // Launches app-main.ts (the app's own recorder wiring, S14b) against the built renderer and preloads, with Chromium's
-// fake capture device playing a WAV file as the microphone. Extra Chromium switches (e.g. a forced audio rate) can be
-// passed. Every Electron process it starts ends in close().
+// fake capture device playing a WAV file as the microphone. `audioRate` forces the recorder page's AudioContext rate
+// (the resampler's e2e). Every Electron process it starts ends in close().
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -27,6 +27,8 @@ interface AppHook {
   recorderVisible(): boolean;
   pasted(): number;
   flushLogs(): Promise<void>;
+  frameLengths(): number[];
+  pcm(): string;
 }
 
 export interface LaunchedApp {
@@ -38,7 +40,7 @@ export interface LaunchedApp {
 
 export async function launchAppRecorder(
   fakeAudioFile: string,
-  opts: { switches?: string[]; vadModel?: string | null } = {},
+  opts: { switches?: string[]; vadModel?: string | null; audioRate?: number } = {},
 ): Promise<LaunchedApp> {
   const root = await mkdtemp(path.join(tmpdir(), 'fluister-app-recorder-'));
   const build = path.join(root, 'harness');
@@ -58,6 +60,7 @@ export async function launchAppRecorder(
       FLUISTER_RECORDER_DIST: path.join(DESKTOP_DIR, 'dist'),
       FLUISTER_APP_ROOT: path.join(APP_DIR, 'packages', 'desktop'),
       FLUISTER_APP_VAD_MODEL: opts.vadModel ?? '',
+      FLUISTER_TEST_AUDIO_RATE: opts.audioRate === undefined ? '' : String(opts.audioRate),
     } as Record<string, string>,
   });
   await expect.poll(() => app.evaluate(() => '__appRecorder' in globalThis), { timeout: 20_000 }).toBe(true);

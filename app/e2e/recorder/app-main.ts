@@ -58,6 +58,23 @@ void app.whenReady().then(async () => {
 
   const rec = createRecorder(ctx);
   const recorder = rec.recorder;
+  // FLUISTER_TEST_AUDIO_RATE=<hz>: the recorder page's AudioContext runs at that rate instead of the 16 kHz it asks for
+  // (as if Chromium did not honour it, §4.3), through a script injected over the DevTools protocol, then a reload.
+  const forcedRate = Number(process.env['FLUISTER_TEST_AUDIO_RATE'] ?? '');
+  if (Number.isInteger(forcedRate) && forcedRate > 0) {
+    const dbg = rec.window.webContents.debugger;
+    dbg.attach('1.3');
+    await dbg.sendCommand('Page.enable');
+    await dbg.sendCommand('Page.addScriptToEvaluateOnNewDocument', {
+      source: `{
+        const Native = window.AudioContext;
+        window.AudioContext = class extends Native {
+          constructor(options) { super({ ...(options || {}), sampleRate: ${forcedRate} }); }
+        };
+      }`,
+    });
+    rec.window.webContents.reload();
+  }
   const platform = createFakePlatform();
   const engine = new FakeSpeechEngine();
 
@@ -77,9 +94,12 @@ void app.whenReady().then(async () => {
     const d = dictations.at(-1);
     if (d !== undefined && d.firstFrameMs === null) d.firstFrameMs = performance.now() - d.pressedAt;
   });
-  recorder.onFrames(() => {
+  /** The last dictation's frames, for the resampler e2e (test process memory only). */
+  let pcm: Int16Array[] = [];
+  recorder.onFrames((f) => {
     const d = dictations.at(-1);
     if (d !== undefined) d.frames++;
+    pcm.push(f);
   });
   recorder.onTiming((t) => {
     const d = dictations.at(-1);
@@ -107,11 +127,13 @@ void app.whenReady().then(async () => {
   });
 
   const hook = {
+    /** The page's last `ready` (after a reload, the new one once it has come). */
     ready: () => recorder.whenReady(),
     /** Presses the dictate shortcut (fake platform), as the user would. */
     dictate: () => {
       if (fluister.machine.state() === 'idle') {
         dictations.push({ pressedAt: performance.now(), firstFrameMs: null, timing: null, frames: 0 });
+        pcm = [];
       }
       return platform.control.press('dictate') && platform.control.release('dictate');
     },
@@ -122,6 +144,18 @@ void app.whenReady().then(async () => {
     recorderVisible: () => rec.window.isVisible(),
     pasted: () => platform.control.pasted.length,
     flushLogs: () => logger.flush(),
+    /** Frame lengths of the last dictation. */
+    frameLengths: () => pcm.map((f) => f.length),
+    /** The last dictation's audio, little-endian 16-bit, base64. */
+    pcm: () => {
+      const all = new Int16Array(pcm.reduce((n, f) => n + f.length, 0));
+      let o = 0;
+      for (const f of pcm) {
+        all.set(f, o);
+        o += f.length;
+      }
+      return Buffer.from(all.buffer, all.byteOffset, all.byteLength).toString('base64');
+    },
   };
   Object.defineProperty(globalThis, '__appRecorder', { value: hook, enumerable: false });
 });
