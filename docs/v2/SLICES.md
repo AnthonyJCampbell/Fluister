@@ -212,7 +212,9 @@ Sonnet for the rest; AUTOPILOT.md §5).
 ### S11. Whisper engine
 - **Owns:** `engines/src/whisper/**` (incl. `server-client.ts`), `app/engine/binary.json`,
   `app/scripts/{pin-engine,fetch-engine}.mjs`, `desktop/src/main/adapters/audio-folder.ts`, `desktop/src/main/app.ts`
-  (registering the Whisper engine next to Parakeet, nothing else; D27).
+  (registering the Whisper engine next to Parakeet and using the engine named by the loaded model's `engine`
+  field, nothing else; D27), and `desktop/src/main/lifecycle/real-app.ts` only to build the Whisper engine (engine
+  folder, audio folder), pass it to `createApp`, and drop S16's Parakeet-only model filters.
 - **Goal:** §4.4.3: warm whisper-server (or the cli fallback S1a chose), argument builder, output parser, progress,
   cancel, self-test, non-ASCII paths, engine path resolver (rule 6), audio folder for the cli fallback.
 - **Done when:** `args.test.ts`, `parse.test.ts`, `engine-path.test.ts` (refuses anything outside
