@@ -2,8 +2,12 @@
 import { Button, Select, Switch } from '@fluentui/react-components';
 import { settings as t } from '@fluister/core/strings/settings';
 import { PageHeader, SettingRow, StatusBanner } from '../../ui';
+import catalogJson from '../../../../../models/catalog.json';
 import { enabledPages } from './registry';
 import type { PageProps } from './types';
+
+/** Quality (SPEC §5.4) means something only for a Whisper model: Parakeet has one setting. */
+const WHISPER_IDS = new Set(catalogJson.filter((e) => e.engine === 'whisper').map((e) => e.id));
 
 export function SpeechPage({ state, headingRef, goTo }: PageProps) {
   const { settings, update, saveFailed } = state;
@@ -37,18 +41,20 @@ export function SpeechPage({ state, headingRef, goTo }: PageProps) {
           </Select>
         )}
       </SettingRow>
-      <SettingRow label={t.speech.quality} description={t.speech.qualityHelp}>
-        {({ labelId }) => (
-          <Select
-            aria-labelledby={labelId}
-            value={settings.speech.quality}
-            onChange={(_e, d) => void update({ speech: { quality: d.value as 'fast' | 'accurate' } })}
-          >
-            <option value="fast">{t.speech.qualityFast}</option>
-            <option value="accurate">{t.speech.qualityAccurate}</option>
-          </Select>
-        )}
-      </SettingRow>
+      {WHISPER_IDS.has(settings.speech.model) ? (
+        <SettingRow label={t.speech.quality} description={t.speech.qualityHelp}>
+          {({ labelId }) => (
+            <Select
+              aria-labelledby={labelId}
+              value={settings.speech.quality}
+              onChange={(_e, d) => void update({ speech: { quality: d.value as 'fast' | 'accurate' } })}
+            >
+              <option value="fast">{t.speech.qualityFast}</option>
+              <option value="accurate">{t.speech.qualityAccurate}</option>
+            </Select>
+          )}
+        </SettingRow>
+      ) : null}
       <SettingRow label={t.speech.liveSegments} description={t.speech.liveSegmentsHelp}>
         {({ labelId }) => (
           <Switch
