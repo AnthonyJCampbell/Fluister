@@ -15,10 +15,11 @@ import { GALLERY_KIND, registerGalleryWindow } from './gallery-window';
 import { purgeAudioFolder } from './lifecycle/audio-folder';
 import { fluisterPaths } from './lifecycle/paths';
 import { runQuit } from './lifecycle/quit';
-import { startRealApp } from './lifecycle/real-app';
+import { startRealApp, type RunningApp } from './lifecycle/real-app';
 import { createOverlay, registerOverlayWindow } from './overlay-window';
 import { installAppProtocol, registerAppScheme } from './protocol';
 import { registerRecorderWindow } from './recorder-window';
+import { createSettingsWindow, registerSettingsWindow, type SettingsWindow } from './settings-window';
 import { hardenWebContents, installSessionSecurity } from './security';
 import { createSpeechHost, forkSpeechHost, speechHostWorkerPath } from './speech-host';
 import { startTestApp, TEST_MODEL_ID } from './test-hook';
@@ -47,6 +48,7 @@ app.on('web-contents-created', (_event, contents) => hardenWebContents(contents)
 if (!app.isPackaged) registerGalleryWindow();
 registerOverlayWindow();
 registerRecorderWindow();
+registerSettingsWindow();
 
 let refused = false;
 if (testMode) {
@@ -87,6 +89,8 @@ if (refused) {
 
 interface Running {
   app: FluisterApp;
+  /** The real parts of the Settings window; test mode has none (the window is then not opened). */
+  settingsDeps?: RunningApp['settingsDeps'];
   installedModels(): Promise<{ id: string; name: string }[]>;
   closeMicrophone(): void;
   dispose(): Promise<void>;
@@ -97,8 +101,20 @@ let running: Running | null = null;
 let logger: FlushableLogger | null = null;
 let installed: { id: string; name: string }[] = [];
 
-/** The Settings window is S18's; until it exists there is nothing to open. */
-function openSettings(_page: 'models' | 'general'): void {}
+let settingsWindow: SettingsWindow | null = null;
+let windowContext: WindowContext | null = null;
+
+/** Opens the Settings window (SPEC §5.4), created on first use, on the given page. */
+function openSettings(page: 'models' | 'general'): void {
+  const deps = running?.settingsDeps;
+  if (deps === undefined || windowContext === null) return;
+  settingsWindow ??= createSettingsWindow(windowContext, {
+    ...deps,
+    appInfo: { version: app.getVersion(), commit: 'unknown', os: 'windows' },
+    openLogFolder: () => void shell.openPath(app.getPath('logs')),
+  });
+  settingsWindow.show(page === 'models' ? 'speech' : page);
+}
 
 function onStatus(_status: AppStatus): void {
   tray?.refresh();
@@ -112,6 +128,7 @@ async function start(): Promise<void> {
     testMode,
     preloadDir: path.join(appRoot, 'dist', 'preload'),
   };
+  windowContext = ctx;
   installAppProtocol(session.defaultSession, path.join(appRoot, 'dist', 'renderer'));
   installSessionSecurity(session.defaultSession, { isPackaged: app.isPackaged, mayCaptureAudio });
 
