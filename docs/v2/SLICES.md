@@ -311,7 +311,8 @@ Sonnet for the rest; AUTOPILOT.md §5).
 
 ### S19. Welcome window
 - **Owns:** `desktop/src/welcome/**`, `desktop/src/preload/welcome.ts`, `desktop/src/main/welcome-window.ts`,
-  `core/src/strings/welcome.ts`.
+  `core/src/strings/welcome.ts`, and `desktop/src/main/main.ts` only to register the welcome window and show it on
+  first run.
 - **Done when:** `welcome.e2e.ts` (shown only on first run; choices saved; practice box receives a fake dictation),
   `welcome.a11y.e2e.ts`. **Where:** local. **Needs:** S18. **~1.5 h.**
 
