@@ -16,9 +16,9 @@ export const defaultSettings: Settings = {
   speech: {
     language: 'en',
     autoFallback: 'en',
-    model: 'parakeet-tdt-0.6b-v3-int8', // TBD(S1a); Parakeet until the bench has run (D27)
+    model: 'parakeet-tdt-0.6b-v3-int8', // S1a's bench picked this too (D27; Anthony confirms)
     quality: 'fast',
-    liveSegments: true, // TBD(S1a)
+    liveSegments: true, // S1a: needed to meet the 30 s limit with Parakeet (spikes/s1a/REPORT.md)
   },
   text: { format: true, spokenCommands: true, trailingSpace: true, spokenPunctuation: false },
   paste: { method: 'clipboard', restoreDelayMs: 500, clipboardHistory: true },
