@@ -85,3 +85,10 @@ Agents append only for a TBD they own (AGENTS.md §5).
   VAD exception is caught, logged and turned into `transcribe_failed`; and the first VAD error or unexplained end
   of the main process opens a problem issue. That issue is the trigger to make `VadStream` asynchronous and move
   the VAD into the host. D28 is reserved for #56.
+- D30 (2026-12-11, Anthony; started 2026-12-12): the VAD hears a gain-normalised copy of the audio; the engine,
+  the "too quiet" pre-check and the raw-level cut keep the original. Why: S1d found that Silero, as pinned, hears no
+  speech at a −40 dBFS peak, and Anthony's built-in microphone speaks at −31 to −44 dBFS (#68). His decision was to
+  try this at once if the first dictation lost speech, and the S16 demo check did (#70: one recording with no
+  segment, one tail lost). Rejected: a lower Silero threshold (S1d: restored less, and lets noise through) and
+  relying on the Windows input volume (fragile on other microphones). A pipeline fault is not ruled out yet, so
+  S30c checks for one first. (SPEC §4.4.2, §6)

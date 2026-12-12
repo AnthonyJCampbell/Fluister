@@ -440,6 +440,11 @@ works offline.
 2. **Voice activity detection** runs on the frames as they arrive: Silero VAD through sherpa-onnx, in the main
    process (D29: the `VadStream` contract is synchronous, so it cannot sit behind a process boundary), shared by both
    engines. Speech regions are padded by 200 ms on each side.
+   **The VAD hears a gain-normalised copy** of the frames (D30): a streaming gain that follows the recent speech
+   level, so a single click (such as the shortcut's key next to a built-in microphone) does not hold it down. The
+   gain is capped at +30 dB and does not lift a quiet room into speech. Why: Silero, as pinned, found no speech
+   at a −40 dBFS peak (S1d), and built-in microphones speak at −30 to −45 dBFS (#68). Only the VAD's input is
+   normalised: the engine, the pre-checks (step 4) and the raw-level cut (step 3) use the original audio.
 3. **Segmentation, always.** Every recording reaches the engine in segments, never in one piece: each time a pause
    of at least 500 ms follows at least 3 s of speech (both TBD(S1a)), the speech since the last cut becomes a
    segment. A segment never exceeds 28 s: with no pause by then, cut at the quietest 100 ms of its last 3 s.
@@ -750,7 +755,9 @@ Events: `app_start` (version, commit, os, arch, packaged, testHook), `engine_sel
 `hotkey_registered` / `hotkey_failed` (id, combo, error), `recording_started` (fallback),
 `recording_first_frame` (ms), `recording_stopped` (durationMs, peakDbfs, reason),
 `transcription_started` (engine, model, language, quality, liveSegments), `transcription_finished` (ms, rtf, chars,
-segmentsDropped, detectedLanguage, languageProbability), `delivery` (method, result, error, restore,
+segmentsDropped, detectedLanguage, languageProbability, speechMs, rmsDbfs, vadGainDb; speechMs = speech the VAD
+found, rmsDbfs = RMS level of the whole raw recording, which a key click hardly moves, vadGainDb = the largest gain
+applied to the VAD's input; together they tell a quiet microphone from a pipeline fault), `delivery` (method, result, error, restore,
 waitModifiersMs; restore = restored, skipped_changed, skipped_large or none), `download_started` / `download_finished` (model, bytes, ms, result), `settings_loaded`
 (version, migrated, corrupt, newerVersion), `power` (onBattery, event), `segment_transcribed` (index, audioMs, ms, queueLength), `speech_host_restarted`, `error` (code, name, stack frames).
 

@@ -37,8 +37,8 @@ ready PR ─▶ round 1: two reviewers in parallel ─▶ audit (adversarial) �
 
 | Tier | Round 1 | Audit | Final | Slices |
 |---|---|---|---|---|
-| `full` | both reviewers | yes | yes | S2, S3, S4, S5, S6, S9, S11, S12, S13, S14, S15, S16, S16a, S21, S24, S30 |
-| `light` | correctness only | yes | only if there were fixes | S7, S8, S10, S17, S18, S19, S20, S22, S23, S25, S26, S27, S28, S29 |
+| `full` | both reviewers | yes | yes | S2, S3, S4, S5, S6, S9, S11, S12, S13, S14, S14b, S15, S16, S16a, S21, S24, S30, S30c |
+| `light` | correctness only | yes | only if there were fixes | S7, S8, S10, S10b, S17, S18, S19, S20, S22, S23, S25, S26, S27, S28, S29 |
 | `report` | none | the auditor checks the spike's REPORT.md against its raw data | no | S1a, S1b, S1c, S1d |
 
 For `report`: the auditor re-computes a sample of the numbers from the raw data (results.csv, logs), flags any
