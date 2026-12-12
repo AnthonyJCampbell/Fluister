@@ -32,6 +32,8 @@ export class Resampler {
   private readonly half: number;
   /** The kernel from 0 to `half` input samples, TABLE_RESOLUTION points per sample. */
   private readonly table: Float32Array;
+  /** table[j + 1] - table[j], for the interpolation. */
+  private readonly slope: Float32Array;
 
   /** Input not yet consumed; buf[0] is input sample number `base`. */
   private buf = new Float32Array(4096);
@@ -67,6 +69,8 @@ export class Resampler {
       const r = t / this.half;
       this.table[j] = 2 * fc * sinc * (besselI0(beta * Math.sqrt(1 - r * r)) / i0beta);
     }
+    this.slope = new Float32Array(points);
+    for (let j = 0; j + 1 < points; j++) this.slope[j] = this.table[j + 1]! - this.table[j]!;
   }
 
   push(block: Float32Array): void {
@@ -124,16 +128,39 @@ export class Resampler {
     if (n > 0) this.onOutput(this.out.subarray(0, n));
   }
 
+  /**
+   * The output sample at input position p. Taps at whole input samples i, kernel offset |i − p|: on each side of p the
+   * offset's fraction of a table step is the same for every tap, so it is worked out once per side.
+   */
   private sampleAt(p: number): number {
-    const { buf, base, received, table, half } = this;
-    const from = Math.max(base, Math.ceil(p - half));
-    const to = Math.min(received - 1, Math.floor(p + half));
+    const { buf, base, received, table, slope, half } = this;
+    const right = Math.ceil(p); // first tap at or after p
+    const lo = Math.max(base, Math.ceil(p - half));
+    const hi = Math.min(received - 1, Math.floor(p + half));
     let y = 0;
-    for (let i = from; i <= to; i++) {
-      const k = Math.abs(i - p) * TABLE_RESOLUTION;
-      const j = Math.floor(k);
-      const w = table[j]! + (k - j) * (table[j + 1]! - table[j]!);
-      y += buf[i - base]! * w;
+    // Right side: i = right, right + 1, …; offset t = i − p.
+    if (hi >= right) {
+      const k0 = (right - p) * TABLE_RESOLUTION;
+      const j0 = Math.floor(k0);
+      const f = k0 - j0;
+      for (let i = Math.max(right, lo), j = j0 + (Math.max(right, lo) - right) * TABLE_RESOLUTION; i <= hi; i++) {
+        y += buf[i - base]! * (table[j]! + f * slope[j]!);
+        j += TABLE_RESOLUTION;
+      }
+    }
+    // Left side: i = right − 1, right − 2, …; offset t = p − i.
+    if (lo <= right - 1) {
+      const k0 = (p - (right - 1)) * TABLE_RESOLUTION;
+      const j0 = Math.floor(k0);
+      const f = k0 - j0;
+      for (
+        let i = Math.min(right - 1, hi), j = j0 + (right - 1 - Math.min(right - 1, hi)) * TABLE_RESOLUTION;
+        i >= lo;
+        i--
+      ) {
+        y += buf[i - base]! * (table[j]! + f * slope[j]!);
+        j += TABLE_RESOLUTION;
+      }
     }
     return y;
   }

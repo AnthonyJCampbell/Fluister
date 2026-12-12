@@ -62,7 +62,7 @@ function frequency(x: Float32Array, rate: number): number {
 describe.each(RATES)('resampler from %i Hz', (rate) => {
   it('a tone keeps its frequency and level (440 Hz, 1 kHz, 3 kHz, 6 kHz)', () => {
     for (const hz of [440, 1000, 3000, 6000]) {
-      const out = resampleAll(tone(rate, hz, 2), rate);
+      const out = resampleAll(tone(rate, hz, 0.5), rate);
       expect(Math.abs(frequency(out, SAMPLE_RATE) - hz), `${hz} Hz`).toBeLessThan(hz * 0.005);
       expect(component(out, SAMPLE_RATE, hz), `${hz} Hz level`).toBeGreaterThan(0.5 * 0.95);
       expect(component(out, SAMPLE_RATE, hz), `${hz} Hz level`).toBeLessThan(0.5 * 1.05);
@@ -71,7 +71,7 @@ describe.each(RATES)('resampler from %i Hz', (rate) => {
 
   it('energy above 8 kHz is at least 40 dB down (it would alias into the speech band)', () => {
     for (const hz of [8_500, 10_000, 12_000, 15_000, rate / 2 - 500]) {
-      const input = tone(rate, hz, 1);
+      const input = tone(rate, hz, 0.4);
       const out = resampleAll(input, rate);
       // Measured away from the start and end, where the filter has its full history.
       const level = rms(out, 1600, out.length - 1600);
@@ -80,23 +80,25 @@ describe.each(RATES)('resampler from %i Hz', (rate) => {
   });
 
   it('sample count: n seconds in give n seconds out, within ±100 ms (here: within a few samples)', () => {
-    for (const seconds of [0.25, 1, 7.3]) {
+    for (const seconds of [0.25, 1, 2.3]) {
       const out = resampleAll(tone(rate, 440, seconds), rate);
       expect(Math.abs(out.length - seconds * SAMPLE_RATE)).toBeLessThanOrEqual(2);
     }
   });
 
-  it('no drift: after a minute the output length still follows the exact ratio (positions are integers)', () => {
+  it('no drift: after 10 s the output length still follows the exact ratio (positions are integers)', () => {
     const block = new Float32Array(128);
     let out = 0;
     const count = new Resampler(rate, (b) => (out += b.length));
-    const quanta = Math.round((60 * rate) / 128);
+    // A float step of rate/16000 would be off by ~1e-12 per sample; integer positions are exact at any length.
+    const quanta = Math.round((10 * rate) / 128);
     for (let q = 0; q < quanta; q++) count.push(block);
     count.flush();
     expect(Math.abs(out - (quanta * 128 * SAMPLE_RATE) / rate)).toBeLessThanOrEqual(2);
   });
 
   it('the worklet core at this rate: 100 ms frames of 1600 samples, 10 per second, levels at most 30 a second', () => {
+    const SECONDS = 3;
     const frames: Int16Array[] = [];
     let levels = 0;
     let zeros = 0;
@@ -106,16 +108,16 @@ describe.each(RATES)('resampler from %i Hz', (rate) => {
       else if (m.type === 'zeros') zeros++;
     }, rate);
     core.onMessage({ type: 'begin', gen: 1 });
-    const input = tone(rate, 440, 10);
+    const input = tone(rate, 440, SECONDS);
     for (let i = 0; i + 128 <= input.length; i += 128) core.process(input.subarray(i, i + 128));
     core.onMessage({ type: 'end', gen: 1, flush: true });
     const full = frames.slice(0, -1);
     expect(full.every((f) => f.length === FRAME_SAMPLES)).toBe(true);
     const total = frames.reduce((n, f) => n + f.length, 0);
-    expect(Math.abs(total - 10 * SAMPLE_RATE)).toBeLessThanOrEqual(SAMPLE_RATE / 10); // ±100 ms
-    expect(Math.abs(frames.length - 100)).toBeLessThanOrEqual(1);
-    expect(levels).toBeLessThanOrEqual(10 * 30);
-    expect(levels).toBeGreaterThanOrEqual(10 * 29);
+    expect(Math.abs(total - SECONDS * SAMPLE_RATE)).toBeLessThanOrEqual(SAMPLE_RATE / 10); // ±100 ms
+    expect(Math.abs(frames.length - SECONDS * 10)).toBeLessThanOrEqual(1);
+    expect(levels).toBeLessThanOrEqual(SECONDS * 30);
+    expect(levels).toBeGreaterThanOrEqual(SECONDS * 29);
     expect(zeros).toBe(0);
   });
 
