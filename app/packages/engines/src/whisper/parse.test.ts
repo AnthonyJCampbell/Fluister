@@ -214,6 +214,7 @@ describe('stderr lines', () => {
 
   it('reads the version', () => {
     expect(parseVersion('whisper.cpp version: 1.9.6\n')).toBe('1.9.6');
+    expect(parseVersion('whisper.cpp fake 0.0.0 (fluister test fixture)')).toBe('0.0.0');
     expect(parseVersion('usage: …')).toBeNull();
   });
 

@@ -221,7 +221,7 @@ export function parseCliLanguage(stderr: string): { language: string; probabilit
 
 /** `whisper-cli --version` ("whisper.cpp version: 1.9.6") → "1.9.6", or null. */
 export function parseVersion(stdout: string): string | null {
-  const m = /whisper\.cpp version:\s*([0-9][0-9A-Za-z.\-+]*)/.exec(stdout);
+  const m = /whisper\.cpp\b[^\n]*?\b(\d+\.\d+\.\d+[0-9A-Za-z.+-]*)/.exec(stdout);
   return m === null ? null : m[1]!;
 }
 

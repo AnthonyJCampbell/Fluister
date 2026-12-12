@@ -491,7 +491,8 @@ export class WhisperEngine implements SpeechEngine {
       if (proc.spawnError !== null) return { ok: false, error: 'engine_missing' };
       const stderr = proc.stderrText;
       this.cpuVariant = parseCpuVariant(stderr) ?? this.cpuVariant;
-      if (proc.child.exitCode !== 0) return { ok: false, error: saysModelFailed(stderr) ? 'model_invalid' : 'crashed' };
+      // A failed run is a crash, whatever it printed: the model was checked at load, and its stderr is never shown.
+      if (proc.child.exitCode !== 0) return { ok: false, error: 'crashed' };
       const parsed = parseCliText(Buffer.concat(proc.stdout).toString('utf8'));
       if (!parsed.ok) return { ok: false, error: 'crashed' };
       const detected = options.language === 'auto' ? parseCliLanguage(stderr) : null;
