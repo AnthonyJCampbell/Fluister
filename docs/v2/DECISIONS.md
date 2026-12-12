@@ -92,8 +92,9 @@ Agents append only for a TBD they own (AGENTS.md §5).
   segment, one tail lost). Rejected: a lower Silero threshold (S1d: restored less, and lets noise through) and
   relying on the Windows input volume (fragile on other microphones). A pipeline fault is not ruled out yet, so
   S30c checks for one first. (SPEC §4.4.2, §6)
-- D31 (2026-12-12, Anthony): a microphone counts as lost when its track ends or a `devicechange` removes the active
-  device; silence alone never does. Why: in the S14 check, AirPods put back in their case fed exact zeros instead
-  of ending the track (#69), and a `devicechange` is the plain signal for it. Rejected: also treating 1.5–2 s of
-  exact zeros as lost (more coverage, but a heuristic that could end a real recording). If `devicechange` does not
-  fire for that case on this laptop, S14b reports it and Anthony decides again. (SPEC §4.3)
+- D31 (2026-12-12, Anthony): a microphone counts as lost when its track ends, when a `devicechange` removes the
+  active device, or when the active track delivers exact digital zeros for about 1.5 s, whichever comes first.
+  Why: in the S14 check, AirPods put back in their case fed exact zeros instead of ending the track (#69), and a
+  `devicechange` may not fire for every Bluetooth profile switch; the zeros catch what it misses. Real microphones
+  never deliver exact zeros, even in a silent room. Accepted cost: a hardware mute that feeds exact zeros also
+  ends the recording as lost. Rejected: `devicechange` only (may miss this case) and accepting it. (SPEC §4.3)

@@ -355,15 +355,17 @@ Sonnet for the rest; AUTOPILOT.md §5).
 - **Goal:** §4.3 and §7 in the real app. The S14 harness reaches the first frame in 43–133 ms, even after 5 minutes
   idle, but the app took about 1.25 s unless the previous dictation had ended a few seconds earlier (#72). Find
   where the app and the harness differ and fix it. Leads, unverified: the hidden recorder window is throttled in
-  the background, or the `AudioContext` does not stay running between dictations as §4.3 says. Also #69 (D31): a
-  `devicechange` that removes the active device ends the recording as `lost`; no zero detector. If `devicechange`
-  does not fire when the AirPods go back in their case on this laptop, report that rather than adding one.
+  the background, or the `AudioContext` does not stay running between dictations as §4.3 says. Also #69 (D31):
+  end the recording as `lost` on a `devicechange` that removes the active device, or after about 1.5 s of exact
+  digital zeros on the active track, whichever comes first.
 - **Done when:** an e2e test in the app's own wiring (fake device) shows the first frame within 400 ms after 30 s
   idle with the recorder window hidden, and the `AudioContext` stays `running` between dictations; the PR names
-  the cause. A unit test: a `devicechange` without the active device emits `lost` once, and one that keeps it
-  emits nothing.
+  the cause. Unit tests: a `devicechange` without the active device emits `lost` once, and one that keeps it
+  emits nothing; about 1.5 s of exact zeros emits `lost` once, and quiet audio that is not zero (dither at
+  −90 dBFS) never does.
 - **Manual:** S14b.md: `recording_first_frame` in the app after about 10 s, 60 s and 5 minutes idle; every value
-  ≤ 400 ms, median ≤ 200 ms; AirPods back in their case mid-recording ends it with "The microphone disconnected".
+  ≤ 400 ms, median ≤ 200 ms; AirPods back in their case mid-recording ends it with "The microphone disconnected"
+  within about 2 s.
 - **Where:** local. **Needs:** S16. **~1.5 h.** **Review:** full.
 
 ### S10b. Visible keyboard focus in the UI kit (#71)
