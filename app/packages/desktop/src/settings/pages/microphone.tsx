@@ -68,7 +68,7 @@ export function MicrophonePage({ state, headingRef }: PageProps) {
       {permission === 'denied' ? (
         <StatusBanner intent="error">
           {t.microphone.denied}{' '}
-          <Button appearance="link" onClick={() => void bridge.openExternal('privacyMicrophone')}>
+          <Button appearance="transparent" onClick={() => void bridge.openExternal('privacyMicrophone')}>
             {t.microphone.openPrivacy}
           </Button>
         </StatusBanner>

@@ -3,7 +3,7 @@
 import type { Platform } from '@fluister/core/contracts/platform';
 import type { SettingsStore } from '@fluister/core/contracts/stores';
 import type { KeyCombo, Result } from '@fluister/core/contracts/types';
-import type { BrowserWindow } from 'electron';
+import { app, type BrowserWindow } from 'electron';
 import { settingsChannels, type SettingsPage } from '../shared/ipc/settings';
 import { registerAppIpc } from './ipc/app';
 import { emit } from './ipc/register';
@@ -46,7 +46,10 @@ export interface SettingsWindowDeps {
   listDevices(): Promise<{ id: string; label: string }[]>;
   meter: MicMeter;
   /** Registers a combo for one shortcut and keeps its handlers (S16 owns them); null unregisters. */
-  applyShortcut(id: 'dictate' | 'pasteLast' | 'cycleLanguage', combo: KeyCombo | null): Result<void, 'in_use' | 'invalid' | 'permission'>;
+  applyShortcut(
+    id: 'dictate' | 'pasteLast' | 'cycleLanguage',
+    combo: KeyCombo | null,
+  ): Result<void, 'in_use' | 'invalid' | 'permission'>;
   /** While a combo is being captured no shortcut may fire; afterwards they are registered again. */
   suspendShortcuts(): void;
   resumeShortcuts(): void;
@@ -117,7 +120,10 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
     }),
     registerAppIpc(ipc, isOurs, {
       info: () => deps.appInfo,
-      openLogFolder: () => deps.openLogFolder(),
+      openLogFolder: () => {
+        deps.openLogFolder();
+        return undefined;
+      },
       openExternal: ({ link }) => openExternal(EXTERNAL_LINKS[link]),
     }),
   ];
@@ -135,6 +141,11 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
     }
   });
   let quitting = false;
+  // Quitting the app must not be held up by a window that only hides.
+  const onBeforeQuit = () => {
+    quitting = true;
+  };
+  app.on('before-quit', onBeforeQuit);
 
   /** Capture and the meter must not outlive the window being on screen. */
   function endSession(): void {
@@ -170,6 +181,7 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
     },
     dispose() {
       quitting = true;
+      app.off('before-quit', onBeforeQuit);
       endSession();
       stopChanges();
       for (const r of regs) r.dispose();

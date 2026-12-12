@@ -41,9 +41,15 @@ export function GeneralPage({ state, headingRef }: PageProps) {
         return setCapturing(false);
       }
       setLastTried(step.combo);
-      setCapturing(false);
-      void bridge.setShortcut('dictate', step.combo).then((r) => setProblem(r.ok ? null : r.error === 'in_use' ? 'in_use' : 'invalid'));
+      if (applying) return;
+      applying = true;
+      // Shortcuts stay off until the new one is applied and saved; ending the capture then puts them all back.
+      void bridge
+        .setShortcut('dictate', step.combo)
+        .then((r) => setProblem(r.ok ? null : r.error === 'in_use' ? 'in_use' : 'invalid'))
+        .finally(() => setCapturing(false));
     };
+    let applying = false;
     // Released modifiers leave the keycaps again.
     const onKeyUp = (e: KeyboardEvent) => setHeld(modifierNames(modsOf(e)));
     window.addEventListener('keydown', onKey, true);
@@ -118,7 +124,8 @@ export function GeneralPage({ state, headingRef }: PageProps) {
               value={settings.shortcut.tapThresholdMs}
               onChange={(_e, d) => {
                 const v = d.value ?? Number(d.displayValue);
-                if (Number.isFinite(v) && v >= 150 && v <= 1000) void update({ shortcut: { tapThresholdMs: Math.round(v) } });
+                if (Number.isFinite(v) && v >= 150 && v <= 1000)
+                  void update({ shortcut: { tapThresholdMs: Math.round(v) } });
               }}
             />
           )}
@@ -135,7 +142,11 @@ export function GeneralPage({ state, headingRef }: PageProps) {
       </SettingRow>
       <SettingRow label={t.general.sounds}>
         {({ labelId }) => (
-          <Switch aria-labelledby={labelId} checked={settings.sounds} onChange={(_e, d) => void update({ sounds: d.checked })} />
+          <Switch
+            aria-labelledby={labelId}
+            checked={settings.sounds}
+            onChange={(_e, d) => void update({ sounds: d.checked })}
+          />
         )}
       </SettingRow>
       <SettingRow label={t.general.overlay} description={t.general.overlayHelp}>
@@ -143,7 +154,9 @@ export function GeneralPage({ state, headingRef }: PageProps) {
           <Select
             aria-labelledby={labelId}
             value={settings.overlay.position}
-            onChange={(_e, d) => void update({ overlay: { position: d.value as 'bottomCenter' | 'nearPointer' | 'off' } })}
+            onChange={(_e, d) =>
+              void update({ overlay: { position: d.value as 'bottomCenter' | 'nearPointer' | 'off' } })
+            }
           >
             <option value="bottomCenter">{t.general.overlayBottomCenter}</option>
             <option value="nearPointer">{t.general.overlayNearPointer}</option>

@@ -2,6 +2,7 @@
 import { Button, Select, Switch } from '@fluentui/react-components';
 import { settings as t } from '@fluister/core/strings/settings';
 import { PageHeader, SettingRow, StatusBanner } from '../../ui';
+import { enabledPages } from './registry';
 import type { PageProps } from './types';
 
 export function SpeechPage({ state, headingRef, goTo }: PageProps) {
@@ -58,14 +59,13 @@ export function SpeechPage({ state, headingRef, goTo }: PageProps) {
         )}
       </SettingRow>
       <SettingRow label={t.speech.model} description={settings.speech.model}>
-        {() => (
-          <Button
-            appearance="link"
-            onClick={() => goTo('models')}
-          >
-            {t.speech.models}
-          </Button>
-        )}
+        {() =>
+          enabledPages().some((p) => p.id === 'models') ? (
+            <Button appearance="transparent" onClick={() => goTo('models')}>
+              {t.speech.models}
+            </Button>
+          ) : null
+        }
       </SettingRow>
     </>
   );

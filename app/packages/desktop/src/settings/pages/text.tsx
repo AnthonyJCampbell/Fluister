@@ -9,7 +9,12 @@ export function TextPage({ state, headingRef }: PageProps) {
   const { settings, update, saveFailed } = state;
   if (settings === null) return null;
   const rows = [
-    { label: t.text.format, help: t.text.formatHelp, on: settings.text.format, patch: (v: boolean) => ({ text: { format: v } }) },
+    {
+      label: t.text.format,
+      help: t.text.formatHelp,
+      on: settings.text.format,
+      patch: (v: boolean) => ({ text: { format: v } }),
+    },
     {
       label: t.text.spokenCommands,
       help: t.text.spokenCommandsHelp,
