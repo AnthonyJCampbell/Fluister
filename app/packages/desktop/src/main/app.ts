@@ -52,6 +52,11 @@ export interface AppDeps {
     };
   };
   engine: SpeechEngine;
+  /**
+   * More engines, by `InstalledModel.engine` (S11 registers Whisper next to Parakeet, D27). A model of such an engine is
+   * loaded and transcribed by it; every other model by `engine`.
+   */
+  engines?: Partial<Record<InstalledModel['engine'], SpeechEngine>>;
   /** null when no VAD is available; the pipeline then runs without live cuts or silence shortening. */
   vad: Vad | null;
   /** Set when the VAD failed its catalogue check or its self-test at start-up (§4.4.4): the self-test fails. */
@@ -135,7 +140,23 @@ export const comboText = (combo: { mods: readonly string[]; key: string }): stri
  * history → engine load and self-test → shortcuts. The tray and the Welcome window follow in main.ts.
  */
 export async function createApp(deps: AppDeps): Promise<FluisterApp> {
-  const { platform, engine, logger, clock, overlay } = deps;
+  const { platform, logger, clock, overlay } = deps;
+
+  // The engine of the loaded model's family; the pipeline sees whichever is active (S11).
+  let active: SpeechEngine = deps.engine;
+  const engineFor = (m: InstalledModel): SpeechEngine => deps.engines?.[m.engine] ?? deps.engine;
+  const allEngines = (): SpeechEngine[] => [...new Set([deps.engine, ...Object.values(deps.engines ?? {})])];
+  const engine: SpeechEngine = {
+    get id() {
+      return active.id;
+    },
+    load: (m) => active.load(m),
+    transcribe: (audio, options, signal) => active.transcribe(audio, options, signal),
+    selfTest: () => active.selfTest(),
+    dispose: async () => {
+      await Promise.all(allEngines().map((e) => e.dispose()));
+    },
+  };
 
   const loaded = await deps.settings.load();
   logger.event('settings_loaded', { ...loaded });
@@ -194,6 +215,13 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
     modelId = id;
     model = await deps.findModel(id);
     if (model === null) return; // not installed: the first dictation shows model_missing
+    const next = engineFor(model);
+    if (next !== active) {
+      // An extra engine that is left frees its model (a whisper-server ends). The main engine stays as it is: its
+      // dispose is final (Parakeet's speech-host link).
+      if (active !== deps.engine) await active.dispose();
+      active = next;
+    }
     const load = await engine.load(model);
     const test = load.ok ? await engine.selfTest() : load;
     const vadOk = deps.vadProblem === undefined || deps.vadProblem === null;
@@ -225,7 +253,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
     },
     onLongForecast: (minutes) =>
       message('long_forecast', DICTATION_TIMING.errorShowMs, { minutes: String(minutes) }, { cue: false }),
-    canForceLanguage: engine.id !== 'parakeet',
+    // Read per segment from the active engine (the pipeline's default rule): not for Parakeet.
   });
   const transcriber = watch.transcriber(pipeline);
 
