@@ -3,8 +3,9 @@
 // live segmentation on and off, fast vs accurate, -ac on/off for 5 s clips, threads 4/6/8, model load time,
 // peak memory. Appends one row per run to results/results.csv; `node summarize.mjs` applies the rule.
 //
-// Release -> text time = the engine call(s) after the user stops: live off = one call on the whole recording
-// (silences over 1 s shortened); live on = the virtual schedule of lib/live.mjs. Both exclude the recorder,
+// Release -> text time = the engine calls after the user stops. Per D22 the recording always reaches the engine
+// as segments cut at pauses (S1d's VAD and cut plan): live off = all segments in order after release; live on =
+// the virtual schedule of lib/live.mjs. One pass gives both rows. Both exclude the recorder,
 // the filter, the formatter and paste, which cost milliseconds.
 // Early drop: a configuration whose median after 3 runs is above twice the limit (5 s clips 3000 ms, 30 s clips
 // 4000 ms) is too slow for the rule: its remaining clips get one run each, for the WER column. Keeps the bench short.
@@ -15,7 +16,7 @@ import { parseArgs } from 'node:util';
 import { WHISPER_MODELS } from './fetch-models.mjs';
 import { parakeetCandidate, whisperCandidate } from './lib/engines.mjs';
 import { fleursClips, loadManifest, locate } from './lib/fixtures.mjs';
-import { schedule, shortenSilences, slice } from './lib/live.mjs';
+import { schedule, slice } from './lib/live.mjs';
 import { RESULTS_DIR, S1D_DIR } from './lib/paths.mjs';
 import { durationMs, readWav16k, toFloat32 } from './lib/wav.mjs';
 import { wer } from './lib/wer.mjs';
@@ -112,43 +113,46 @@ async function main() {
         let tooSlow = false; // once set, remaining clips of this configuration get one run (enough for WER)
         for (const clip of clips) {
           if (config.shortOnly && !clip.short) continue;
-          for (const live of config.liveOnly === false || clip.segments.length === 0 ? [false] : [false, true]) {
-            const times = [];
-            for (let run = 1; run <= (tooSlow ? 1 : config.runs ?? runs); run += 1) {
-              const opts = { language: clip.language, quality: config.quality, audioCtx: config.audioCtx };
-              let ms;
-              let text;
-              let detected = null;
-              let segCount = 1;
-              if (live) {
-                const parts = clip.segments.map((s) => slice(clip.samples, s));
-                const outs = [];
-                for (const p of parts) outs.push(await cand.transcribe(p, opts));
-                ms = schedule(clip.segments, outs.map((o) => o.ms), clip.audioMs).afterReleaseMs;
-                text = outs.map((o) => o.text).join(' ');
-                detected = outs[0]?.language ?? null;
-                segCount = parts.length;
-              } else {
-                const audio = clip.segments.length ? shortenSilences(clip.samples, clip.regions) : clip.samples;
-                const out = await cand.transcribe(audio, opts);
-                ({ ms, text } = out);
-                detected = out.language;
-              }
-              times.push(ms);
-              const w = wer(clip.text, text);
-              appendFileSync(csv, `${csvLine([new Date().toISOString(), cand.id, cand.engine, cand.mode, cand.variant, cand.model, cand.threads,
-                config.quality, config.audioCtx, live, clip.id, clip.language, Boolean(clip.private), run, clip.audioMs, segCount, ms,
-                (ms / clip.audioMs).toFixed(3), w.toFixed(1), detected, loadMs, ''])}\n`);
-              const cap = earlyDropCapMs(clip.id);
-              if (run === 3 && cap !== null && median(times) > cap) {
-                tooSlow = true;
-                appendFileSync(csv, `${csvLine([new Date().toISOString(), cand.id, cand.engine, cand.mode, cand.variant, cand.model, cand.threads,
-                  config.quality, config.audioCtx, live, clip.id, clip.language, Boolean(clip.private), '', clip.audioMs, '', '', '', '', '', loadMs, `early drop: median > ${cap} ms`])}\n`);
-                break;
-              }
+          // D22: every recording reaches the engine as the same pause-cut segments, so one pass gives both rows:
+          // live off = all segments transcribed in order after release (sum); live on = the virtual-clock queue.
+          const lives = config.liveOnly === false || clip.segments.length === 0 ? [false] : [false, true];
+          const times = [];
+          const maxRuns = tooSlow || !clip.text ? 1 : config.runs ?? runs; // silence is outside the rule: one run
+          for (let run = 1; run <= maxRuns; run += 1) {
+            const opts = { language: clip.language, quality: config.quality, audioCtx: config.audioCtx };
+            let durations;
+            let text;
+            let detected = null;
+            if (clip.segments.length) {
+              const outs = [];
+              for (const s of clip.segments) outs.push(await cand.transcribe(slice(clip.samples, s), opts));
+              durations = outs.map((o) => o.ms);
+              text = outs.map((o) => o.text).join(' ');
+              detected = outs[0]?.language ?? null;
+            } else { // the VAD found no speech (e.g. silence): the whole clip, to see what the engine makes of it
+              const out = await cand.transcribe(clip.samples, opts);
+              durations = [out.ms];
+              ({ text } = out);
+              detected = out.language;
             }
-            console.log(`${cand.id} ${config.quality} ac=${config.audioCtx} live=${live} ${clip.id}: median ${median(times)} ms`);
+            const engineMs = durations.reduce((a, b) => a + b, 0);
+            const w = wer(clip.text, text);
+            for (const live of lives) {
+              const ms = live ? schedule(clip.segments, durations, clip.audioMs).afterReleaseMs : engineMs;
+              appendFileSync(csv, `${csvLine([new Date().toISOString(), cand.id, cand.engine, cand.mode, cand.variant, cand.model, cand.threads,
+                config.quality, config.audioCtx, live, clip.id, clip.language, Boolean(clip.private), run, clip.audioMs, durations.length, ms,
+                (engineMs / clip.audioMs).toFixed(3), w.toFixed(1), detected, loadMs, ''])}\n`);
+            }
+            times.push(engineMs);
+            const cap = earlyDropCapMs(clip.id);
+            if (run === 3 && cap !== null && median(times) > cap) {
+              tooSlow = true;
+              appendFileSync(csv, `${csvLine([new Date().toISOString(), cand.id, cand.engine, cand.mode, cand.variant, cand.model, cand.threads,
+                config.quality, config.audioCtx, false, clip.id, clip.language, Boolean(clip.private), '', clip.audioMs, '', '', '', '', '', loadMs, `early drop: live-off median > ${cap} ms`])}\n`);
+              break;
+            }
           }
+          console.log(`${cand.id} ${config.quality} ac=${config.audioCtx} ${clip.id}: live-off median ${median(times)} ms`);
         }
       }
       memory[cand.id] = { peakMb: cand.peakMemoryMb(), loadMs };
