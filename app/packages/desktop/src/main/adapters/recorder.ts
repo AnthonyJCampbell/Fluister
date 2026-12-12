@@ -335,23 +335,40 @@ export function createWindowRecorder(deps: WindowRecorderDeps): WindowRecorder {
 /** The state machine's first-frame timer (§4.1): after it, the dictation is over anyway. */
 export const FIRST_FRAME_WAIT_MS = 2_000;
 
+// A real stream is built only on the first frame. A stream that is superseded (a newer createStream while this one still
+// waits), or that ends on a lost microphone or the timeout, resolves with an inert stream instead: the dictation cannot
+// reach finish() then (it cancels or ends as no_audio), and the pipeline disposes a stream whose session is gone.
+function inertStream(): VadStream {
+  return { push: () => [], flush: () => [], dispose: () => undefined };
+}
+
 export function vadAfterFirstFrame(vad: Vad, recorder: Pick<Recorder, 'on'>, clock: Clock): Vad {
+  let pending: (() => void) | null = null;
   return {
     createStream(): Promise<VadStream> {
+      // An older waiter is still pending: settle it at once with an inert stream.
+      pending?.();
       return new Promise<VadStream>((resolve, reject) => {
         let waiting = true;
-        const go = (): void => {
+        const settle = (build: boolean): void => {
           if (!waiting) return;
           waiting = false;
+          if (pending === supersede) pending = null;
           offFirst();
           offLost();
           cancelTimer();
+          if (!build) {
+            resolve(inertStream());
+            return;
+          }
           // After the current listener loop: the first-frame listeners (start cue, overlay) run before the VAD set-up.
           queueMicrotask(() => vad.createStream().then(resolve, reject));
         };
-        const offFirst = recorder.on('firstFrame', go);
-        const offLost = recorder.on('lost', go);
-        const cancelTimer = clock.setTimeout(go, FIRST_FRAME_WAIT_MS);
+        const supersede = (): void => settle(false);
+        pending = supersede;
+        const offFirst = recorder.on('firstFrame', () => settle(true));
+        const offLost = recorder.on('lost', () => settle(false));
+        const cancelTimer = clock.setTimeout(() => settle(false), FIRST_FRAME_WAIT_MS);
       });
     },
   };

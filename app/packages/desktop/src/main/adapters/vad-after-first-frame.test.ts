@@ -56,13 +56,52 @@ describe('vadAfterFirstFrame', () => {
     await tick();
     expect(inner.built).toBe(0);
     clock.advance(1);
-    await expect(p).resolves.toBe(stream);
-    expect(inner.built).toBe(1);
+    const timedOut = await p;
+    expect(timedOut).not.toBe(stream);
+    expect(inner.built).toBe(0); // inert: no real stream is built on the timeout
+    expect(timedOut.push(new Int16Array(4))).toEqual([]);
+    expect(timedOut.flush()).toEqual([]);
+    expect(() => timedOut.dispose()).not.toThrow();
 
     const q = vad.createStream();
     recorder.loseMic();
-    await expect(q).resolves.toBe(stream);
-    expect(inner.built).toBe(2);
+    const lostStream = await q;
+    expect(lostStream).not.toBe(stream);
+    expect(inner.built).toBe(0); // inert on a lost microphone too
+  });
+
+  it('a superseded waiter settles at once with an inert stream; only the newest builds, on the first frame', async () => {
+    const clock = new FakeClock(0);
+    const recorder = new FakeRecorder(clock);
+    const inner = countingVad();
+    const vad = vadAfterFirstFrame(inner, recorder, clock);
+
+    const old = vad.createStream();
+    await recorder.start('d1', { id: null, label: null });
+    await recorder.cancel();
+    const fresh = vad.createStream();
+    const oldStream = await old; // settled without a first frame
+    expect(oldStream.push(new Int16Array(4))).toEqual([]);
+    await recorder.start('d2', { id: null, label: null });
+    clock.advance(200);
+    await tick();
+    expect(await fresh).toBe(stream);
+    expect(inner.built).toBe(1);
+  });
+
+  it('a cancelled dictation whose first frame never comes builds nothing, even after the timeout', async () => {
+    const clock = new FakeClock(0);
+    const recorder = new FakeRecorder(clock);
+    const inner = countingVad();
+    const vad = vadAfterFirstFrame(inner, recorder, clock);
+
+    const p = vad.createStream();
+    await recorder.start('d1', { id: null, label: null });
+    await recorder.cancel();
+    clock.advance(FIRST_FRAME_WAIT_MS);
+    await tick();
+    await p;
+    expect(inner.built).toBe(0);
   });
 
   it('each stream waits for its own first frame; a failing VAD still rejects', async () => {
@@ -84,8 +123,10 @@ describe('vadAfterFirstFrame', () => {
     expect(inner.built).toBe(2);
 
     const failing = vadAfterFirstFrame({ createStream: () => Promise.reject(new Error('model')) }, recorder, clock);
+    await recorder.stop();
     const r = failing.createStream();
-    recorder.loseMic();
+    await recorder.start('d3', { id: null, label: null });
+    clock.advance(200);
     await expect(r).rejects.toThrow('model');
   });
 });
