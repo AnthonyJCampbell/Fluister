@@ -10,6 +10,7 @@ import type { CatalogEntry } from '@fluister/core/contracts/catalog';
 import { FileHistoryStore } from '@fluister/core/history/store';
 import type { FlushableLogger } from '@fluister/core/log/index';
 import { createModelStore, parseCatalog } from '@fluister/core/models/index';
+import { CANCEL_COMBO } from '@fluister/core/settings/defaults';
 import { FileSettingsStore } from '@fluister/core/settings/store';
 import { messages } from '@fluister/core/strings/messages';
 import { ParakeetEngine } from '@fluister/engines/parakeet/engine';
@@ -29,6 +30,7 @@ import { createHttp } from '../adapters/http';
 import { createApp, type AppStatus, type FluisterApp } from '../app';
 import { createOverlay } from '../overlay-window';
 import { createRecorder } from '../recorder-window';
+import type { SettingsWindowDeps } from '../settings-window';
 import { openExternal } from '../security';
 import { createSpeechHost, speechHostWorkerPath } from '../speech-host';
 import type { WindowContext } from '../windows';
@@ -42,6 +44,8 @@ const VAD_ID = 'silero-vad';
 export interface RunningApp {
   app: FluisterApp;
   installedModels(): Promise<{ id: string; name: string }[]>;
+  /** The real parts the Settings window needs (S18); main adds the app info and the log folder. */
+  settingsDeps: Omit<SettingsWindowDeps, 'appInfo' | 'openLogFolder'>;
   /** Disposes the recorder window, which closes the microphone. Quit calls it first (rule §2.3). */
   closeMicrophone(): void;
   /** Kills the engine and closes the other windows; after app.quit(). */
@@ -137,7 +141,9 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
     audioFiles: createAudioFolder({ audioDir: paths.audioDir, newId: () => crypto.randomUUID() }),
   });
 
+  const idleListeners = new Set<(idle: boolean) => void>();
   let overlay: ReturnType<typeof createOverlay> | null = null;
+  let stopMeter = (): void => undefined;
   const fluister = await createApp({
     platform,
     engine,
@@ -166,18 +172,87 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
       // Focus never moves (§5.6): a notification is shown, nothing is activated.
       new Notification({ title: 'Fluister', body: render(code, params), silent: true }).show();
     },
-    onStatus: opts.onStatus,
+    onStatus: (status) => {
+      // The microphone belongs to the dictation: the Settings level meter gives it up (S18).
+      if (status !== 'idle') stopMeter();
+      for (const l of idleListeners) l(status === 'idle');
+      opts.onStatus(status);
+    },
     openSettings: opts.openSettings,
   });
 
+  // Settings window parts (S18). The dictate shortcut keeps S16's handlers; Settings only moves it to another combo.
+  const dictateHandlers = { down: () => fluister.machine.dictateDown(), up: () => fluister.machine.dictateUp() };
+  const meterListeners = new Set<(db: number) => void>();
+  const stopLevels = recorderWindow.recorder.onLevel((db) => {
+    for (const l of meterListeners) l(db);
+  });
+  let meterOn = false;
+  stopMeter = () => {
+    if (!meterOn) return;
+    meterOn = false;
+    void recorderWindow.recorder.cancel();
+  };
+  const settingsDeps: RunningApp['settingsDeps'] = {
+    settings,
+    platform,
+    listDevices: () => recorderWindow.recorder.listDevices(),
+    meter: {
+      start() {
+        // Never while a dictation is under way: the recorder serves one session at a time.
+        if (meterOn || fluister.machine.state() !== 'idle') return;
+        const { deviceId, deviceLabel } = settings.get().audio;
+        meterOn = true;
+        void recorderWindow.recorder.start('settings-meter', { id: deviceId, label: deviceLabel }).then((r) => {
+          if (!r.ok) meterOn = false;
+        });
+      },
+      stop: () => stopMeter(),
+      onLevel(cb) {
+        meterListeners.add(cb);
+        return () => meterListeners.delete(cb);
+      },
+      onIdle(cb) {
+        idleListeners.add(cb);
+        return () => idleListeners.delete(cb);
+      },
+    },
+    applyShortcut(id, combo) {
+      // pasteLast and cycleLanguage arrive with S25.
+      if (id !== 'dictate' || combo === null) return { ok: false, error: 'invalid' };
+      platform.hotkeys.unregister('dictate');
+      const r = platform.hotkeys.register('dictate', combo, dictateHandlers);
+      if (!r.ok) platform.hotkeys.register('dictate', settings.get().shortcut.combo, dictateHandlers);
+      return r;
+    },
+    // SPEC §3.3: while capturing, every shortcut is off; afterwards dictate (and Esc, if a dictation is running) return.
+    suspendShortcuts: () => platform.hotkeys.unregisterAll(),
+    resumeShortcuts() {
+      platform.hotkeys.unregisterAll();
+      const r = platform.hotkeys.register('dictate', settings.get().shortcut.combo, dictateHandlers);
+      if (!r.ok) logger.event('hotkey_failed', { id: 'dictate', combo: 'settings', error: r.error });
+      const state = fluister.machine.state();
+      if (state === 'recording' || state === 'transcribing') {
+        const esc = platform.hotkeys.register('cancel', CANCEL_COMBO, {
+          down: () => fluister.machine.escape(),
+          up: () => undefined,
+        });
+        if (!esc.ok) logger.event('hotkey_failed', { id: 'cancel', combo: 'Escape', error: esc.error });
+      }
+    },
+    capabilities: () => platform.hotkeys.capabilities(),
+  };
+
   return {
     app: fluister,
+    settingsDeps,
     async installedModels() {
       const installed = await models.installed();
       return installed.map((m) => ({ id: m.id, name: catalog.find((e) => e.id === m.id)?.name ?? m.id }));
     },
     closeMicrophone: () => recorderWindow.dispose(),
     async dispose() {
+      stopLevels();
       host.stop();
       await platform.paste.idle();
       overlay?.dispose();
