@@ -14,5 +14,9 @@
   "whisper-server/blas/large-v3-turbo-q5_0/t4": {
     "peakMb": 843,
     "loadMs": 1161
+  },
+  "whisper-server/blas/large-v3-turbo-q8_0/t4": {
+    "peakMb": 1130,
+    "loadMs": 3336
   }
 }
