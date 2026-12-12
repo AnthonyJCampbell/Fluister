@@ -40,7 +40,9 @@ async function expectedStops(): Promise<number> {
       if (el.hasAttribute('data-tabster-dummy') || el.hasAttribute('disabled')) return false;
       const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
-      return cs.visibility !== 'hidden' && cs.display !== 'none' && (r.width > 0 || r.height > 0 || el.matches('input'));
+      return (
+        cs.visibility !== 'hidden' && cs.display !== 'none' && (r.width > 0 || r.height > 0 || el.matches('input'))
+      );
     }).length;
   }, INTERACTIVE);
 }
@@ -93,17 +95,14 @@ async function tabThroughAndCheckRings(): Promise<void> {
     const blurred = await page.screenshot({ clip });
     if (focused.equals(blurred)) missing.push(info.id);
     // Put focus back (keyboard modality is kept), so the next Tab continues from here.
-    await page.evaluate(
-      (id) => {
-        const el = Array.from(document.querySelectorAll<HTMLElement>('*')).find(
-          (e) =>
-            `${e.tagName}|${e.getAttribute('role') ?? ''}|${e.getAttribute('aria-labelledby') ?? e.textContent ?? ''}|${e.id}` ===
-              id && e.matches('a[href], button, input, select, textarea, [tabindex]'),
-        );
-        el?.focus();
-      },
-      info.id,
-    );
+    await page.evaluate((id) => {
+      const el = Array.from(document.querySelectorAll<HTMLElement>('*')).find(
+        (e) =>
+          `${e.tagName}|${e.getAttribute('role') ?? ''}|${e.getAttribute('aria-labelledby') ?? e.textContent ?? ''}|${e.id}` ===
+            id && e.matches('a[href], button, input, select, textarea, [tabindex]'),
+      );
+      el?.focus();
+    }, info.id);
   }
   expect(seen.size).toBeGreaterThanOrEqual(want);
   expect(missing).toEqual([]);
