@@ -1,7 +1,7 @@
 {
   "tag": "b5907",
   "model": "base-q5_1",
-  "ranAt": "2026-12-08T18:02:03.124Z",
+  "ranAt": "2026-12-12T17:45:50.357Z",
   "progress": {
     "cliStream": "stderr",
     "cliExample": "whisper_print_progress_callback: progress =  36%",
@@ -107,7 +107,12 @@
         "mojibake": false
       }
     ],
-    "privateNl5": "ENVIRONMENT-SKIPPED: nl-5s not recorded"
+    "privateNl5": {
+      "hasEenWithAccents": false,
+      "hasIdeeen": false,
+      "hasCafe": false,
+      "wer": 53.8
+    }
   },
   "cancel": {
     "baselineShortMs": 3615,
@@ -235,6 +240,30 @@
         "pEnglish": 0.008598223328590393
       },
       {
+        "clip": "nl-5s",
+        "expected": "nl",
+        "detected": "nl",
+        "probability": 0.828123152256012,
+        "pDutch": 0.828123152256012,
+        "pEnglish": 0.10571063309907913
+      },
+      {
+        "clip": "nl-30s",
+        "expected": "nl",
+        "detected": "nl",
+        "probability": 0.9611359238624573,
+        "pDutch": 0.9611359238624573,
+        "pEnglish": 0.005497626960277557
+      },
+      {
+        "clip": "en-5s",
+        "expected": "en",
+        "detected": "en",
+        "probability": 0.953465461730957,
+        "pDutch": null,
+        "pEnglish": 0.953465461730957
+      },
+      {
         "clip": "mixed-en-then-nl",
         "expected": "mixed",
         "detected": "nl",
@@ -251,8 +280,12 @@
         "pEnglish": 0.08248564600944519
       }
     ],
-    "dutchCorrect": "10/10",
-    "privateClips": "ENVIRONMENT-SKIPPED: not recorded"
+    "dutchCorrect": "12/12",
+    "privateClips": [
+      "nl-5s",
+      "nl-30s",
+      "en-5s"
+    ]
   },
   "silence": {
     "whisper": [
@@ -296,6 +329,24 @@
         "language": "auto",
         "text": "",
         "segments": []
+      },
+      {
+        "input": "silence-10s (private)",
+        "language": "en",
+        "text": "",
+        "segments": []
+      },
+      {
+        "input": "silence-10s (private)",
+        "language": "nl",
+        "text": "",
+        "segments": []
+      },
+      {
+        "input": "silence-10s (private)",
+        "language": "auto",
+        "text": "",
+        "segments": []
       }
     ],
     "parakeet": [
@@ -306,8 +357,12 @@
       {
         "input": "noise-50dBFS-10s",
         "text": ""
+      },
+      {
+        "input": "silence-10s (private)",
+        "text": ""
       }
     ],
-    "privateSilence": "ENVIRONMENT-SKIPPED: not recorded"
+    "privateSilence": "included"
   }
 }

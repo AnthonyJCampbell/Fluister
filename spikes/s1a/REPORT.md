@@ -6,6 +6,31 @@ the TBD(S1a) values) needs the six private fixtures, which are not recorded yet,
 morning (SLICES.md S1a). No number in this report is a timing unless it says so, and the few timings quoted
 were taken on a busy machine (other agents running): indicative only.
 
+## 0. Bench run of 2026-12-12 (partial: stopped for low memory)
+
+Started 18:51 local after two quiet checks (`results/load.jsonl`: 15.5 % then 10.5 % CPU, 6.4 GB free; at the
+start of the command 5.2 % CPU, 6.4 GB free, top processes powershell, claude, explorer). The first command
+(`--only "parakeet|base-q|small-q"`) was **stopped by Claude Code because the system ran critically low on memory**
+during Parakeet t4, after its 5 s clips, jfk and silence. Its end-of-run load line and `memory.json` were never
+written. It is not restarted here: the harness says not to restart it without being asked. No engine process of the
+bench was left running (checked), and 4.0 GB was free afterwards.
+
+Measured (`results/results.csv`, 987 rows, 10 runs per clip unless dropped early): every base and small whisper
+configuration (CPU and BLAS, q5 and q8, fast and accurate, `-ac` on the 5 s clips, 6/8 threads), whisper-cli, and
+Parakeet t4 on `en-5s`, `nl-5s`, `jfk`, `silence-10s`. **Not measured:** Parakeet on `en-30s`, `nl-30s`,
+`en-70s-pauses` and at 6/8 threads; large-v3-turbo; peak memory. So the §4.4.1 rule cannot be applied yet.
+
+The recorded clips are shorter than named: "5 s" = 6.3–6.6 s, "30 s" = 18.3–18.7 s, "70 s with pauses" = 46.9 s.
+
+Indicative from the partial data (not a decision):
+- No whisper configuration with the full 30 s window meets the 5 s limit (1.5 s median): base 2.5–4 s, small 7–16 s
+  on the 6.5 s clips. With `-ac` sized to the clip, small-q8 BLAS reaches 1.6 s live off and 0.7 s live on.
+- BLAS is clearly faster than CPU for small (8.0 vs 10.8–15.8 s, 5 s clips, full window). 6 and 8 threads were
+  slower than 4 for small (15.6 / 19.4 s vs 15.8 s at t4 CPU, i.e. no gain) and about the same for base.
+- whisper-cli (model load per run) on the 5 s clips: base 2.7–3.1 s, small 9.4–12.8 s.
+- Parakeet t4: 5 s clips 0.80–0.95 s median, WER 0 on `en-5s` and 7.7 on `nl-5s`.
+- Best whisper WER so far: small-q8 (EN 1.4, NL 9.5 over all clips, accurate).
+
 ## 1. Engine (whisper.cpp)
 
 | | CPU | BLAS |
