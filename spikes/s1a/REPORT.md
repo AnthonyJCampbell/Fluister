@@ -2,8 +2,9 @@
 
 **Status (2026-12-12, 22:45): bench complete.** Every candidate in SPEC §4.4.1 has a result on every fixture.
 **Recommended default: Parakeet TDT 0.6B v3 int8, 4 threads, live segmentation on.** It is the only configuration
-that meets the latency limits, and it also has the second-lowest WER of all. Anthony confirms or overrides (D32
-proposal). Raw data: `results/results.csv` (one row per run), `results/results-summary.md` (every configuration),
+that meets both latency limits, and it also has the second-lowest WER of all. **Caveat on the 30 s limit:** it is met
+(1.6 s) only because the `nl-30s` recording ends in about 1.3 s of silence; with a prompt release it would be about
+2.0–2.4 s (see §0a, open point). Anthony confirms or overrides (D32 proposal). Raw data: `results/results.csv` (one row per run), `results/results-summary.md` (every configuration),
 `results/compare.json` (side questions), `results/memory*.json`, `results/memory-per-run.jsonl`, `results/load.jsonl`.
 
 ## 0. How the bench ran
@@ -54,12 +55,26 @@ averages jfk, en-5s, en-30s and en-70s-pauses, Dutch averages nl-5s and nl-30s, 
 | whisper base-q5 BLAS | accurate | on | 1689 | 1967 | 3763 | 2354 | 1.2 | 12.1 | 6.6 | 205 |
 | whisper base-q8 BLAS | accurate | on | 1575 | 1847 | 3485 | 2600 | 2.3 | 11.1 | 6.7 | 226 |
 
+**Why Parakeet's 30 s figure (1.6 s) depends on the recording (open point).** `nl-30s` (18.3-18.7 s long) is a
+single segment: the pause cut that ends it is decided 500 ms after the last word, and the recording holds about
+1.3 s of silence after the last word. So the engine starts on the segment 0.5 s after the last word, ahead of
+the release, and only about 1.6 s of its roughly 2.4 s are left at release. Evidence: live off minus live on is
+782 ms on all 10 runs (live off 2247-2605 ms, live on 1465-1823 ms; `results.csv`), and the engine time for the
+segment is the live-off figure. A user who releases within about 0.9 s of the last word gets 2.0 s (the limit) at
+0.9 s and up to about 2.4 s when released right away (release at t after the last word: 2.9 s minus t). So the
+30 s limit is not met for a prompt release; the pick still stands on every other measure, but the 2.0 s limit
+is exceeded in the likely case. The bench does not vary the release time (the recordings are what Anthony
+recorded), so this is arithmetic on the measured numbers, not a measurement. Spec question for Anthony: keep the
+2.0 s limit and live segmentation on, accept about 2.4 s for a single long segment, or re-record with a prompt
+release? (Also raised as an open point on D32.)
+
 Every configuration, CPU and BLAS, fast and accurate, live on and off: `results/results-summary.md`. Peak memory:
 the engine process (whisper-server working set, Parakeet worker max RSS); base/small from a short memory-only
 pass (`results/mem-basesmall*`; its timings are not used).
 
 **The rule (SPEC §4.4.1), applied by `summarize.mjs`:**
-1. Latency limits (5 s median ≤ 1.5 s, 30 s median ≤ 2.0 s): **only Parakeet with live segmentation on passes.**
+1. Latency limits (5 s median ≤ 1.5 s, 30 s median ≤ 2.0 s): **only Parakeet with live segmentation on passes**
+   (on the recordings as made; with a prompt release the 30 s median would be about 2.0-2.4 s, see above).
    Parakeet with live off misses the 30 s limit (2.4 s). No whisper configuration with the full window passes: the
    fastest 5 s median is base-q8 BLAS at 1.6 s (live on, accurate), and its 30 s median is 3.5 s.
 2. Lowest WER among the rest: Parakeet, 3.1. (large-v3-turbo has a lower WER, 1.5, but takes 40–80 s on a 5 s
@@ -183,7 +198,7 @@ node compare.mjs                                 # -ac, threads, cli vs server
 | TBD (SPEC) | Answer | Evidence |
 |---|---|---|
 | Default engine and model (§4.4.1) | Parakeet TDT 0.6B v3 int8 (agrees with D27) | §0a |
-| `speech.liveSegments` (§4.4.2, §4.10) | `true`; with it off, Parakeet misses the 30 s limit (2.4 s) | §0a |
+| `speech.liveSegments` (§4.4.2, §4.10) | `true`; with it off, Parakeet misses the 30 s limit (2.4 s). With it on it meets it (1.6 s) only thanks to about 1.3 s of trailing silence in `nl-30s`; with a prompt release (under about 0.9 s) it takes about 2.0-2.4 s: open point (Spec question for Anthony) | §0a |
 | Pause 500 ms after 3 s of speech (§4.4.2) | kept; other values were not measured | – |
 | Language probabilities (§4.4.2 step 6) | whisper-server `verbose_json` has them, keyed by code; Parakeet reports none (D21) | §3 |
 | whisper asset (§4.4.3) | BLAS (`whisper-blas-bin-x64.zip`), b5907 | §0b |
