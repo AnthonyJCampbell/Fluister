@@ -100,13 +100,16 @@ Agents append only for a TBD they own (AGENTS.md §5).
   ends the recording as lost. Rejected: `devicechange` only (may miss this case) and accepting it. (SPEC §4.3)
 - D32 (2026-12-12, S1a; proposal for Anthony to confirm): Parakeet TDT 0.6B v3 int8 stays the default engine and
   model, with 4 threads and live segmentation on. Why: in S1a's bench (`spikes/s1a/REPORT.md`) it had the lowest
-  WER (3.1: English 1.4, Dutch 4.8) and met the latency limits only with live segmentation on (30 s clips: 1.6 s
-  after release, 2.4 s with it off). No whisper.cpp configuration met both limits: base on BLAS with quality fast and live
+  WER (3.1: English 1.4, Dutch 4.8) among the configurations that meet the latency limits (it is the only one that
+  does; large-v3-turbo has a lower WER, 1.5, but takes about 40 s on a 5 s clip) and met them only with live
+  segmentation on (30 s clips: 1.6 s after release with live on, 2.4 s with live off). No whisper.cpp configuration met both limits: base on BLAS with quality fast and live
   segmentation on passes the 5 s limit (1.35 s q8, 1.38 s q5) but not the 30 s limit (2.44 s, 2.54 s); small
-  (7.1 s or more) and large-v3-turbo (about 40 s) miss the 5 s limit. For S11, whisper.cpp uses
+  (7.1 s or more) and large-v3-turbo (about 40 s) miss the 5 s limit. Of the whisper configurations other than
+  turbo, the lowest WER was 5.5 (small q8, accurate, from 1-4 runs per clip because of the early drop). For S11, whisper.cpp uses
   the BLAS asset, 4 threads, no `-ac`, `verbose_json`, and a model path made safe by starting in the model's folder
-  (8.3 names are off on the demo laptop). Measured with Windows Defender folder exclusions in place, which Anthony
-  added during the run.
+  (8.3 names are off on the demo laptop). Anthony added Windows Defender folder exclusions during the run
+  (about 19:25 UTC); the Parakeet rows and all base and small rows were measured before them, so the pick's numbers
+  were measured without exclusions. Only some large-v3-turbo rows and the turbo whisper-cli rows came after.
   Open point: the 30 s result (1.6 s) depends on about 1.3 s of silence at the end of `nl-30s` (the single segment
   is cut 500 ms after the last word, live off minus live on = 782 ms on all 10 runs); with a release within about
   0.9 s of the last word it would take about 2.0-2.4 s, over the 2.0 s limit. Anthony decides how to read the limit.

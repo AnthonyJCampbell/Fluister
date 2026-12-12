@@ -431,11 +431,13 @@ and key-release → text time for the 5 s and 30 s clips, with live segmentation
 median ≤ 2.0 s); of the rest, pick the lowest WER; if two are within 2 WER points (smaller differences are
 noise with this few clips), pick the faster. S1a's table goes to Anthony, who confirms or overrides.
 Default engine and model: **Parakeet TDT 0.6B v3 int8** (`parakeet-tdt-0.6b-v3-int8`), 4 threads, live
-segmentation on, measured by S1a on 2026-12-12 (`spikes/s1a/REPORT.md`): WER 3.1 (English 1.4, Dutch 4.8);
-release → text 0.7–0.8 s on the 5 s clips with live segmentation off, 1.6 s on the 30 s clips and 0.5 s on the
-70 s clip with it on. No whisper.cpp configuration met both limits: base on BLAS, quality fast, live on, passes the
+segmentation on, measured by S1a on 2026-12-12 (`spikes/s1a/REPORT.md`): WER 3.1 (English 1.4, Dutch 4.8),
+the lowest among the configurations that meet the limits (large-v3-turbo has 1.5 but takes about 40 s on a 5 s
+clip); release → text 0.7–0.8 s on the 5 s clips with live segmentation off, 1.6 s on the 30 s clips and 0.5 s on
+the 70 s clip with it on (2.4 s on the 30 s clips with it off). No whisper.cpp configuration met both limits: base on BLAS, quality fast, live on, passes the
 5 s limit (1.35 s q8, 1.38 s q5) but not the 30 s limit (2.44 s, 2.54 s), and small and large-v3-turbo miss the 5 s
-limit (small 7.1 s or more, turbo about 40 s). This agrees with D27; Anthony confirms or overrides (D32 proposal). S11 still
+limit (small 7.1 s or more, turbo about 40 s); apart from turbo the lowest whisper WER was 5.5 (small q8, accurate).
+This agrees with D27; Anthony confirms or overrides (D32 proposal). S11 still
 adds whisper.cpp as a second engine.
 
 The default model, the VAD model and the default engine's runtime are built into the installer, so the demo
