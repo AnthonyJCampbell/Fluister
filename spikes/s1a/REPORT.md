@@ -10,13 +10,15 @@ that meets both latency limits, and it also has the second-lowest WER of all. **
 ## 0. How the bench ran
 
 - **Machine:** the demo laptop (i7-10510U, 16 GB), plugged in, Best performance; no other agent running; at most
-  Firefox and the Claude app open. Background load per command is in `results/load.jsonl` (3–15 % CPU, 6.4–7.9 GB
-  free at the start and end of each command; top processes powershell (the measurement itself), claude, explorer).
+  Firefox and the Claude app open. `results/load.jsonl` holds 7 snapshots (10–30 s each) of background load: two quiet checks before the
+  first attempt, the start of the first attempt, and the start and end of the Parakeet command and of the turbo command
+  in the second attempt (3–15.5 % CPU, 6.4–7.9 GB free; top processes powershell (the measurement itself), claude,
+  explorer). The other commands (base, small, BLAS and CPU runs, `compare.mjs`) have no load snapshot.
 - **First attempt (17:51–18:41 UTC):** the whole bench as one command. Claude Code stopped it because the system ran
   critically low on memory, at the start of Parakeet on `en-30s`. Its rows for base, small and whisper-cli are kept;
   its partial Parakeet rows were deleted and Parakeet was run again in full. The cause was not found: Parakeet got
-  only pause-cut segments (D22), and its worker later measured 0.83–1.2 GB, flat across runs (no leak, no restart
-  needed). Most likely a system-wide peak with other sessions running at the time.
+  only pause-cut segments (D22), and its worker later measured 0.83–1.2 GB (it grew over the first clips, see
+  §0b, and did not keep growing in the samples taken). Most likely a system-wide peak with other sessions running at the time.
 - **Second attempt (18:55–21:24 UTC):** one candidate per command, `results.csv` committed after each. No kills.
 - **Windows Defender folder exclusions** for `Documents\Fluister` and `AppData\Local\Fluister-dev` were added by
   Anthony at about 19:25 UTC (20:25 local), during the second attempt. **Before:** all base/small rows, whisper-cli
@@ -104,14 +106,18 @@ measure.
   no gain beyond 4; turbo-q5 77.6/70.1/67.5 s: 10–13 % faster with more threads, irrelevant at those times.
   Parakeet t4/t6/t8 = 0.73/0.63/0.89 s: t6 about 0.1 s faster, t8 slower. Recommended 4 for both (the physical
   cores; leaves room for the app while recording).
-- **BLAS vs CPU:** BLAS is 1.3–2× faster for small and turbo, and about the same for base.
+- **BLAS vs CPU:** BLAS is 1.3–2× faster for small and turbo. For base it is 1.3–1.4× faster on the 5 s clips
+  (q5 2.3 vs 3.4 s, q8 2.3 vs 2.9 s; `results/compare.json`), but its WER on those clips was worse than CPU
+  (base-q5 15.4 vs 11.6, base-q8 15.4 vs 7.7 on `nl-5s` and `en-5s`; 2 clips, so noisy).
 - **whisper-server vs whisper-cli (important for S11):** whisper-cli, which loads the model on every run, was
   *faster* than the warm server on the 5 s clips: base 2.75 vs 3.36 s, small 9.4 vs 15.7 s, turbo-q5 38.9 vs 77.6 s.
   The server does something costly per request that the cli does not. Suspects: `verbose_json` turning on token
   and word timestamps, or different default decoding settings. S11 should find it before relying on the server;
   the server timings in the table are probably pessimistic for whisper, though not by enough to change the pick.
-- **Parakeet memory:** the warm worker grew from 0.83 to 1.2 GB with the longest segment and then stayed flat
-  over 70 calls; no restart was needed. A warm speech host should budget about 1.2 GB.
+- **Parakeet memory:** the warm worker's memory grew from 827 MB (first run, `nl-5s`) to 1003 MB on `en-30s`,
+  1179 MB on `nl-30s` and 1205 MB on `en-70s-pauses` (the longest), where it stayed (1192–1205 MB over the 10 runs);
+  `results/memory-per-run.jsonl` has 209 samples. It did not keep growing in those samples, but a long session was
+  not tested. A warm speech host should budget about 1.2 GB.
 - **Model load (warm start, not in release → text):** Parakeet 2.5–4.6 s; whisper-server 0.3–3.3 s depending on
   model and on whether the file was cached or scanned.
 

@@ -538,7 +538,7 @@ works offline.
   `ed5d745623472f97cfc2e6c2916ee248798fc5a8` and `csukuangfj/vad` (`silero_vad.onnx`) at
   `fba88cd2e921609e7675c3aaf51e0b9b295da4bc`; hashes pinned by `pin:models`.
 - Threads 4 (S1a: 6 was about 0.1 s faster on the 5 s clips, 8 slower; 4 leaves the other threads to the app).
-  Warm memory 0.83–1.2 GB, growing with the longest segment and then flat (S1a). Parakeet writes punctuation and capitals itself; the formatter still runs (it is idempotent).
+  Warm memory 0.83–1.2 GB, growing over the first clips to about 1.2 GB on the longest and not growing further in S1a's samples (a long session was not tested). Parakeet writes punctuation and capitals itself; the formatter still runs (it is idempotent).
   It reports no per-segment no-speech probabilities, so filter rule 1 (§4.5) does not apply to it.
 - If the speech host crashes, the dictation fails with `transcribe_failed`, the host restarts and the model reloads.
 - Self-test at start-up: load + 1 s of silence through VAD and Parakeet. Failure → `engine_failed`.
