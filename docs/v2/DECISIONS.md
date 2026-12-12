@@ -101,8 +101,9 @@ Agents append only for a TBD they own (AGENTS.md §5).
 - D32 (2026-12-12, S1a; proposal for Anthony to confirm): Parakeet TDT 0.6B v3 int8 stays the default engine and
   model, with 4 threads and live segmentation on. Why: in S1a's bench (`spikes/s1a/REPORT.md`) it had the lowest
   WER (3.1: English 1.4, Dutch 4.8) and met the latency limits only with live segmentation on (30 s clips: 1.6 s
-  after release, 2.4 s with it off). No whisper.cpp configuration met the 5 s limit with the full window (base
-  2.3–3.4 s, small 7.9–15.7 s, large-v3-turbo about 41 s); the best whisper WER was 5.5. For S11, whisper.cpp uses
+  after release, 2.4 s with it off). No whisper.cpp configuration met both limits: base on BLAS with quality fast and live
+  segmentation on passes the 5 s limit (1.35 s q8, 1.38 s q5) but not the 30 s limit (2.44 s, 2.54 s); small
+  (7.1 s or more) and large-v3-turbo (about 40 s) miss the 5 s limit. For S11, whisper.cpp uses
   the BLAS asset, 4 threads, no `-ac`, `verbose_json`, and a model path made safe by starting in the model's folder
   (8.3 names are off on the demo laptop). Measured with Windows Defender folder exclusions in place, which Anthony
   added during the run.

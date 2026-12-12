@@ -54,6 +54,8 @@ averages jfk, en-5s, en-30s and en-70s-pauses, Dutch averages nl-5s and nl-30s, 
 | whisper base-q8 CPU | accurate | on | 2343 | 2388 | 4062 | 2890 | 2.1 | 10.2 | 6.1 | 215 |
 | whisper base-q5 BLAS | accurate | on | 1689 | 1967 | 3763 | 2354 | 1.2 | 12.1 | 6.6 | 205 |
 | whisper base-q8 BLAS | accurate | on | 1575 | 1847 | 3485 | 2600 | 2.3 | 11.1 | 6.7 | 226 |
+| whisper base-q5 BLAS | fast | on | 1384 | – | 2538 | 2241 | 1.2 | 22.7 | 11.9 | 205 |
+| whisper base-q8 BLAS | fast | on | 1353 | – | 2440 | 2271 | 2.2 | 26.3 | 14.2 | 226 |
 
 **Why Parakeet's 30 s figure (1.6 s) depends on the recording (open point).** `nl-30s` (18.3-18.7 s long) is a
 single segment: the pause cut that ends it is decided 500 ms after the last word, and the recording holds about
@@ -75,8 +77,10 @@ pass (`results/mem-basesmall*`; its timings are not used).
 **The rule (SPEC §4.4.1), applied by `summarize.mjs`:**
 1. Latency limits (5 s median ≤ 1.5 s, 30 s median ≤ 2.0 s): **only Parakeet with live segmentation on passes**
    (on the recordings as made; with a prompt release the 30 s median would be about 2.0-2.4 s, see above).
-   Parakeet with live off misses the 30 s limit (2.4 s). No whisper configuration with the full window passes: the
-   fastest 5 s median is base-q8 BLAS at 1.6 s (live on, accurate), and its 30 s median is 3.5 s.
+   Parakeet with live off misses the 30 s limit (2.4 s). **No whisper configuration meets both limits.** Two pass
+   the 5 s limit, both base on BLAS, quality fast, live on (the last two rows of the table, which is cut after the
+   WER-sorted rows above): base-q8 1.35 s and base-q5 1.38 s. Both fail the 30 s limit (2.44 s and 2.54 s), and their
+   WER is 14.2 and 11.9. The fastest accurate configuration is base-q8 BLAS at 1.6 s (5 s) and 3.5 s (30 s).
 2. Lowest WER among the rest: Parakeet, 3.1. (large-v3-turbo has a lower WER, 1.5, but takes 40–80 s on a 5 s
    clip and is dropped at step 1.)
 3. Nothing else within 2 WER points passes step 1. **Pick: Parakeet, live segmentation on.**
