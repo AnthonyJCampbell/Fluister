@@ -1,55 +1,104 @@
-// Composition root (SPEC §3.4): createApp(deps) wires core, platform, engine and adapters.
-// S16a (walking skeleton): main.ts calls it in test mode with the fakes (test-hook.ts); the overlay is a stub that
-// records what it would show. S16 passes the real Windows platform, engines and recorder, and maps the machine to
-// the real overlay (S17), tray and lifecycle.
+// Composition root (SPEC §3.4): createApp(deps) wires core, platform, engine and adapters. main.ts calls it with the
+// real Windows Platform, the Parakeet speech host, the recorder and overlay windows and the file stores; in test mode
+// (test-hook.ts) with the fakes. Electron-free, so the unit tests run it on fakes.
+//
+// What S16 decides here: the machine → overlay mapping (S17's overlay model, §5.2), when the cues play (§5.6), the
+// tray status (§5.3, §5.1), notifications in accessibility mode (§5.6), Copy last dictation (§4.7), language and model
+// choice from the tray, engine reload on a model change, power events (§4.1, §4.2, §4.11), the VAD watch (§4.4.4, D29)
+// and the quit order (§4.11).
 import type { InstalledModel, SpeechEngine } from '@fluister/core/contracts/engine';
 import type { MessageCode } from '@fluister/core/contracts/errors';
 import type { Platform } from '@fluister/core/contracts/platform';
 import type { Clock, Recorder, Transcriber, Vad } from '@fluister/core/contracts/ports';
 import type { HistoryStore, SettingsStore } from '@fluister/core/contracts/stores';
-import type { Language } from '@fluister/core/contracts/types';
+import type { HistoryLimit } from '@fluister/core/contracts/history';
+import type { HotkeyId, Language, Result } from '@fluister/core/contracts/types';
 import { createDictationMachine, type DictationEffect, type DictationMachine } from '@fluister/core/dictation/index';
 import type { FlushableLogger } from '@fluister/core/log/index';
-import { DICTATION_TIMING } from '@fluister/core/settings/defaults';
+import { CANCEL_COMBO, DICTATION_TIMING } from '@fluister/core/settings/defaults';
 import { filterTranscript } from '@fluister/core/text/filter/index';
 import { format } from '@fluister/core/text/format/index';
 import { createTranscriber, type FilterInput, type FilterOutput } from '@fluister/core/transcribe/index';
+import type { OverlayRequest } from '../overlay/model';
+import { createVadWatch } from './lifecycle/vad-guard';
 
-/** What the overlay shows (S17 renders it; S16a only records it). */
-export type OverlayView =
-  | { kind: 'hidden' }
-  | { kind: 'recording'; language: Language; startedAt: number }
-  | { kind: 'writing'; progress: number | null }
-  | { kind: 'message'; code: MessageCode; params?: Record<string, string> };
-
-export interface OverlaySink {
-  show(view: OverlayView): void;
+/** The part of S17's overlay (overlay-window.ts) the app drives. Tests pass createOverlayModel behind it. */
+export interface OverlayPort {
+  /** The machine entered recording. Optional for harnesses that only record what is shown. */
+  begin?(): void;
+  /** `showMs` applies to messages; null keeps it until the next change. */
+  show(view: OverlayRequest, showMs?: number | null): void;
+  /** The machine is idle again. */
+  idle?(): void;
+  /** Waveform input while recording. */
+  level?(peakDbfs: number): void;
 }
 
+/** What the overlay shows (S17's IPC type); re-exported for the harnesses that record it. */
+export type { OverlayView } from '../shared/ipc/overlay';
+
+export type CueName = 'start' | 'stop' | 'done' | 'error';
+
+/** The tray icon and tooltip state (§5.1, §5.3). */
+export type AppStatus = 'idle' | 'recording' | 'writing' | 'error';
+
+export type PowerEvent = 'suspend' | 'resume' | 'lock-screen' | 'unlock-screen';
+
 export interface AppDeps {
-  platform: Platform;
+  platform: Platform & {
+    hotkeys: Platform['hotkeys'] & {
+      /** Result per registered shortcut (S12). Without it, the dictate shortcut is registered anew. */
+      reregisterAll?(): ReadonlyMap<HotkeyId, Result<void, string>>;
+    };
+  };
   engine: SpeechEngine;
   /** null when no VAD is available; the pipeline then runs without live cuts or silence shortening. */
   vad: Vad | null;
+  /** Set when the VAD failed its catalogue check or its self-test at start-up (§4.4.4): the self-test fails. */
+  vadProblem?: 'model_invalid' | 'engine_failed' | null;
   recorder: Recorder;
   clock: Clock;
   logger: FlushableLogger;
   settings: SettingsStore;
-  history: HistoryStore;
-  overlay: OverlaySink;
+  /**
+   * The history store, or a function that creates it with the configured limit once the settings are loaded. The real
+   * app passes a function: a file store loading with its default limit trims a longer history (§4.8).
+   */
+  history: HistoryStore | ((limit: HistoryLimit) => HistoryStore);
+  overlay: OverlayPort;
   /** The installed model for a catalogue id, or null if it is not installed. */
   findModel(id: string): Promise<InstalledModel | null>;
   /** Real-time factor from app/models/measured.json, or null if unknown. */
   measuredRtf(modelId: string): number | null;
   newId(): string;
-  /** Plays a sound cue (§5.6); S14 provides playCue, S16a records it. */
-  playCue?(cue: 'start' | 'stop'): void;
+  /** Plays a sound cue (§5.6) from the recorder window (S14's playCue). */
+  playCue?(cue: CueName): void;
+  /** Whether a screen reader or other assistive technology is on (`app.isAccessibilitySupportEnabled()`). */
+  accessibility?(): boolean;
+  /** Shows a Windows notification (§5.6). Called only in accessibility mode, for errors and the copied message. */
+  notify?(code: MessageCode, params?: Record<string, string>): void;
+  /** The tray status changed. */
+  onStatus?(status: AppStatus): void;
+  /** Whether the machine runs on battery (`powerMonitor.isOnBatteryPower()`), for the `power` log event. */
+  onBattery?(): boolean;
+  /** An error that needs a setting opens the matching page (§5.4); the Settings window is S18's. */
+  openSettings?(page: 'models' | 'general'): void;
 }
 
 export interface FluisterApp {
   machine: DictationMachine;
   transcriber: Transcriber;
-  /** Unregisters shortcuts, aborts any dictation, disposes the engine, flushes logs. */
+  status(): AppStatus;
+  /** Copies the last dictation (tray "Copy last dictation", §4.7). */
+  copyLast(): Promise<void>;
+  /** The `speech.language` setting. */
+  language(): Language;
+  setLanguage(language: Language): Promise<void>;
+  setModel(id: string): Promise<void>;
+  /** The id of the model the engine has loaded, or the selected one if none is installed. */
+  modelId(): string;
+  power(event: PowerEvent): void;
+  /** Aborts any dictation, unregisters shortcuts, disposes the engine, flushes logs (§4.11). */
   quit(): Promise<void>;
 }
 
@@ -63,38 +112,108 @@ export function pipelineFilter(input: FilterInput): FilterOutput {
   return { text, segmentsDropped };
 }
 
+/** Messages that end a dictation badly: error cue, error tray icon, notification in accessibility mode. */
+const ERROR_CODES: ReadonlySet<MessageCode> = new Set<MessageCode>([
+  'model_missing',
+  'mic_denied',
+  'mic_unavailable',
+  'mic_not_responding',
+  'mic_lost',
+  'no_speech',
+  'transcribe_timeout',
+  'transcribe_failed',
+  'engine_failed',
+  'copy_failed',
+  'hotkey_in_use',
+]);
+
+export const comboText = (combo: { mods: readonly string[]; key: string }): string =>
+  [...combo.mods, combo.key].join('+');
+
 /**
- * Start-up order of §4.11 that S16a covers: load settings → load history → load the engine and self-test →
- * register the dictate shortcut. (Single instance and the audio folder stay in main.ts / S16.)
+ * Start-up order of §4.11 from "load settings" on (single instance and the audio folder are main.ts's): settings →
+ * history → engine load and self-test → shortcuts. The tray and the Welcome window follow in main.ts.
  */
 export async function createApp(deps: AppDeps): Promise<FluisterApp> {
-  const { platform, engine, logger, clock } = deps;
+  const { platform, engine, logger, clock, overlay } = deps;
 
   const loaded = await deps.settings.load();
   logger.event('settings_loaded', { ...loaded });
-  await deps.history.load();
+  if (loaded.corrupt) overlay.show({ kind: 'message', code: 'settings_corrupt' }, DICTATION_TIMING.errorShowMs);
+  // The store gets the limit before it reads the file: loading with the default would trim a longer history.
+  let historyLimit = deps.settings.get().history.limit;
+  const history = typeof deps.history === 'function' ? deps.history(historyLimit) : deps.history;
+  await history.load();
+  if (typeof deps.history !== 'function') await history.setLimit(historyLimit);
 
-  const overlay = createOverlayDriver(deps.overlay, clock);
-  const modelId = deps.settings.get().speech.model;
-  const model = await deps.findModel(modelId);
-  if (model !== null) {
+  /** Assigned once the engine is loaded; messages shown before that have no dictation to look at. */
+  const current: { machine: DictationMachine | null } = { machine: null };
+
+  // ---- status (tray) ----
+  let status: AppStatus = 'idle';
+  let cancelErrorStatus: (() => void) | null = null;
+  function setStatus(next: AppStatus): void {
+    if (next !== 'error') {
+      cancelErrorStatus?.();
+      cancelErrorStatus = null;
+    }
+    if (next === status) return;
+    status = next;
+    deps.onStatus?.(next);
+  }
+
+  // ---- messages: overlay, cue, notification, tray ----
+  function message(
+    code: MessageCode,
+    showMs: number | null,
+    params?: Record<string, string>,
+    opts: { cue: boolean } = { cue: true },
+  ): void {
+    overlay.show(params === undefined ? { kind: 'message', code } : { kind: 'message', code, params }, showMs);
+    const isError = ERROR_CODES.has(code);
+    if (opts.cue && deps.settings.get().sounds) {
+      if (code === 'done' || code === 'copied') deps.playCue?.('done');
+      else if (isError) deps.playCue?.('error');
+    }
+    if ((isError || code === 'copied') && deps.accessibility?.() === true) deps.notify?.(code, params);
+    // Only when no dictation is under way: after mic_lost the machine is already writing, and that status stays.
+    if (isError && (current.machine?.state() ?? 'idle') === 'idle') {
+      setStatus('error');
+      cancelErrorStatus?.();
+      cancelErrorStatus = clock.setTimeout(() => {
+        cancelErrorStatus = null;
+        if (status === 'error') setStatus('idle');
+      }, showMs ?? DICTATION_TIMING.errorShowMs);
+    }
+  }
+
+  // ---- model and engine ----
+  let modelId = deps.settings.get().speech.model;
+  let model: InstalledModel | null = null;
+  async function loadModel(id: string, startUp: boolean): Promise<void> {
+    modelId = id;
+    model = await deps.findModel(id);
+    if (model === null) return; // not installed: the first dictation shows model_missing
     const load = await engine.load(model);
     const test = load.ok ? await engine.selfTest() : load;
+    const vadOk = deps.vadProblem === undefined || deps.vadProblem === null;
     logger.event('engine_selftest', {
-      ok: test.ok,
+      ok: test.ok && vadOk,
       cpuVariant: test.ok ? test.value.cpuVariant : null,
       ms: test.ok ? test.value.ms : null,
     });
     // §4.4.3/§4.4.4: a failure shows engine_failed. The model is installed, so it is never model_missing.
-    if (!test.ok) {
-      logger.error(test.error);
-      overlay.message({ kind: 'message', code: 'engine_failed' }, DICTATION_TIMING.errorShowMs);
-    }
+    if (!test.ok) logger.error(test.error);
+    if (!vadOk) logger.error(deps.vadProblem!);
+    if (!test.ok || !vadOk) message('engine_failed', DICTATION_TIMING.errorShowMs, undefined, { cue: !startUp });
   }
+  await loadModel(modelId, true);
 
-  const transcriber = createTranscriber({
+  // ---- pipeline, behind the VAD watch ----
+  const watch = createVadWatch(logger);
+  const pipeline = createTranscriber({
     engine,
-    vad: deps.settings.get().audio.vad ? deps.vad : null,
+    vad: deps.settings.get().audio.vad && deps.vad !== null ? watch.vad(deps.vad) : null,
     clock,
     logger,
     model: () => ({ id: modelId, rtf: deps.measuredRtf(modelId) }),
@@ -104,27 +223,36 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
       const t = deps.settings.get().text;
       return t.format ? format(text, t) : text;
     },
-    // Through the driver, so the writing progress that follows does not replace it for its display time.
     onLongForecast: (minutes) =>
-      overlay.message(
-        { kind: 'message', code: 'long_forecast', params: { minutes: String(minutes) } },
-        DICTATION_TIMING.errorShowMs,
-      ),
+      message('long_forecast', DICTATION_TIMING.errorShowMs, { minutes: String(minutes) }, { cue: false }),
     canForceLanguage: engine.id !== 'parakeet',
   });
+  const transcriber = watch.transcriber(pipeline);
 
-  const machine = createDictationMachine({
-    platform,
+  // ---- the machine ----
+  // §4.7, D25: the machine does not know the clipboard history setting, so its paste calls get it added here.
+  const clipboardHistory = (): boolean => deps.settings.get().paste.clipboardHistory;
+  const machinePlatform: Platform = {
+    ...platform,
+    paste: {
+      methods: () => platform.paste.methods(),
+      deliver: (text, options) => platform.paste.deliver(text, { ...options, clipboardHistory: clipboardHistory() }),
+      copy: (text) => platform.paste.copy(text, { clipboardHistory: clipboardHistory() }),
+    },
+  };
+  const running: DictationMachine = createDictationMachine({
+    platform: machinePlatform,
     recorder: deps.recorder,
     transcriber,
     clock,
     logger,
-    history: deps.history,
+    history,
     settings: () => deps.settings.get(),
     hasModel: () => model !== null,
     newId: deps.newId,
     emit: (effect) => onEffect(effect),
   });
+  current.machine = running;
 
   function onEffect(effect: DictationEffect): void {
     switch (effect.type) {
@@ -132,124 +260,123 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
         if (deps.settings.get().sounds) deps.playCue?.(effect.cue);
         return;
       case 'recording':
-        overlay.activity({ kind: 'recording', language: effect.language, startedAt: effect.startedAt });
+        overlay.show({
+          kind: 'recording',
+          elapsedMs: Math.max(0, clock.now() - effect.startedAt),
+          language: effect.language,
+        });
         return;
       case 'writing':
-        overlay.activity({ kind: 'writing', progress: effect.progress });
+        overlay.show({
+          kind: 'writing',
+          percent: effect.progress === null ? null : Math.round(Math.min(1, Math.max(0, effect.progress)) * 100),
+        });
         return;
       case 'message':
-        overlay.message(
-          effect.params === undefined
-            ? { kind: 'message', code: effect.code }
-            : { kind: 'message', code: effect.code, params: effect.params },
-          effect.showMs,
-        );
+        message(effect.code, effect.showMs, effect.params);
         return;
       case 'state':
-        // Back to idle with no message hides the pill; messages arrive after the state change.
-        if (effect.state === 'recording') overlay.newDictation();
-        if (effect.state === 'idle') overlay.idle();
+        if (effect.state === 'recording') {
+          overlay.begin?.();
+          setStatus('recording');
+        } else if (effect.state === 'idle') {
+          overlay.idle?.();
+          setStatus('idle');
+        } else {
+          setStatus('writing');
+        }
         return;
-      case 'openSettings': // Settings window: S18.
+      case 'openSettings':
+        deps.openSettings?.(effect.page);
+        return;
       case 'ignored': // debug level; the Logger has no debug events (§6).
         return;
     }
   }
 
-  const combo = deps.settings.get().shortcut.combo;
-  const registered = platform.hotkeys.register('dictate', combo, {
-    down: () => machine.dictateDown(),
-    up: () => machine.dictateUp(),
+  const stopLevels = deps.recorder.onLevel((db) => overlay.level?.(db));
+
+  // A model chosen in Settings or the tray: reload the engine (§4.4: warm from start-up until a model change).
+  const stopSettings = deps.settings.onChange((s) => {
+    if (s.speech.model !== modelId) void loadModel(s.speech.model, false);
+    // §4.8: switching the limit trims at once; 0 deletes the file.
+    if (s.history.limit !== historyLimit) {
+      historyLimit = s.history.limit;
+      void history.setLimit(historyLimit);
+    }
   });
-  const comboText = [...combo.mods, combo.key].join('+');
-  if (registered.ok) logger.event('hotkey_registered', { id: 'dictate', combo: comboText });
-  else {
-    logger.event('hotkey_failed', { id: 'dictate', combo: comboText, error: registered.error });
-    // §4.2: the app keeps running and says so. Opening Settings › General waits for the Settings window (S18).
-    overlay.message(
-      { kind: 'message', code: 'hotkey_in_use', params: { shortcut: comboText } },
-      DICTATION_TIMING.errorShowMs,
-    );
+
+  // ---- shortcuts ----
+  function registerDictate(): void {
+    const combo = deps.settings.get().shortcut.combo;
+    const registered = platform.hotkeys.register('dictate', combo, {
+      down: () => running.dictateDown(),
+      up: () => running.dictateUp(),
+    });
+    const text = comboText(combo);
+    if (registered.ok) logger.event('hotkey_registered', { id: 'dictate', combo: text });
+    else hotkeyFailed('dictate', registered.error);
   }
+  function hotkeyFailed(id: HotkeyId, error: string): void {
+    const text = id === 'cancel' ? comboText(CANCEL_COMBO) : comboText(deps.settings.get().shortcut.combo);
+    logger.event('hotkey_failed', { id, combo: text, error });
+    if (id !== 'dictate') return;
+    // §4.2: the app keeps running, says so and opens Settings › General (once the Settings window exists, S18).
+    message('hotkey_in_use', DICTATION_TIMING.errorShowMs, { shortcut: text }, { cue: false });
+    deps.openSettings?.('general');
+  }
+  registerDictate();
+
+  let quitting: Promise<void> | null = null;
 
   return {
-    machine,
+    machine: running,
     transcriber,
-    async quit() {
-      if (machine.state() === 'recording' || machine.state() === 'transcribing') machine.escape();
-      platform.hotkeys.unregisterAll();
-      machine.dispose();
-      await engine.dispose();
-      await logger.flush();
+    status: () => status,
+    async copyLast() {
+      // Not during a dictation: the message would replace its recording view, and delivery owns the clipboard.
+      const text = running.lastDictation();
+      if (text === null || running.state() !== 'idle') return;
+      const r = await platform.paste.copy(text, { clipboardHistory: deps.settings.get().paste.clipboardHistory });
+      if (running.state() !== 'idle') return; // a dictation started while the clipboard was being written
+      if (r.ok) message('copied', DICTATION_TIMING.copiedShowMs, undefined, { cue: false });
+      else message('copy_failed', DICTATION_TIMING.errorShowMs);
     },
-  };
-}
-
-interface OverlayDriver {
-  /** A new dictation started: whatever message is still up gives way to its first view. */
-  newDictation(): void;
-  /**
-   * The base view while a dictation runs. A timed message of this dictation stays over it, except that releasing
-   * the key (the first writing view) shows at once.
-   */
-  activity(view: Extract<OverlayView, { kind: 'recording' | 'writing' }>): void;
-  /** Shows a message over the base view; with showMs null it stays until the next overlay change. */
-  message(view: OverlayView, showMs: number | null): void;
-  /** The machine went idle: there is no base view any more. */
-  idle(): void;
-}
-
-interface ShownMessage {
-  sticky: boolean;
-  /** Left over from an earlier dictation. */
-  stale: boolean;
-  cancelExpiry: () => void;
-}
-
-/** Keeps a base view (recording or writing) apart from a timed message, which gives way to the base again. */
-function createOverlayDriver(sink: OverlaySink, clock: Clock): OverlayDriver {
-  let base: OverlayView = { kind: 'hidden' };
-  let message: ShownMessage | null = null;
-  let shown: OverlayView = base;
-  function show(view: OverlayView): void {
-    shown = view;
-    sink.show(view);
-  }
-  function showBase(): void {
-    message?.cancelExpiry();
-    message = null;
-    // A hidden overlay is not hidden again.
-    if (base.kind !== 'hidden' || shown.kind !== 'hidden') show(base);
-  }
-  return {
-    newDictation() {
-      if (message !== null) message.stale = true;
+    language: () => deps.settings.get().speech.language,
+    async setLanguage(language) {
+      await deps.settings.update({ speech: { language } });
     },
-    activity(view) {
-      const released = view.kind === 'writing' && base.kind !== 'writing';
-      base = view;
-      if (message !== null && !message.sticky && !message.stale && !released) return;
-      showBase();
+    async setModel(id) {
+      await deps.settings.update({ speech: { model: id } });
     },
-    message(view, showMs) {
-      message?.cancelExpiry();
-      const next: ShownMessage = { sticky: showMs === null, stale: false, cancelExpiry: () => undefined };
-      message = next;
-      if (showMs !== null) {
-        next.cancelExpiry = clock.setTimeout(() => {
-          if (message === next) showBase();
-        }, showMs);
+    modelId: () => modelId,
+    power(event) {
+      logger.event('power', { event, onBattery: deps.onBattery?.() ?? null });
+      if (event === 'suspend') running.suspend();
+      else if (event === 'lock-screen') running.lock();
+      else if (event === 'resume') {
+        // §4.2: re-register every shortcut on resume. Esc stays the machine's own.
+        const again = platform.hotkeys.reregisterAll?.();
+        if (again === undefined) {
+          platform.hotkeys.unregister('dictate');
+          registerDictate();
+          return;
+        }
+        for (const [id, r] of again) if (!r.ok) hotkeyFailed(id, r.error);
       }
-      show(view);
     },
-    idle() {
-      base = { kind: 'hidden' };
-      const before = message;
-      if (before !== null && !before.sticky) return; // a timed message stays for its own time
-      // The machine sends a following message in the same turn; do not hide just before it.
-      queueMicrotask(() => {
-        if (message === before) showBase();
-      });
+    quit() {
+      quitting ??= (async () => {
+        if (running.state() === 'recording' || running.state() === 'transcribing') running.escape();
+        platform.hotkeys.unregisterAll();
+        stopLevels();
+        stopSettings();
+        running.dispose();
+        cancelErrorStatus?.();
+        await engine.dispose();
+        await logger.flush();
+      })();
+      return quitting;
     },
   };
 }
