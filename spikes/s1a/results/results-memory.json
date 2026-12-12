@@ -10,5 +10,9 @@
   "parakeet/int8/t8": {
     "peakMb": 862,
     "loadMs": 2712
+  },
+  "whisper-server/blas/large-v3-turbo-q5_0/t4": {
+    "peakMb": 843,
+    "loadMs": 1161
   }
 }
