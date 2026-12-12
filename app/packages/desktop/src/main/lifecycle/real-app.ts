@@ -2,6 +2,7 @@
 // (S14), the overlay window (S17), the Parakeet speech host (S24), the VAD in main behind its catalogue check (D29),
 // the file stores (S5) and the model store (S9). Main process only; main.ts calls startRealApp after ready.
 import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import type { InstalledModel } from '@fluister/core/contracts/engine';
 import type { MessageCode } from '@fluister/core/contracts/errors';
@@ -13,10 +14,13 @@ import { FileSettingsStore } from '@fluister/core/settings/store';
 import { messages } from '@fluister/core/strings/messages';
 import { ParakeetEngine } from '@fluister/engines/parakeet/engine';
 import type { SherpaVadModule } from '@fluister/engines/vad/index';
+import { packagedEngineDir, WhisperEngine } from '@fluister/engines/whisper/index';
 import { createWindowsPlatform } from '@fluister/platform/windows/index';
 import { electronClipboard, win32Keys } from '@fluister/platform/windows/paste/system';
 import { app, globalShortcut, Notification, powerMonitor, safeStorage, systemPreferences } from 'electron';
 import catalogJson from '../../../../../models/catalog.json';
+import enginePin from '../../../../../engine/binary.json';
+import { createAudioFolder } from '../adapters/audio-folder';
 import { systemClock } from '../adapters/clock';
 import { SafeStorageCrypto } from '../adapters/crypto';
 import { NodeFileStore } from '../adapters/fs';
@@ -28,7 +32,7 @@ import { createRecorder } from '../recorder-window';
 import { openExternal } from '../security';
 import { createSpeechHost, speechHostWorkerPath } from '../speech-host';
 import type { WindowContext } from '../windows';
-import type { FluisterPaths } from './paths';
+import { devCacheDir, type FluisterPaths } from './paths';
 import { openCheckedVad } from './vad-guard';
 
 /** onnxruntime threads for Parakeet: the physical cores of the demo laptop (S1d; S1a decides, §4.4.4). */
@@ -110,22 +114,34 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
   const host = createSpeechHost({ workerPath: speechHostWorkerPath(app.getAppPath()), logger });
   host.start();
   const rootOf = (m: InstalledModel): string | null => (m.builtIn ? paths.builtInModelsDir : paths.modelsDir);
+  const resolveFile = (model: InstalledModel, file: string): string | null => {
+    const root = rootOf(model);
+    if (root === null) return null;
+    const abs = path.join(root, file);
+    return existsSync(abs) ? abs : null;
+  };
   const engine = new ParakeetEngine(host, {
-    resolveFile(model, file) {
-      const root = rootOf(model);
-      if (root === null) return null;
-      const abs = path.join(root, file);
-      return existsSync(abs) ? abs : null;
-    },
+    resolveFile,
     // The self-test runs Parakeet alone: the VAD has its own check above and runs in main.
     vadModel: null,
     threads: PARAKEET_THREADS,
+  });
+
+  // whisper.cpp next to Parakeet (S11, #85): a warm whisper-server from the pinned release (§4.4.3, rule §2.6).
+  const whisper = new WhisperEngine({
+    mode: 'server',
+    engineDir: app.isPackaged
+      ? packagedEngineDir(process.resourcesPath)
+      : path.join(devCacheDir(process.env, homedir()), 'engine', enginePin.tag, enginePin.variant, enginePin.folder),
+    resolveFile,
+    audioFiles: createAudioFolder({ audioDir: paths.audioDir, newId: () => crypto.randomUUID() }),
   });
 
   let overlay: ReturnType<typeof createOverlay> | null = null;
   const fluister = await createApp({
     platform,
     engine,
+    engines: { whisper },
     vad: vad.ok ? vad.value : null,
     vadProblem: vad.ok ? null : vad.error,
     recorder: recorderWindow.recorder,
@@ -137,8 +153,7 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
     overlay: (overlay = createOverlay(ctx, { position: () => settings.get().overlay.position })),
     findModel: async (id) => {
       const entry = catalog.find((e) => e.id === id);
-      // Parakeet only until S11 registers the Whisper engine next to it (D27).
-      if (entry === undefined || entry.engine !== 'parakeet') return null;
+      if (entry === undefined) return null;
       return (await models.installed()).find((m) => m.id === id) ?? null;
     },
     measuredRtf: () => null, // app/models/measured.json is S1a's and does not exist yet
@@ -159,9 +174,7 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
     app: fluister,
     async installedModels() {
       const installed = await models.installed();
-      return installed
-        .filter((m) => m.engine === 'parakeet')
-        .map((m) => ({ id: m.id, name: catalog.find((e) => e.id === m.id)?.name ?? m.id }));
+      return installed.map((m) => ({ id: m.id, name: catalog.find((e) => e.id === m.id)?.name ?? m.id }));
     },
     closeMicrophone: () => recorderWindow.dispose(),
     async dispose() {
