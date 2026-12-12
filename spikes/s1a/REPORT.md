@@ -218,3 +218,9 @@ node compare.mjs                                 # -ac, threads, cli vs server
 | Parakeet threads (§4.4.4) | 4 | §0b |
 | §7 numbers | unchanged: the pick meets every target the bench covers | §0a |
 | `app/models/measured.json` | RTF per model (Parakeet 0.13; base 0.27–0.39; small 0.50–0.56; turbo 2.3) | `summarize.mjs` |
+
+The RTF in `measured.json` is the **lower median** (middle run; the lower of two when the count is even) of engine
+time / audio time, pooled over the runs on `en-30s` and `nl-30s`. The run counts are unequal because of the early
+drop (§0): for `base-q5_1` and `small-q8_0` there is one run per clip, so the value is the lower of the two, which is
+the `nl-30s` run (0.269 and 0.501; `en-30s` gave 0.677 and 1.329 for the same configurations). Treat those two
+values as one-run figures; `summarize.mjs` also keeps the build (CPU or BLAS) with the lower value.
