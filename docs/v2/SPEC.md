@@ -400,6 +400,9 @@ when the state is recording or transcribing; no transcript text ever reaches the
 - Levels: peak dBFS per frame, at most 30 per second, for the overlay waveform and the Microphone page meter.
 - Device choice: by stored id, then by stored label, then the system default with notice `mic_fallback`.
 - Maximum length 10 minutes (§4.1).
+- Lost microphone: the recorder emits `lost` when the active track ends, when a `devicechange` event removes the
+  active device, or when the active track has delivered exact digital zeros for about 1.5 s (S14b sets the value,
+  at most 2 s), whichever comes first (D31). Quiet audio that is not exactly zero never counts as lost.
 - Microphone permission: `systemPreferences.getMediaAccessStatus('microphone')`; denied → `mic_denied`,
   Settings › Microphone shows "Open privacy settings" (`ms-settings:privacy-microphone`).
 

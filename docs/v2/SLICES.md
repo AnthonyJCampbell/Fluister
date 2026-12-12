@@ -348,19 +348,24 @@ Sonnet for the rest; AUTOPILOT.md §5).
 - **Where:** local. **Needs:** S24, S30. **~2 h.** **Review:** full. Runs before S30b (both own
   `core/src/transcribe/**`).
 
-### S14b. Fast microphone start in the app (#72)
+### S14b. Fast microphone start in the app (#72), and a lost Bluetooth microphone (#69)
 - **Owns:** S14's files (`desktop/src/recorder/**`, `desktop/src/preload/recorder.ts`,
   `desktop/src/main/recorder-window.ts`, `desktop/src/main/ipc/recorder.ts`, `desktop/src/shared/ipc/recorder.ts`,
   `desktop/src/main/adapters/recorder.ts`), and `desktop/src/main/app.ts` for the recorder wiring only.
 - **Goal:** §4.3 and §7 in the real app. The S14 harness reaches the first frame in 43–133 ms, even after 5 minutes
   idle, but the app took about 1.25 s unless the previous dictation had ended a few seconds earlier (#72). Find
   where the app and the harness differ and fix it. Leads, unverified: the hidden recorder window is throttled in
-  the background, or the `AudioContext` does not stay running between dictations as §4.3 says.
+  the background, or the `AudioContext` does not stay running between dictations as §4.3 says. Also #69 (D31):
+  end the recording as `lost` on a `devicechange` that removes the active device, or after about 1.5 s of exact
+  digital zeros on the active track, whichever comes first.
 - **Done when:** an e2e test in the app's own wiring (fake device) shows the first frame within 400 ms after 30 s
   idle with the recorder window hidden, and the `AudioContext` stays `running` between dictations; the PR names
-  the cause.
+  the cause. Unit tests: a `devicechange` without the active device emits `lost` once, and one that keeps it
+  emits nothing; about 1.5 s of exact zeros emits `lost` once, and quiet audio that is not zero (dither at
+  −90 dBFS) never does.
 - **Manual:** S14b.md: `recording_first_frame` in the app after about 10 s, 60 s and 5 minutes idle; every value
-  ≤ 400 ms, median ≤ 200 ms.
+  ≤ 400 ms, median ≤ 200 ms; AirPods back in their case mid-recording ends it with "The microphone disconnected"
+  within about 2 s.
 - **Where:** local. **Needs:** S16. **~1.5 h.** **Review:** full.
 
 ### S10b. Visible keyboard focus in the UI kit (#71)
