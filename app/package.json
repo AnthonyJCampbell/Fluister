@@ -30,6 +30,7 @@
     "build": "node scripts/build.mjs",
     "build:dir": "node scripts/build-dir.mjs",
     "dist": "node scripts/dist.mjs",
+    "licences": "node scripts/licences.mjs",
     "pin:engine": "node scripts/pin-engine.mjs",
     "fetch:engine": "node scripts/fetch-engine.mjs",
     "pin:models": "node scripts/pin-models.mjs",

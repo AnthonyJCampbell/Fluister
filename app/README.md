@@ -41,6 +41,6 @@ folder yourself if you want them gone.
 
 `cd app && npm ci && npm run fetch:engine && npm run fetch:models && npm run dist` writes
 `packages/desktop/release/Fluister-Setup-<version>.exe`. Licence data for About > Licences comes from
-`scripts/licences.mjs` (`node scripts/licences.mjs` regenerates `build/installer/licences.json`).
+`scripts/licences.mjs` (`npm run licences` regenerates `build/installer/licences.json`).
 `npm run test:local` includes `e2e/installer/installer.local.test.ts`, which installs to a temp folder, starts, runs the
 self-tests and uninstalls; it skips when Fluister is already installed on the machine.
