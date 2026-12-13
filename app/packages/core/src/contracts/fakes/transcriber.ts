@@ -81,6 +81,7 @@ const ENGINE_ERRORS: readonly string[] = [
   'no_progress',
   'crashed',
   'cancelled',
+  'path_unsupported',
 ];
 
 function isError(x: string): x is 'no_speech' | EngineError {

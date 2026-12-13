@@ -35,6 +35,7 @@ export const ENGINE_ERROR_MESSAGE: Record<Exclude<EngineError, 'cancelled'>, Mes
   engine_missing: 'engine_failed',
   model_invalid: 'engine_failed',
   crashed: 'transcribe_failed',
+  path_unsupported: 'whisper_path_unsupported',
 };
 
 export function createDictationMachine(deps: DictationDeps): DictationMachine {
