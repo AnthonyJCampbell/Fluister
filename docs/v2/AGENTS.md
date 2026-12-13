@@ -89,6 +89,15 @@ Slices marked *local* need this laptop (shortcuts, paste, microphone, engine, pa
 At most 6 sessions at once, at most 3 of them doing heavy local work (builds, packaging, engines, the desktop
 app) on four cores. The S1a bench runs with every other local session paused, because its numbers decide the defaults.
 
+**Desktop tests on this laptop.** Anthony uses this machine while agents work, so:
+- Start Electron only from a test file or script run by Node or Playwright, never a bare `electron.exe` or an
+  inline launch. Every process you start has ended before you finish; stop by PID only what you started.
+- A test that sends input outside its own page (keystrokes, paste, clipboard) first checks that its own test
+  window is in the foreground, and stops if it is not. Never send input to a window you did not open.
+- No real microphone in automated tests: use the fake device.
+- One Electron e2e run at a time per session (`--workers=1` while other sessions are busy), and never two
+  `npm ci` at once on this machine.
+
 ## 10. Anthony: before the first run (tonight)
 
 1. Node.js LTS and GitHub CLI are installed and signed in (2026-12-08). Restart the Claude app once, so new

@@ -51,7 +51,10 @@ Each rule has a test (§8.4, §8.5). A pull request that weakens one is rejected
    outcome (success, empty, error, timeout, cancel). Audio touches the disk only if an engine mode needs a file
    (the whisper-cli fallback): then in the dictation's own folder (§3.6), deleted in a `finally`; on start-up
    that audio folder is emptied.
-   The microphone is open only while recording; all tracks stop within 500 ms of stop or cancel.
+   The microphone is open only while recording, and for the level meter while the Settings window's Microphone
+   page is shown and focused (§5.4): the meter stops when the page is left, the window is minimized or loses
+   focus, or a dictation starts, and never runs during one. All tracks stop within 500 ms of stop, cancel or the
+   meter stopping.
 4. **Network.** The only internet traffic at run time is a model download the user starts.
    The engine may listen on `127.0.0.1` (§4.4). No telemetry, update checks, crash upload, remote fonts
    or spellcheck dictionaries. In `packages/`, only `desktop/src/main/adapters/http.ts` and
@@ -167,7 +170,7 @@ interface TranscribeOptions {
 interface Pcm { samples: Int16Array; sampleRate: 16000 }        // mono
 interface Segment { text: string; noSpeechProb?: number; avgLogprob?: number }
 interface Transcript { language: string; languageProbability?: number; speechMs: number | null; segments: Segment[] }
-type EngineError = 'engine_missing' | 'model_invalid' | 'timeout' | 'no_progress' | 'crashed' | 'cancelled';
+type EngineError = 'engine_missing' | 'model_invalid' | 'path_unsupported' | 'timeout' | 'no_progress' | 'crashed' | 'cancelled';
 interface SpeechEngine {
   readonly id: 'whisper' | 'parakeet' | 'fake';
   load(model: InstalledModel): Promise<Result<void, EngineError>>;
@@ -339,7 +342,7 @@ before any `await`. Timers come from the injected `Clock`.
 | transcribing | Esc or suspend | | idle | abort engine; `cancelled` |
 | transcribing | text ready | non-empty after §4.5–4.6 | delivering | unregister Esc |
 | transcribing | text ready | empty | idle | `no_speech` |
-| transcribing | engine error | | idle | `transcribe_timeout` (timeout, no_progress); `engine_failed` (engine_missing, model_invalid); `transcribe_failed` (crashed) |
+| transcribing | engine error | | idle | `transcribe_timeout` (timeout, no_progress); `engine_failed` (engine_missing, model_invalid); `whisper_path_unsupported` (path_unsupported); `transcribe_failed` (crashed) |
 | delivering | deliver ok | | idle | overlay `done` 1.5 s; history add; keep as last dictation |
 | delivering | deliver error | copy ok | idle | overlay `copied` 6 s; history add; keep as last dictation |
 | delivering | deliver error | copy fails | idle | `copy_failed`; history add; keep as last dictation |
@@ -430,9 +433,15 @@ and key-release → text time for the 5 s and 30 s clips, with live segmentation
 **Rule:** drop candidates that miss the latency limits (5 s clip: median ≤ 1.5 s, goal ≤ 1.0 s; 30 s clip:
 median ≤ 2.0 s); of the rest, pick the lowest WER; if two are within 2 WER points (smaller differences are
 noise with this few clips), pick the faster. S1a's table goes to Anthony, who confirms or overrides.
-Default engine and model: TBD(S1a). Until the bench has run, the default is Parakeet
-(`parakeet-tdt-0.6b-v3-int8`), provisionally (D27): the first working app has Parakeet only, and S11 adds
-whisper.cpp afterwards.
+Default engine and model: **Parakeet TDT 0.6B v3 int8** (`parakeet-tdt-0.6b-v3-int8`), 4 threads, live
+segmentation on, measured by S1a on 2026-12-12 (`spikes/s1a/REPORT.md`): WER 3.1 (English 1.4, Dutch 4.8),
+the lowest among the configurations that meet the limits (large-v3-turbo has 1.5 but takes about 40 s on a 5 s
+clip); release → text 0.7–0.8 s on the 5 s clips with live segmentation off, 1.6 s on the 30 s clips and 0.5 s on
+the 70 s clip with it on (2.4 s on the 30 s clips with it off). No whisper.cpp configuration met both limits: base on BLAS, quality fast, live on, passes the
+5 s limit (1.35 s q8, 1.38 s q5) but not the 30 s limit (2.44 s, 2.54 s), and small and large-v3-turbo miss the 5 s
+limit (small 7.1 s or more, turbo about 40 s); apart from turbo the lowest whisper WER was 5.5 (small q8, accurate).
+This agrees with D27; Anthony confirms or overrides (D32 proposal). S11 still
+adds whisper.cpp as a second engine.
 
 The default model, the VAD model and the default engine's runtime are built into the installer, so the demo
 works offline.
@@ -449,11 +458,15 @@ works offline.
    at a −40 dBFS peak (S1d), and built-in microphones speak at −30 to −45 dBFS (#68). Only the VAD's input is
    normalised: the engine, the pre-checks (step 4) and the raw-level cut (step 3) use the original audio.
 3. **Segmentation, always.** Every recording reaches the engine in segments, never in one piece: each time a pause
-   of at least 500 ms follows at least 3 s of speech (both TBD(S1a)), the speech since the last cut becomes a
+   of at least 500 ms follows at least 3 s of speech (both kept by S1a; other values were not measured), the speech since the last cut becomes a
    segment. A segment never exceeds 28 s: with no pause by then, cut at the quietest 100 ms of its last 3 s.
    Why: S1d found Parakeet silently dropping a whole sentence from a 47 s recording decoded in one piece
    (WER 0.196), while the same audio in pause-separated segments came out at WER 0.01 (D22).
-   **Live segmentation** (setting `speech.liveSegments`, default TBD(S1a)) only decides *when* segments go to the
+   **Live segmentation** (setting `speech.liveSegments`, default on: S1a measured Parakeet at 1.6 s after release
+   on the 30 s clips with it on and 2.4 s with it off, above the 2.0 s limit; the 1.6 s holds only because that
+   recording ends in about 1.3 s of silence, since the last cut is decided 500 ms after the last word: released
+   within about 0.9 s of the last word, a single long segment takes about 2.0–2.4 s, so the limit is open for
+   Anthony) only decides *when* segments go to the
    engine: on, each is queued as soon as it is cut, and the engine works through the queue one segment at a time
    while recording continues, so at key release only the tail is left and long dictations finish almost as fast
    as short ones; off, the same segments are made at release and then transcribed in order. Both give the same
@@ -464,7 +477,9 @@ works offline.
    engine not run.
 5. **Join:** segment transcripts in order, one space apart, then the filter (§4.5) and the formatter (§4.6).
 6. **Auto language:** if the engine detects a language other than en or nl, that segment is run again, forced to
-   whichever of en/nl scored higher if the engine reports probabilities (TBD(S1a)), otherwise to
+   whichever of en/nl scored higher if the engine reports probabilities (whisper-server does: `verbose_json`
+   `language_probabilities`, keyed by code such as `nl`, while its `language` field is a full name such as
+   `dutch`; S1a), otherwise to
    `speech.autoFallback`. Engines that cannot force a language skip this and report
    what they detected (Parakeet can neither be forced nor reports a language: S1d).
 7. **Timeouts:** per segment 30 s + 3 × RTF × segment seconds, with RTF from `app/models/measured.json` (written
@@ -476,7 +491,8 @@ works offline.
 #### 4.4.3 whisper.cpp (`engines/src/whisper`)
 
 - **Binary.** Windows builds are attached to `bNNNN` prereleases of `ggml-org/whisper.cpp`, not to version tags.
-  `app/engine/binary.json` pins tag, asset (CPU `whisper-bin-x64.zip` or BLAS `whisper-blas-bin-x64.zip`: TBD(S1a)),
+  `app/engine/binary.json` pins tag, asset (BLAS `whisper-blas-bin-x64.zip`: S1a measured small at 7.9 s against
+  10.4–15.7 s for the CPU asset on a 5 s clip; b5907 was the latest when measured),
   URL and SHA-256. `npm run pin:engine` downloads the chosen asset once and writes `binary.json` with the computed
   hash; `npm run fetch:engine` downloads it into the dev cache and verifies it; the build fails on a mismatch.
   The whole release folder ships unmodified as `<resources>/whisper/` (it loads its backend DLLs from its own
@@ -486,16 +502,31 @@ works offline.
   `GGML_*` variable removed from the environment, never `detached`. Audio is posted from memory as WAV bytes;
   cancel closes the request. If S1a finds the server unusable (no cancel, writes temporary files, or different
   output), fall back to a warm-less `whisper-cli` per segment with files in the dictation's audio folder (§3.6),
-  deleted in a `finally`. TBD(S1a).
-- **Arguments.** Always the language (`en`, `nl` or `auto`). Threads TBD(S1a) (expected 4, the physical cores).
+  deleted in a `finally`. S1a: the server is usable (no temporary files; `verbose_json` carries every field; a
+  closed request is abandoned at the next 30 s window rather than at once), so it stays. But whisper-cli measured
+  faster per 5 s clip even with its model load (base 2.75 s against 3.36 s, small 9.4 s against 15.7 s), so S11
+  finds the server's extra cost per request before it relies on the server.
+- **Arguments.** Always the language (`en`, `nl` or `auto`). Threads 4, the physical cores (S1a: 6 and 8 were no faster).
   Quality `fast` = `-bs 2 -bo 2` (default), `accurate` = `-bs 5 -bo 5`; S1a times both. `--suppress-nst`.
-  Timestamps on (so long audio advances by segment), stripped by the parser. `-ac` for short segments only if
-  S1a shows it keeps WER within 1 point: TBD(S1a). Output format: whichever S1a shows carries
-  `noSpeechProb`/`avgLogprob` and survives non-ASCII text.
+  Timestamps on (so long audio advances by segment), stripped by the parser. No `-ac` by default: S1a found that it
+  does not keep WER within 1 point for base (rose by 3.8 to 54 points on the 5 s clips) and large-v3-turbo (0 to
+  16.6). For small it did not raise WER (11.6 to 7.7) and, with live segmentation on, met the 5 s limit
+  (0.70–1.70 s), but it was only measured on 5 s clips and small without it fails the 30 s limit; S11 decides
+  whether small gets `-ac`. Output format: whisper-server `response_format=verbose_json`, the only output with
+  `no_speech_prob`/`avg_logprob` and language probabilities; UTF-8 intact (S1a). whisper-cli's JSON also echoes
+  the model path, so it is never logged.
 - **Non-ASCII paths** (the model path; audio files in cli mode): whisper reads arguments in the system code page,
-  and `%LOCALAPPDATA%` contains the user name. Method TBD(S1a) (expected: 8.3 short paths), tested with a folder
-  named `Zoë ünï`.
-- **Self-test at start-up:** version plus 1 s of silence; log the CPU variant loaded. Failure → `engine_failed`.
+  and `%LOCALAPPDATA%` contains the user name, so a non-ASCII model path makes whisper-cli and whisper-server crash
+  (exit `0xC0000409`; S1a, tested with a folder named `Zoë ünï`). 8.3 short names are not always present (they are
+  off on the demo laptop). Starting from the model's folder avoids the crash, but ggml then loads `ggml-cpu-*.dll`
+  from that user-writable folder (shown in #84's review), which breaks rule 6, so it is not used: `cwd` is always
+  the engine folder (**Process**). Instead, the Whisper engine's `load()` refuses a model whose absolute path has any
+  character outside printable ASCII, without starting whisper.cpp, and returns `path_unsupported`; the log records
+  the event code only, never the path. The Models page shows Whisper models as unavailable on such a PC, with the
+  same message (`whisper_path_unsupported`) and no Download button (S20). A known limit, listed in `app/README.md`
+  (S21); Parakeet is not affected. Improvement: #91 (D33). Non-ASCII audio paths work in whisper-cli as they are.
+- **Self-test at start-up:** version plus 1 s of silence; log the CPU variant loaded. Failure → `engine_failed`;
+  `path_unsupported` → `whisper_path_unsupported`.
 
 #### 4.4.4 Parakeet and VAD (`engines/src/parakeet`, `engines/src/vad`)
 
@@ -514,7 +545,8 @@ works offline.
   Sources on Hugging Face: `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` at
   `ed5d745623472f97cfc2e6c2916ee248798fc5a8` and `csukuangfj/vad` (`silero_vad.onnx`) at
   `fba88cd2e921609e7675c3aaf51e0b9b295da4bc`; hashes pinned by `pin:models`.
-- Threads TBD(S1a). Parakeet writes punctuation and capitals itself; the formatter still runs (it is idempotent).
+- Threads 4 (S1a: 6 was about 0.1 s faster on the 5 s clips, 8 slower; 4 leaves the other threads to the app).
+  Warm memory 0.83–1.2 GB, growing over the first clips to about 1.2 GB on the longest and not growing further in S1a's samples (a long session was not tested). Parakeet writes punctuation and capitals itself; the formatter still runs (it is idempotent).
   It reports no per-segment no-speech probabilities, so filter rule 1 (§4.5) does not apply to it.
 - If the speech host crashes, the dictation fails with `transcribe_failed`, the host restarts and the model reloads.
 - Self-test at start-up: load + 1 s of silence through VAD and Parakeet. Failure → `engine_failed`.
@@ -616,9 +648,9 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 | `audio.vad` | true | silence filtering; live segmentation needs it; off, segments are cut only by the 28 s rule (§4.4.2) |
 | `speech.language` | `en` | en, nl, auto |
 | `speech.autoFallback` | `en` | en, nl |
-| `speech.model` | TBD(S1a); `parakeet-tdt-0.6b-v3-int8` until then (D27) | catalogue id |
+| `speech.model` | `parakeet-tdt-0.6b-v3-int8` (S1a; D27) | catalogue id |
 | `speech.quality` | `fast` | fast, accurate (whisper only) |
-| `speech.liveSegments` | TBD(S1a), expected true | transcribe while speaking (§4.4.2); off still segments, at release |
+| `speech.liveSegments` | true (S1a) | transcribe while speaking (§4.4.2); off still segments, at release |
 | `text.format`, `text.spokenCommands`, `text.trailingSpace` | true | |
 | `text.spokenPunctuation` | false | |
 | `paste.method` | `clipboard` | clipboard, shiftInsert, type, copyOnly |
@@ -729,6 +761,7 @@ Core emits codes; desktop renders the text.
 | `transcribe_timeout` | That took too long. The recording was deleted – try again or pick a faster model. |
 | `transcribe_failed` | Couldn't write that down. The recording was deleted. |
 | `engine_failed` | The speech engine didn't start. The log folder has details. |
+| `whisper_path_unsupported` | Whisper can't run on this PC: the Windows user folder has letters like é or ü. Use a Parakeet model instead. |
 | `done` | Done |
 | `copied` | Copied – press Ctrl+V to paste |
 | `hotkey_in_use` | {shortcut} is used by another app. Pick another shortcut. |

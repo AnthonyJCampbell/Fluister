@@ -1,0 +1,42 @@
+{
+  "parakeet/int8/t4": {
+    "peakMb": 1205,
+    "loadMs": 4633
+  },
+  "parakeet/int8/t6": {
+    "peakMb": 865,
+    "loadMs": 2537
+  },
+  "parakeet/int8/t8": {
+    "peakMb": 862,
+    "loadMs": 2712
+  },
+  "whisper-server/blas/large-v3-turbo-q5_0/t4": {
+    "peakMb": 843,
+    "loadMs": 1161
+  },
+  "whisper-server/blas/large-v3-turbo-q8_0/t4": {
+    "peakMb": 1130,
+    "loadMs": 3336
+  },
+  "whisper-server/cpu/large-v3-turbo-q5_0/t4": {
+    "peakMb": 811,
+    "loadMs": 937
+  },
+  "whisper-server/cpu/large-v3-turbo-q8_0/t4": {
+    "peakMb": 1096,
+    "loadMs": 1724
+  },
+  "whisper-server/cpu/large-v3-turbo-q5_0/t6": {
+    "peakMb": 787,
+    "loadMs": 941
+  },
+  "whisper-server/cpu/large-v3-turbo-q5_0/t8": {
+    "peakMb": 787,
+    "loadMs": 1124
+  },
+  "whisper-cli/cpu/large-v3-turbo-q5_0/t4": {
+    "peakMb": null,
+    "loadMs": 0
+  }
+}

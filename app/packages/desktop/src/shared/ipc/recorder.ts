@@ -77,6 +77,8 @@ export const recorderChannels = {
     'recorder:micClosed',
     z.strictObject({ dictationId, tracksEnded: z.boolean(), ms: z.number().nonnegative() }),
   ),
+  /** S14b: the AudioContext's state, at ready and on every change (§4.3: it stays `running` between dictations). */
+  audioState: send('recorder:audioState', z.strictObject({ state: z.enum(['running', 'suspended', 'closed']) })),
   /** S14: a cue started playing (or could not: `played` false). */
   cuePlayed: send('recorder:cuePlayed', z.strictObject({ name: cueName, played: z.boolean() })),
   devices: send(

@@ -1,0 +1,18 @@
+{
+  "comment": "S1a's fixture list. Texts are SPEC §8.3a. Private files live in FLUISTER_PRIVATE_FIXTURES (default Documents/fluister-fixtures). If app/fixtures/audio/manifest.json exists (S2), bench.mjs uses that instead.",
+  "clips": [
+    { "id": "jfk", "file": "jfk.wav", "public": true, "language": "en",
+      "text": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country." },
+    { "id": "en-5s", "file": "en-5s.wav", "private": true, "language": "en",
+      "text": "Please send the quarterly report to Maria before Friday, thanks." },
+    { "id": "nl-5s", "file": "nl-5s.wav", "private": true, "language": "nl",
+      "text": "Ik heb één idee voor het café, en twee ideeën voor de demo." },
+    { "id": "en-30s", "file": "en-30s.wav", "private": true, "language": "en",
+      "text": "This morning I took the half past eight train. It was delayed, so I had a coffee on the platform and read my email. After that I walked to the office. It was raining a little, but that didn't matter. At ten I had a meeting about the planning for next week." },
+    { "id": "nl-30s", "file": "nl-30s.wav", "private": true, "language": "nl",
+      "text": "Vanochtend heb ik de trein van half negen genomen. Hij was vertraagd, dus ik heb op het perron een kop koffie gedronken en mijn e-mail gelezen. Daarna ben ik naar kantoor gelopen. Het regende een beetje, maar dat maakte niet uit. Om tien uur had ik een overleg over de planning voor volgende week." },
+    { "id": "en-70s-pauses", "file": "en-70s-pauses.wav", "private": true, "language": "en",
+      "text": "This morning I took the half past eight train. It was delayed, so I had a coffee on the platform and read my email. After that I walked to the office. It was raining a little, but that didn't matter. At ten I had a meeting about the planning for next week. The meeting ran long. We agreed to move the launch by one week and to test the new version with five customers first. In the afternoon I wrote the summary, sent it to the team, and booked a room for Thursday at two. Send me a message if anything changes." },
+    { "id": "silence-10s", "file": "silence-10s.wav", "private": true, "language": "en", "text": "" }
+  ]
+}
