@@ -388,6 +388,31 @@ Sonnet for the rest; AUTOPILOT.md §5).
 - **Where:** local. **Needs:** S30b (same `core/src/transcribe/**`); after S11 and before S25 in `app.ts`. **~3 h.**
   **Review:** full.
 
+### S33. Recovery recording (D35)
+- **Owns:** `core/src/recovery/**` (new), `desktop/src/main/adapters/recovery-store.ts` (new),
+  `core/src/contracts/ports.ts` (`RecoveryStore`) and its fake in `core/src/contracts/fakes/`,
+  `core/src/dictation/machine.ts`, `core/src/strings/messages.ts` and `core/src/strings/recovery.ts` with the
+  matching rows in `strings.test.ts` and `machine.table.test.ts`, `app/e2e/dictation/privacy.e2e.ts` (§8.5 as
+  amended: checks added, none removed), and, only to connect it: `desktop/src/main/app.ts`,
+  `desktop/src/main/lifecycle/real-app.ts` (the store, the start-up offer, the hourly expiry) and `main/tray/**`
+  (the Retry item).
+- **Goal:** §2 rule 3, §4.1, §4.11, §4.12, §5.3, §5.7 and §8.5 as amended by D35: the encrypted recovery
+  recording, retry from the tray, the offer after a crash, and the 24-hour expiry.
+- **Done when:** `recovery-store.test.ts` (real files, fake `safeStorage`): chunks round-trip; a file cut
+  mid-chunk reads back to the last whole chunk; a wrong key fails; the file never holds the known PCM pattern; a
+  write error gives `backup_failed` and the dictation goes on. `machine.table.test.ts`: deleted on deliver, Esc,
+  empty and Quit (a lock while recording: deleted after its copy); kept on engine error, timeout, cut short and
+  suspend; the retry row; at most one kept; the
+  24-hour expiry on a fake clock. A retry after a cut-short dictation sends only the missing segments to a fake
+  engine and delivers only their text. Start-up: a planted recording younger than 24 hours gives the offer, an
+  older one is deleted, Discard deletes, Transcribe copies. `privacy.e2e.ts` as in §8.5. Coverage stays ≥ 90/85.
+- **Manual:** S33.md: kill the engine during a transcription (`recording_kept`; Retry from the tray pastes the
+  text); kill the app while recording (the offer at the next start; Transcribe copies the text); afterwards the
+  audio folder is empty.
+- **Where:** local. **Needs:** the spec PR for D35 merged; S32 (cut short, segments; the same machine and pipeline
+  lines). In `app.ts`, `real-app.ts` and `main/tray/**`, one writer at a time, after S32 and S22. **~4 h.**
+  **Review:** full.
+
 ### S14b. Fast microphone start in the app (#72), and a lost Bluetooth microphone (#69)
 - **Owns:** S14's files (`desktop/src/recorder/**`, `desktop/src/preload/recorder.ts`,
   `desktop/src/main/recorder-window.ts`, `desktop/src/main/ipc/recorder.ts`, `desktop/src/shared/ipc/recorder.ts`,
@@ -449,7 +474,7 @@ Push as wide as the dependency graph and the laptop allow.
 | 3 | S30b, S12, S13, S14, then S17, S24 | local, three at a time; critical ones first |
 | 4 | S16 | the first working app, Parakeet only (D27) |
 | 4b | S30c, S14b, S10b, then S30b | follow-ups from the S16 demo check; S30c before S30b (same files); S10b before S18 |
-| 5 | S11, S15, S18, S22, S23, S25, S27, S32 | S11 after the S1a bench; S15 after S11; S22, S23, S25 wait for S18; S32 after S30b (same files) and before S25 in `app.ts` |
+| 5 | S11, S15, S18, S22, S23, S25, S27, S32, S33 | S11 after the S1a bench; S15 after S11; S22, S23, S25 wait for S18; S32 after S30b (same files) and before S25 in `app.ts`; S33 after S32 |
 | 6 | S19, S20, S21, S26, S28 | |
 
 **Critical path:** S2 → S3 → S9 → S24 → S16 ≈ 14 agent hours. The S1a bench gates S11 and the final default, not
