@@ -87,6 +87,9 @@ test('records the whole fixture: first frame, 100 ms frames, its length within Â
   expect(m.blocks).toBeGreaterThan(100);
   expect(m.matched).toBeGreaterThanOrEqual(0.95);
   expect(m.lengthError).toBeLessThanOrEqual(RATE / 10);
+  // Loss at either end does not show in lengthError: the first and last voiced blocks must be found.
+  expect(m.firstMatched).toBe(true);
+  expect(m.lastMatched).toBe(true);
 });
 
 test('nothing reaches the disk: no audio files and no recorded samples in any file', async () => {

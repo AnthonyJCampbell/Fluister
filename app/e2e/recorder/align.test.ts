@@ -92,4 +92,40 @@ describe('matchFixture (issue 101)', () => {
     raw.set(noise(RATE, 9, 4000), 3_000 + 4 * RATE);
     expect(matchFixture(raw, fixture, RATE).matched).toBeLessThan(0.95);
   });
+
+  it('a clean recording: the first and the last voiced block both match', () => {
+    const m = matchFixture(record([]), fixture, RATE);
+    expect(m.firstMatched).toBe(true);
+    expect(m.lastMatched).toBe(true);
+  });
+
+  it('the last 400 ms of the fixture missing: the last voiced block does not match', () => {
+    const cut = fixture.subarray(0, fixture.length - 0.4 * RATE);
+    const raw = concat([noise(3_000), cut, noise(RATE, 2)]);
+    const m = matchFixture(raw, fixture, RATE);
+    expect(m.lastMatched).toBe(false);
+    expect(m.firstMatched).toBe(true);
+  });
+
+  it('the first 400 ms of speech missing (lead-in of 8000 samples): the first voiced block does not match', () => {
+    let v = 0;
+    while (Math.abs(fixture[v]!) < 300) v++;
+    const raw = concat([noise(8_000), fixture.subarray(v + 0.4 * RATE), noise(RATE, 2)]);
+    const m = matchFixture(raw, fixture, RATE);
+    expect(m.firstMatched).toBe(false);
+    expect(m.lastMatched).toBe(true);
+  });
+
+  it('10 ms silences at the very start and end still match both ends', () => {
+    const m = matchFixture(
+      record([
+        [1_000, 160],
+        [fixture.length - 1_000, 160],
+      ]),
+      fixture,
+      RATE,
+    );
+    expect(m.firstMatched).toBe(true);
+    expect(m.lastMatched).toBe(true);
+  });
 });

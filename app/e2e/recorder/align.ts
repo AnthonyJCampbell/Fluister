@@ -71,37 +71,48 @@ const STEP = 2400;
  * buffers, seen under load: #101) or audio that went missing shows up as a step in the lag instead of spoiling the
  * comparison. `matched`: the share of voiced blocks that correlate above 0.9 where they were found. `lengthError`:
  * how far the fixture's length in the recording differs from the fixture, in samples (last voiced block's lag minus
- * the first one's), so inserted and lost audio both count against the length budget.
+ * the first one's), so inserted and lost audio both count against the length budget. The length only runs between the
+ * first and last blocks that matched, so audio lost at either end would not show in it: `firstMatched` and
+ * `lastMatched` say whether the fixture's first and last voiced blocks were found, and tests must assert both.
  */
 export function matchFixture(
   recording: Int16Array,
   fixture: Int16Array,
   rate = 16_000,
-): { matched: number; lengthError: number; blocks: number } {
+): { matched: number; lengthError: number; blocks: number; firstMatched: boolean; lastMatched: boolean } {
   const start = findOffset(recording, fixture, 3 * rate, rate);
   let lag = start;
   let first: number | null = null;
   let last = start;
   let blocks = 0;
   let good = 0;
+  let firstMatched = false;
+  let lastMatched = false;
   for (let k = 0; k + BLOCK <= fixture.length; k += BLOCK) {
     if (!voiced(fixture, k, BLOCK)) continue;
     blocks++;
     // Where the previous block was found, give or take a few samples; only if the block is not there, the wide search.
     let [best, bestLag] = search(recording, fixture, k, lag - 3, lag + 3, 1);
     if (best <= 0.95) {
-      const [wide, wideLag] = search(recording, fixture, k, lag - STEP, lag + STEP, 2);
+      const [, wideLag] = search(recording, fixture, k, lag - STEP, lag + STEP, 2);
       [best, bestLag] = search(recording, fixture, k, wideLag - 2, wideLag + 2, 1);
-      if (wide > best) [best, bestLag] = [wide, wideLag];
     }
-    if (best > 0.9) {
+    lastMatched = best > 0.9;
+    if (blocks === 1) firstMatched = lastMatched;
+    if (lastMatched) {
       good++;
       lag = bestLag;
       first ??= bestLag;
       last = bestLag;
     }
   }
-  return { matched: blocks === 0 ? 0 : good / blocks, lengthError: Math.abs(last - (first ?? last)), blocks };
+  return {
+    matched: blocks === 0 ? 0 : good / blocks,
+    lengthError: Math.abs(last - (first ?? last)),
+    blocks,
+    firstMatched,
+    lastMatched,
+  };
 }
 
 /** The best correlation of fixture block `k` in `recording` for lags from..to (every `step`), and its lag. */
