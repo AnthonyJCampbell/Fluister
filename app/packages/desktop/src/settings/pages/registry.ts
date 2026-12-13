@@ -5,7 +5,8 @@ import { AboutPage } from './about';
 import { GeneralPage } from './general';
 import { MicrophonePage } from './microphone';
 import { SpeechPage } from './speech';
-import { HistoryStub, ModelsStub } from './stub';
+import { ModelsPage } from './models/models-page';
+import { HistoryStub } from './stub';
 import { TextPage } from './text';
 import type { PageEntry } from './types';
 
@@ -14,7 +15,7 @@ export const pages: readonly PageEntry[] = [
   { id: 'speech', title: t.pages.speech, Component: SpeechPage, enabled: true },
   { id: 'microphone', title: t.pages.microphone, Component: MicrophonePage, enabled: true },
   { id: 'text', title: t.pages.text, Component: TextPage, enabled: true },
-  { id: 'models', title: t.pages.models, Component: ModelsStub, enabled: false },
+  { id: 'models', title: t.pages.models, Component: ModelsPage, enabled: true },
   { id: 'history', title: t.pages.history, Component: HistoryStub, enabled: false },
   { id: 'about', title: t.pages.about, Component: AboutPage, enabled: true },
 ];

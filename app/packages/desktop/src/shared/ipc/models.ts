@@ -14,6 +14,10 @@ export const modelView = z.strictObject({
   recommended: z.boolean(),
   /** "Slow on most laptops": measured RTF above 0.5. */
   slow: z.boolean(),
+  /** D33: the models folder path is not plain ASCII, so this Whisper model cannot run here. */
+  unavailable: z.boolean(),
+  /** Measured real-time factor (app/models/measured.json), when there is one. */
+  rtf: z.number().nonnegative().optional(),
   /** Hidden behind "Show all models". */
   large: z.boolean(),
 });
