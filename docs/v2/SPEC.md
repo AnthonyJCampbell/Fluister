@@ -47,10 +47,13 @@ Each rule has a test (§8.4, §8.5). A pull request that weakens one is rejected
    history of its own. Every clipboard write Fluister makes excludes itself from cloud clipboard. Whether a write
    of dictated text may appear in the local Windows clipboard history (Win+V) follows `paste.clipboardHistory`
    (default on); the write that restores the user's previous content never does (§4.7).
-3. **Audio.** Audio stays in memory: main keeps the frames of the current dictation only and drops them on every
-   outcome (success, empty, error, timeout, cancel). Audio touches the disk only if an engine mode needs a file
-   (the whisper-cli fallback): then in the dictation's own folder (§3.6), deleted in a `finally`; on start-up
-   that audio folder is emptied.
+3. **Audio.** Audio stays on this device. In memory, main keeps only the frames of the current dictation that it
+   still needs (§4.4.2 step 1). On disk, audio exists in two cases only, both in the dictation's own folder (§3.6):
+   the **recovery recording** (§4.12, D35), appended while recording to a file encrypted with a per-recording key
+   that `safeStorage` protects, never plain audio, deleted as soon as the dictation is delivered, cancelled or
+   found empty, and kept after an engine failure, a crash or a suspend for at most 24 hours so it can be
+   transcribed again; and a file an engine mode needs (the whisper-cli fallback), deleted in a `finally`. On
+   start-up the audio folder is emptied, except for a recovery recording younger than 24 hours.
    The microphone is open only while recording, and for the level meter while the Settings window's Microphone
    page is shown and focused (§5.4): the meter stops when the page is left, the window is minimized or loses
    focus, or a dictation starts, and never runs during one. All tracks stop within 500 ms of stop, cancel or the
@@ -198,8 +201,9 @@ interface Transcriber {
   begin(dictationId: string, options: { language: Language; quality: 'fast' | 'accurate'; live: boolean }): void;
   push(samples: Int16Array): void;
   finish(signal: AbortSignal, onProgress?: (fraction: number) => void):
-    Promise<Result<{ text: string; language: string }, 'no_speech' | EngineError>>;
+    Promise<Result<{ text: string; language: string; cutShort: EngineError | null }, 'no_speech' | EngineError>>;
   abort(): void;
+  lastSpeechAt(): number | null;   // Clock time of the last frame heard as speech; null before any (§4.1)
 }
 interface Clock { now(): number; setTimeout(fn: () => void, ms: number): () => void }
 interface FileStore {             // paths are relative to a root the adapter owns
@@ -213,6 +217,14 @@ interface FileStore {             // paths are relative to a root the adapter ow
 }                                  // writes reject with FileError { code: 'disk_full' | 'io' }
 interface Hasher { sha256(): { update(chunk: Uint8Array): void; digest(): string /* lowercase hex */ } }
 interface Crypto { available(): Promise<boolean>; encrypt(s: string): Promise<Uint8Array>; decrypt(b: Uint8Array): Promise<string> }
+interface RecoveryStore {          // §4.12: the encrypted recovery recording; at most one is kept
+  start(dictationId: string): Promise<boolean>;    // false = no recording this time (no encryption, or a disk error)
+  append(samples: Int16Array): void;               // buffered; sealed and written about once a second; never throws
+  keep(): Promise<void>;                           // after a failure or suspend; deletes any older kept recording
+  discard(): Promise<void>;                        // delivered, cancelled or empty: deleted now
+  kept(): Promise<{ dictationId: string; startedAt: number; ms: number } | null>;
+  read(dictationId: string): AsyncIterable<Int16Array>;
+}
 interface Http { get(url: string, opts: { signal: AbortSignal; onBytes(n: number, total: number | null): void }):
   Promise<Result<AsyncIterable<Uint8Array>, 'network' | 'http_status' | 'redirect_not_https'>> }
 interface Logger { event(name: LogEvent, fields?: Record<string, LogValue>): void; error(code: ErrorCode, err?: unknown): void }
@@ -287,7 +299,7 @@ There is no dev server and nothing is loaded with `file://`.
 | models (downloaded) | `%LOCALAPPDATA%\Fluister\models\` |
 | models (built-in) | `<resources>/models/` (read-only, cannot be deleted) |
 | engine | `<resources>/whisper/` (whole release folder, unmodified) |
-| audio (only if an engine needs a file) | `%LOCALAPPDATA%\Fluister\audio\<dictationId>\` |
+| audio (the recovery recording, §4.12; files an engine needs) | `%LOCALAPPDATA%\Fluister\audio\<dictationId>\` |
 | logs | `app.getPath('logs')` |
 
 v2 never reads or writes v1 files (on macOS v1's folder collides with userData, hence `v2/`).
@@ -331,18 +343,20 @@ before any `await`. Timers come from the injected `Clock`.
 | recording | dictate down (toggle) | < 250 ms since start | recording | ignore (key bounce) |
 | recording | dictate down (toggle) | otherwise | transcribing | stop |
 | recording | dictate up (toggle), dictate down (hold) | | recording | ignore |
-| recording | 9:30 elapsed | | recording | overlay `cap_warning` |
-| recording | 10:00 elapsed | | transcribing | stop; ignore the next dictate up |
+| recording | silence stop (nothing heard as speech for 3 min) | | transcribing | stop; notice `silence_stop`; ignore the next dictate up |
 | recording | Esc | | idle | `recorder.cancel`; message `cancelled` |
 | recording | mic lost | ≥ tap threshold recorded | transcribing | stop; notice `mic_lost` |
 | recording | mic lost | less recorded | idle | `recorder.cancel`; `mic_lost` |
-| recording | suspend or lock | | idle | `recorder.cancel` |
+| recording | suspend | | idle | stop the recorder; recovery recording kept (§4.12) |
+| recording | lock | | transcribing | stop; deliver this dictation with `copyOnly` (D34); ignore the next dictate up |
 | transcribing | dictate down | | transcribing | overlay `busy` (no cue) |
 | transcribing | stop returned `no_audio`, or pre-check found silence | | idle | `no_speech` (engine not started) |
-| transcribing | Esc or suspend | | idle | abort engine; `cancelled` |
-| transcribing | text ready | non-empty after §4.5–4.6 | delivering | unregister Esc |
+| transcribing | Esc | | idle | abort engine; `cancelled`; recovery recording deleted |
+| transcribing | suspend | | idle | abort engine; recovery recording kept (§4.12) |
+| transcribing | text ready | non-empty after §4.5–4.6 | delivering | unregister Esc; if `cutShort`, notice `transcribe_partial` after the delivery message |
 | transcribing | text ready | empty | idle | `no_speech` |
-| transcribing | engine error | | idle | `transcribe_timeout` (timeout, no_progress); `engine_failed` (engine_missing, model_invalid); `whisper_path_unsupported` (path_unsupported); `transcribe_failed` (crashed) |
+| transcribing | engine error | | idle | `transcribe_timeout` (timeout, no_progress); `engine_failed` (engine_missing, model_invalid); `whisper_path_unsupported` (path_unsupported); `transcribe_failed` (crashed); recovery recording kept, then `recording_kept` |
+| idle | retry (tray) | a recovery recording is kept | transcribing | new dictationId; transcribe the kept recording (§4.12); paste target = the original one if it still exists |
 | delivering | deliver ok | | idle | overlay `done` 1.5 s; history add; keep as last dictation |
 | delivering | deliver error | copy ok | idle | overlay `copied` 6 s; history add; keep as last dictation |
 | delivering | deliver error | copy fails | idle | `copy_failed`; history add; keep as last dictation |
@@ -355,7 +369,26 @@ engine may already be working on finished segments.
 "engine error" below are its results; Esc and suspend call `transcriber.abort()`.
 On a deliver error the machine itself calls `paste.copy` (both rows above). Leaving **transcribing** by any path
 discards the dictation's audio.
-Lock during transcribing does not cancel: delivery finds the session locked and copies instead.
+**Recovery recording** (§4.12): `recovery.start` runs with `recorder.start`, and every frame also goes to
+`recovery.append`. Every path back to idle deletes the recording, except the rows that say it is kept; a
+cut-short dictation keeps it too, and shows `recording_kept` after `transcribe_partial`.
+**No length limit** (D34). A dictation runs until the user stops it, the microphone is lost, or **silence stop**:
+every 5 s the machine reads `transcriber.lastSpeechAt()`, and once nothing has been heard as speech for 3 minutes
+(counted from the first frame if nothing has been heard yet), it stops as above, so what was said is transcribed
+and delivered as usual. Speech is what the VAD hears; with silence filtering off, a frame peaking at or above
+−50 dBFS.
+**Staying awake.** While recording, the app holds Electron's `powerSaveBlocker` in `prevent-display-sleep` mode,
+so Windows' idle timers neither sleep the laptop nor turn off and lock the screen mid-dictation; while
+transcribing and delivering it holds `prevent-app-suspension`. Both are released in idle. Closing the lid or
+choosing Sleep still suspends (rows above).
+**Cut short.** If a segment fails (`timeout`, `no_progress`, `crashed`) after earlier segments finished, `finish`
+returns the earlier segments' text with `cutShort` set to that error, and the rest of the audio is discarded;
+the text is delivered as usual, then `transcribe_partial` shows. If no segment finished, it is an engine error
+(table).
+**Screen lock.** A lock never cancels a dictation (D34). During recording it stops the recording as a dictate press
+would, and what was said is transcribed as usual; that dictation is then delivered with `copyOnly`, so the text goes
+to the clipboard and into history and is never pasted, even if the session is unlocked again by then. During
+transcribing, delivery finds the session locked and copies instead.
 Esc is registered only while recording or transcribing (it is taken from other apps for that time).
 
 **Everything else is ignored.** Any (state, event) pair not in the table, and any event that carries an older
@@ -363,8 +396,10 @@ dictationId (a `cancelled` result from the engine after Esc, a late `firstFrame`
 transcribing or delivering), is ignored and logged at debug level. Suspend during delivering does not interrupt it.
 
 **Invariants (fast-check, model-based):** at most one recording at a time; every path back to idle has
-discarded the dictation's audio; at most one `deliver` and one `copy` per dictation; Esc is registered exactly
-when the state is recording or transcribing; no transcript text ever reaches the Logger.
+discarded the dictation's audio from memory, and has deleted its recovery recording unless the row keeps it; at most one `deliver` and one `copy` per dictation; Esc is registered exactly
+when the state is recording or transcribing; a power blocker is held exactly when the state is not idle; a
+cut-short dictation delivers the segments before the first failure, in order, and nothing after it; no transcript
+text ever reaches the Logger.
 
 ### 4.2 Shortcut
 
@@ -394,7 +429,7 @@ when the state is recording or transcribing; no transcript text ever reaches the
   16000 with a 48 kHz microphone; should it ever not, the worklet resamples to 16 kHz itself);
   an AudioWorklet loaded from `app://` converts to 16-bit PCM.
 - The renderer posts PCM frames (16 kHz, mono, 16-bit) about every 100 ms to main, which passes them to the
-  transcriber (§4.4.2) and keeps them in memory for the current dictation only.
+  transcriber (§4.4.2), which keeps in memory only what it still needs for the current dictation (step 1).
 - Between dictations the `AudioContext` and its worklet stay running **without** a microphone stream, so that
   only opening the microphone remains at key-down (S1b measured 0.8 to 3.8 s to the first frame when the context
   is suspended and resumed, and 150 to 460 ms for `getUserMedia` alone). The tracks still stop after every
@@ -402,7 +437,8 @@ when the state is recording or transcribing; no transcript text ever reaches the
   open the microphone natively instead of through `getUserMedia` if that is what it takes (D23).
 - Levels: peak dBFS per frame, at most 30 per second, for the overlay waveform and the Microphone page meter.
 - Device choice: by stored id, then by stored label, then the system default with notice `mic_fallback`.
-- Maximum length 10 minutes (§4.1).
+- No maximum length (D34); a dictation in which nothing is heard as speech for 3 minutes stops by itself
+  (silence stop, §4.1).
 - Lost microphone: the recorder emits `lost` when the active track ends, when a `devicechange` event removes the
   active device, or when the active track has delivered exact digital zeros for about 1.5 s (S14b sets the value,
   at most 2 s), whichever comes first (D31). Quiet audio that is not exactly zero never counts as lost.
@@ -449,6 +485,12 @@ works offline.
 #### 4.4.2 Pipeline (`core/src/transcribe`, the same for every engine)
 
 1. **Audio stays in memory** (rule §2.3): the recorder streams 16 kHz mono 16-bit frames to main (§4.3).
+   **Memory stays flat however long the dictation** (D34), as long as the engine keeps up (§7): with live
+   segmentation, a segment's audio is released once its transcript is final (after any language re-run, step 6),
+   and audio the segmenter has moved past without a segment is released too, so only the open segment and the
+   queue are held. The pre-checks (step 4) and the raw-level cut use running totals (peak, sum of squares, speech
+   ms), not the stored audio. With live segmentation off, the audio waits in memory until release (about 115 MB
+   per hour of recording): the cost of that setting.
 2. **Voice activity detection** runs on the frames as they arrive: Silero VAD through sherpa-onnx, in the main
    process (D29: the `VadStream` contract is synchronous, so it cannot sit behind a process boundary), shared by both
    engines. Speech regions are padded by 200 ms on each side.
@@ -665,11 +707,48 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 
 ### 4.11 App lifecycle
 
-- Start: single-instance lock → empty the audio folder → load settings → engine self-test → register
-  shortcuts → tray → Welcome window if `firstRunDone` is false.
+- Start: single-instance lock → empty the audio folder, except a recovery recording younger than 24 hours
+  (§4.12) → load settings → engine self-test → register shortcuts → tray → offer a kept recovery recording
+  (§4.12) → Welcome window if `firstRunDone` is false.
 - Closing a window hides it; the first time, the `still_running` notification shows (remembered in `closeHintShown`).
-- Quit (tray): abort any dictation, delete its audio, unregister shortcuts, kill the engine, flush logs.
-- Suspend/lock and resume: §4.1, §4.2. On resume the engine server (if used) is health-checked.
+- Quit (tray): abort any dictation, delete its audio and its recovery recording (one kept from an earlier
+  failure stays), unregister shortcuts, kill the engine, flush logs.
+- Suspend/lock and resume: §4.1, §4.2. On resume the engine server (if used) is health-checked, and a recovery
+  recording that a suspend kept is offered (§4.12).
+
+### 4.12 Recovery recording (`core/src/recovery`, D35)
+
+**So that a failure never costs a dictation**, its audio is also kept on disk, encrypted, until the dictation is
+delivered.
+
+- **While recording**, main appends the frames to `recording.bin` in the dictation's audio folder (§3.6), about
+  once a second. A random AES-256-GCM key per recording is stored in the file's header, wrapped by `safeStorage`
+  (DPAPI, as history, §4.8); each chunk is sealed with its own nonce, so a crash loses at most the last second.
+  Never plain PCM, never `.wav`.
+- **Deleted at once** when the dictation is delivered (pasted, copied, or `copy_failed`: the text is then in
+  history), cancelled (Esc, Quit), or found empty (`no_speech`). A lock is not a cancel (D34): its dictation is
+  delivered by copy, and the recording is deleted then.
+- **Kept** after an engine error or timeout, after a cut-short dictation (§4.1), and when a suspend ends the
+  recording or the transcription. After an error, a timeout or a cut short, `recording_kept` shows after the
+  message.
+- **Retry:** the tray item "Retry last recording" (§5.3), enabled in idle while a recording is kept, transcribes
+  it with the current model and delivers as usual: to the original paste target if it still exists, otherwise
+  by copying. Segments whose text is still in memory (from a failed or cut-short dictation in this run) are not
+  transcribed again: the recording is segmented again (same audio, same segments, §4.4.2) and only the rest go
+  to the engine, so after a cut-short dictation the retry delivers only the missing end. A failed retry keeps
+  the recording.
+- **After a crash, power loss or reboot**, or after a resume when a suspend kept a recording, the app shows a
+  message box (`recovery_offer`; buttons Transcribe, Later, Discard). Transcribe runs the whole recording and
+  copies the text (clipboard and history, overlay `copied`); Later keeps it for the tray item; Discard deletes it.
+- **Retention:** at most one kept recording (keeping a newer one deletes the older). It is deleted after a
+  successful retry or Transcribe, after Discard, and 24 hours after it started (checked at start-up and every
+  hour).
+- **Never in the way:** without encryption (`safeStorage` unavailable) there is no recovery recording, as with
+  history (§4.8). If a write fails (`disk_full`, `io`), the file is deleted and the dictation goes on in memory
+  only, with notice `backup_failed` once.
+- **Disk use:** about 115 MB per hour of recording, until delivery.
+- **What the encryption protects:** other Windows accounts, and a disk read offline. Like history, it does not
+  protect against a program running as the same user.
 
 ## 5. Interface
 
@@ -693,7 +772,7 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 - Placed on the display nearest the pointer at dictation start. Bottom centre: 16 DIP above the work area's
   bottom. Near pointer: 20 DIP below the pointer, kept inside the work area. Re-placed on display changes.
 - Size 260 × 52 DIP; errors 360 wide, up to 3 lines. 1 px solid border. Root has `role="status"`.
-- Every state has text: "Recording 0:12" + waveform + EN/NL/AUTO badge, "Writing…" (with percent when known),
+- Every state has text: "Recording 0:12" (m:ss; h:mm:ss from one hour on) + waveform + EN/NL/AUTO badge, "Writing…" (with percent when known),
   "Done", the copied message, errors, hints. Done shows 1.5 s; errors 6 s or until the next dictation.
 - Animations ≤ 150 ms, none under reduced motion. Forced colours use system colours (CanvasText, Highlight).
 - Out of scope: exclusive full-screen games.
@@ -701,7 +780,7 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 ### 5.3 Tray
 
 Left click opens Settings. Menu, in order: status line (disabled), Copy last dictation (disabled when none),
-Language ▸ (English / Nederlands / Auto), Model ▸ (installed models), History… (from S22), Settings…,
+Retry last recording (only while a recovery recording is kept, §4.12), Language ▸ (English / Nederlands / Auto), Model ▸ (installed models), History… (from S22), Settings…,
 Open log folder, Quit Fluister.
 
 ### 5.4 Settings window (S18)
@@ -739,7 +818,7 @@ Done sets `firstRunDone`. Dictating into the practice box uses the normal pipeli
 
 All user-facing text lives in `core/src/strings/`: `messages.ts` (this table; its keys form `MessageCode`) plus one
 file per UI area: `overlay.ts` (S17), `tray.ts` (S16), `settings.ts` (S18), `models.ts` (S20), `history.ts` (S22),
-`welcome.ts` (S19), merged by `en.ts`. S3 creates every file; each owner fills its own. Lint forbids string
+`welcome.ts` (S19), `recovery.ts` (S33), merged by `en.ts`. S3 creates every file; each owner fills its own. Lint forbids string
 literals in JSX. English only.
 Status texts ≤ 40 characters; errors ≤ 120 characters. Tone: plain, calm, says what to do next, no blame.
 Core emits codes; desktop renders the text.
@@ -756,10 +835,14 @@ Core emits codes; desktop renders the text.
 | `tap_hint` | Hold the shortcut while you speak. |
 | `busy` | Still writing the last one… |
 | `cancelled` | Cancelled. |
-| `cap_warning` | Stops in 0:30 |
 | `long_forecast` | This will take about {minutes} min. |
-| `transcribe_timeout` | That took too long. The recording was deleted – try again or pick a faster model. |
-| `transcribe_failed` | Couldn't write that down. The recording was deleted. |
+| `transcribe_timeout` | That took too long. Try again or pick a faster model. |
+| `transcribe_failed` | Couldn't write that down. |
+| `transcribe_partial` | The last part couldn't be written down. |
+| `silence_stop` | Stopped: nothing heard for 3 minutes. |
+| `recording_kept` | Recording kept: Retry is in the tray. |
+| `backup_failed` | Couldn't keep a backup of this recording. It goes on as normal. |
+| `recovery_offer` | Fluister found an unfinished dictation from {time} ({length}). Transcribe it? |
 | `engine_failed` | The speech engine didn't start. The log folder has details. |
 | `whisper_path_unsupported` | Whisper can't run on this PC: the Windows user folder has letters like é or ü. Use a Parakeet model instead. |
 | `done` | Done |
@@ -804,7 +887,8 @@ waitModifiersMs; restore = restored, skipped_changed, skipped_large or none), `d
 | 5 s dictation, default model: key release → Ctrl+V sent | goal ≤ 1.0 s median; limit 1.5 s median, 2.0 s p95 |
 | 30 s dictation, default model | ≤ 2.0 s median |
 | 60 s dictation with pauses, live segmentation on | ≤ 2.0 s median after release |
-| 10 min dictation | the engine keeps up while speaking; ≤ 3 s after release |
+| 10 min dictation (a test length, not a limit: D34) | the engine keeps up while speaking; ≤ 3 s after release |
+| 60 min dictation, live segmentation on | memory flat: main's heap within 50 MB of a 1 min dictation's; ≤ 3 s after release |
 | other models | measured and shown on the Models page; "slow" above 3 s for a 5 s dictation |
 | key-down → first audio frame | goal ≤ 200 ms; ≤ 400 ms only if S14 shows that this is the floor (D23) |
 | key release → overlay shows "Writing…" | ≤ 100 ms |
@@ -840,6 +924,7 @@ exits 1 with "not built yet (SNN)" until its owner replaces it. `verify`, `verif
 | `test:e2e` | Playwright `_electron` with fakes via test mode (§3.4); < 10 tests per file, suite < 5 min | Windows CI and locally |
 | `test:packaged` | starts the `build:dir` output: smoke, fuses, test-hook gate | Windows CI and locally |
 | `test:local` | real shortcut, paste, microphone; opt-in | this laptop only |
+| `test:visual` | screenshots of the gallery, Welcome, Settings and overlay against committed baselines (§8.7) | Windows CI only, in the end-to-end stage |
 
 Shared contract suites live in `core/src/contracts/suites/` as functions that take a factory; each package
 runs them from its own test file. The local HTTP test server lives in `app/test-support/`.
@@ -897,6 +982,9 @@ A fake dictation produces a unique marker; another marker sits on the fake clipb
 error message. Run it through success, empty, engine error, timeout, cancel, failed paste and corrupt history.
 Then search the test root (settings, history, logs including rotated ones, audio, temp), crash dumps,
 stdout/stderr and the renderer consoles: no marker may appear in plain text, and no `.wav` may remain.
+The fake recording carries a known PCM pattern. After success, empty, cancel and failed paste the audio folder is
+empty; after an engine error or timeout it holds only that dictation's `recording.bin`, in which neither the PCM
+pattern nor a marker appears; after a retry, a Discard, or 24 hours on the fake clock, it is empty again.
 With history off, no history file exists.
 
 ### 8.6 Manual checks
@@ -905,18 +993,44 @@ Each slice that touches hardware or visuals writes `docs/v2/manual-checks/SNN.md
 10 minutes, run from the pull request's `win-unpacked.zip` artifact, as a table Step | Expected | Log evidence,
 using the fixed phrases from §8.3a. Anthony posts the result as a pull request comment.
 
+### 8.7 Visual checks (D37)
+
+`test:visual` compares screenshots with Playwright's `toHaveScreenshot` against baseline images committed in
+`app/e2e/visual/`, so a change to how the app looks shows up as a before-and-after diff.
+- **What:** the gallery (every shared component and state, §5.1) in light, dark and high contrast; the Welcome
+  window; each Settings page; the overlay's states where its test harness can show them.
+- **Where:** baselines are made and compared only on the Windows CI runner, because fonts and graphics differ
+  between machines. The end-to-end stage runs `test:visual` after `test:e2e`. Locally, `test:e2e` leaves the
+  visual checks out and says so in one line; `npm run test:visual` off CI writes the screenshots to
+  `test-results/visual-local/` for a look and compares nothing. Selection is by configuration, never `.skip`.
+- **Stable pictures:** a fixed window size, scale factor 1, animations and the text caret off, data from the fakes
+  and the fake clock; anything that still changes between runs (a version, a date, a device name) is masked. One
+  small tolerance, set in one place, lets anti-aliasing through and still catches a 1-pixel border or a changed
+  colour token.
+- **When a screenshot differs or is missing,** the stage fails, and its `test-reports-e2e` artifact holds the
+  actual, expected and diff images. An intentional UI change updates its baselines in the same pull request:
+  download that artifact, run `npm run visual:accept -- <folder>`, and commit the new images in a commit of
+  their own. The pull request summary names each changed screen and why; a reviewer sends back a baseline change
+  that the summary does not explain.
+- If an update of the CI runner image shifts every screenshot, one pull request updates all baselines and says so.
+
 ## 9. Engineering rules
 
 - `npm ci` with the committed lockfile. Install scripts are allowed only for packages on a short list in
   `app/package.json` (at least `electron`); use npm's script allowlist if the installed npm has one.
 - A new dependency needs a line in the pull request's plan: purpose, licence, last release, install scripts.
-- Never commit binaries, models, audio (except public fixtures), secrets or `.claude/worktrees/`.
+- Never commit binaries, models, audio (except public fixtures), secrets or `.claude/worktrees/`. The screenshot
+  baselines in `app/e2e/visual/` (§8.7) are the one exception for images; they stay under 5 MB in total.
 - CI caches npm, the pinned engine and the `tiny`/`base` models by hash.
 - `build:dir` (electron-builder `--dir`) is the must-have demo build; the NSIS installer (S21) is the nice-to-have.
   `asarUnpack: ["**/*.node", "**/*.dll"]`; engine and built-in models copied by an electron-builder `afterPack` hook
   (`app/scripts/package-smoke.mjs`), because the dev cache path and the pinned engine are only known at build time: the
   engine is unpacked fresh from the cached zip after its pinned size and SHA-256 are checked again, the models are checked
   against `models/catalog.json`, and the build fails on any mismatch or missing file.
+- The Fluister icon (`assets/brand/app.ico`, §5) is the icon of `Fluister.exe` (`win.icon`) and of the installer and
+  uninstaller (NSIS `installerIcon`, `uninstallerIcon`), so the Start menu, the taskbar, Startup apps and Installed
+  apps show it; the exe's version info names Fluister. Electron's default icon never ships. In a dev run the window
+  shows `electron.exe`'s icon and name; that is expected.
 - Windows 11 Smart App Control may block unsigned executables. On the demo laptop it reads as **off**
   (registry value `VerifiedAndReputablePolicyState` = 0 on 2026-12-08, which should mean off; S1b confirms in Windows Security). Build the demo installer on the demo laptop.
 - Licences: whisper.cpp (MIT), Whisper weights (MIT), Silero VAD (MIT, UNVERIFIED), Parakeet (CC-BY-4.0, needs

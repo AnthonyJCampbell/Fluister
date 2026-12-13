@@ -120,3 +120,29 @@ Agents append only for a TBD they own (AGENTS.md §5).
   ASCII (usually an accented Windows user name) can't use Whisper; Parakeet, the default, is not affected.
   Rejected: an engine build with the CPU backend linked in (changes the pinned binary) and an always-ASCII models
   folder (changes §3.6). Improvement story: #91. (SPEC §4.4.3)
+- D34 (2026-12-13, Anthony): no maximum dictation length. The 10-minute cap and its 9:30 warning go. A dictation
+  stops when the user stops it, when the microphone is lost, or after 3 minutes with nothing heard as speech
+  (silence stop: what was said is transcribed and delivered). Why: Anthony wants long dictations. What the cap
+  protected is now covered another way: memory stays flat with live segmentation (audio released per segment);
+  the screen is kept awake while recording, so idle sleep and the idle lock do not cancel a long dictation; a
+  failure in a later segment still delivers the earlier text (`transcribe_partial`). Cost: with live
+  segmentation off, memory grows by about 115 MB per hour of recording. A screen lock during recording no longer
+  cancels: it stops the recording, the text is transcribed and delivered by copy (clipboard and history), never
+  pasted (Anthony chose option (b) on #92: "treating it as a trigger for the mic to stop and transcription to
+  start"). Suspend during recording still cancels. (SPEC §4.1, §4.3, §4.4.2, §5.2, §5.7, §7; slice S32)
+- D35 (2026-12-13, Anthony): **hard rule 3 changes**: a dictation's audio is also kept on disk, encrypted, until it
+  is delivered (the recovery recording). It is deleted at once on delivery, cancel or an empty result, and kept
+  for at most 24 hours after an engine failure, a crash or a suspend, so it can be transcribed again (Retry in
+  the tray; an offer at the next start). Why: Anthony wants a failure halfway through a long dictation, or a
+  crash, never to cost the dictation. Cost: audio on disk while recording (about 115 MB per hour) and for up to
+  24 hours after a failure; the encryption (a per-recording key wrapped by DPAPI, as history) protects against
+  other accounts and offline reads, not against a program running as the same user. Without `safeStorage` there
+  is no recovery recording. (SPEC §2 rule 3, §3, §3.6, §4.1, §4.11, §4.12, §5.3, §5.7, §8.5; slice S33)
+- D37 (2026-12-13, Anthony): visual checks. Playwright screenshot comparisons of the gallery, the Welcome window,
+  each Settings page and the overlay's states, in light, dark and high contrast, against baselines made and
+  compared only on the Windows CI runner. Why: Anthony wants every change to how the app looks to show as a
+  before-and-after diff, starting with the UI polish slice, and an unintended change caught without someone
+  looking at every screen. No Storybook and no new dependency: Playwright is already here, and the gallery already
+  shows every component and state. Cost: baseline images in the repository (under 5 MB) and a longer end-to-end
+  stage; an intentional UI change must update its baselines and explain them. (D36 is kept for S21's licence
+  decision.) (SPEC §8.2, §8.7, §9; slice S34)
