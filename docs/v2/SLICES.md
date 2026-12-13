@@ -398,7 +398,7 @@ Sonnet for the rest; AUTOPILOT.md §5).
 |---|---|---|---|
 | S22 | History page (§4.8 UI), tray History… | `settings/pages/history/**`, `ipc/history.ts` (main + shared), `strings/history.ts`, `main/tray/**`; only to connect the page: its entry in `settings/pages/registry.ts`, `preload/settings.ts`, `main/settings-window.ts`, `lifecycle/real-app.ts` (the history store), and `desktop/src/main/main.ts` only to open the History page from the tray (`openHistory`, and `'history'` in `openSettings`'s page type) | S5, S18 |
 | S23 | Paste method + delay on the Text page; `type` method | `platform/src/windows/paste/**`, `settings/pages/text/**`; and `core/src/strings/settings.ts` only for the Text page's paste strings (§5.7) | S13, S18 |
-| S25 | Paste-last and cycle-language shortcuts | `settings/pages/general/**`, `main/tray/**`, `main/app.ts` | S16, S18 |
+| S25 | Paste-last and cycle-language shortcuts | `settings/pages/general.tsx` (or `general/**` if split, without a registry change), `main/tray/**`, `main/app.ts`; `core/src/strings/settings.ts` only for the General page's shortcut strings (§5.7); `lifecycle/real-app.ts` only so `applyShortcut` and `resumeShortcuts` handle `pasteLast` and `cycleLanguage` | S16, S18 |
 | S26 | Download resume (Range + sidecar) and free-space check before download | `core/src/models/**` | S9, S20 |
 
 ## Phase 5: Swift app and macOS
