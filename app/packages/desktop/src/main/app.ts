@@ -231,10 +231,12 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
       cpuVariant: test.ok ? test.value.cpuVariant : null,
       ms: test.ok ? test.value.ms : null,
     });
-    // §4.4.3/§4.4.4: a failure shows engine_failed. The model is installed, so it is never model_missing.
+    // §4.4.3/§4.4.4: a failure shows engine_failed (path_unsupported: whisper_path_unsupported, D33). The model is
+    // installed, so it is never model_missing.
     if (!test.ok) logger.error(test.error);
     if (!vadOk) logger.error(deps.vadProblem!);
-    if (!test.ok || !vadOk) message('engine_failed', DICTATION_TIMING.errorShowMs, undefined, { cue: !startUp });
+    const failure = !test.ok && test.error === 'path_unsupported' ? 'whisper_path_unsupported' : 'engine_failed';
+    if (!test.ok || !vadOk) message(failure, DICTATION_TIMING.errorShowMs, undefined, { cue: !startUp });
   }
   await loadModel(modelId, true);
 
