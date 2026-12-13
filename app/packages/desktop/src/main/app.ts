@@ -20,6 +20,7 @@ import { filterTranscript } from '@fluister/core/text/filter/index';
 import { format } from '@fluister/core/text/format/index';
 import { createTranscriber, type FilterInput, type FilterOutput } from '@fluister/core/transcribe/index';
 import type { OverlayRequest } from '../overlay/model';
+import { vadAfterFirstFrame } from './adapters/recorder';
 import { createVadWatch } from './lifecycle/vad-guard';
 
 /** The part of S17's overlay (overlay-window.ts) the app drives. Tests pass createOverlayModel behind it. */
@@ -241,7 +242,11 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
   const watch = createVadWatch(logger);
   const pipeline = createTranscriber({
     engine,
-    vad: deps.settings.get().audio.vad && deps.vad !== null ? watch.vad(deps.vad) : null,
+    // S14b (#72): each VAD stream is built after the microphone's first frame, never between key-down and it.
+    vad:
+      deps.settings.get().audio.vad && deps.vad !== null
+        ? watch.vad(vadAfterFirstFrame(deps.vad, deps.recorder, clock))
+        : null,
     clock,
     logger,
     model: () => ({ id: modelId, rtf: deps.measuredRtf(modelId) }),

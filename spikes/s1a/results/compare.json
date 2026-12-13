@@ -1,0 +1,354 @@
+{
+  "ac": {
+    "base-q5_1/cpu": {
+      "full": {
+        "medianMs": 3356,
+        "wer": 11.6,
+        "n": 4
+      },
+      "ac": {
+        "medianMs": 818,
+        "wer": 15.4,
+        "n": 20
+      },
+      "werDelta": 3.8
+    },
+    "base-q5_1/blas": {
+      "full": {
+        "medianMs": 2329,
+        "wer": 15.4,
+        "n": 20
+      },
+      "ac": {
+        "medianMs": 559,
+        "wer": 69.3,
+        "n": 20
+      },
+      "werDelta": 53.9
+    },
+    "base-q8_0/cpu": {
+      "full": {
+        "medianMs": 2931,
+        "wer": 7.7,
+        "n": 20
+      },
+      "ac": {
+        "medianMs": 564,
+        "wer": 23.1,
+        "n": 20
+      },
+      "werDelta": 15.4
+    },
+    "base-q8_0/blas": {
+      "full": {
+        "medianMs": 2285,
+        "wer": 15.4,
+        "n": 20
+      },
+      "ac": {
+        "medianMs": 515,
+        "wer": 23.1,
+        "n": 20
+      },
+      "werDelta": 7.7
+    },
+    "small-q5_1/cpu": {
+      "full": {
+        "medianMs": 15658,
+        "wer": 11.6,
+        "n": 4
+      },
+      "ac": {
+        "medianMs": 2627,
+        "wer": 7.7,
+        "n": 20
+      },
+      "werDelta": -3.9
+    },
+    "small-q5_1/blas": {
+      "full": {
+        "medianMs": 8074,
+        "wer": 11.6,
+        "n": 4
+      },
+      "ac": {
+        "medianMs": 1673,
+        "wer": 7.7,
+        "n": 20
+      },
+      "werDelta": -3.9
+    },
+    "small-q8_0/cpu": {
+      "full": {
+        "medianMs": 10360,
+        "wer": 11.6,
+        "n": 4
+      },
+      "ac": {
+        "medianMs": 1759,
+        "wer": 7.7,
+        "n": 20
+      },
+      "werDelta": -3.9
+    },
+    "small-q8_0/blas": {
+      "full": {
+        "medianMs": 7880,
+        "wer": 11.6,
+        "n": 4
+      },
+      "ac": {
+        "medianMs": 1579,
+        "wer": 7.7,
+        "n": 20
+      },
+      "werDelta": -3.9
+    },
+    "large-v3-turbo-q5_0/cpu": {
+      "full": {
+        "medianMs": 77645,
+        "wer": 0,
+        "n": 4
+      },
+      "ac": {
+        "medianMs": 11496,
+        "wer": 16.6,
+        "n": 4
+      },
+      "werDelta": 16.6
+    },
+    "large-v3-turbo-q5_0/blas": {
+      "full": {
+        "medianMs": 41656,
+        "wer": 0,
+        "n": 4
+      },
+      "ac": {
+        "medianMs": 8257,
+        "wer": 16.6,
+        "n": 4
+      },
+      "werDelta": 16.6
+    },
+    "large-v3-turbo-q8_0/cpu": {
+      "full": {
+        "medianMs": 56395,
+        "wer": 0,
+        "n": 4
+      },
+      "ac": {
+        "medianMs": 8101,
+        "wer": 16.6,
+        "n": 4
+      },
+      "werDelta": 16.6
+    },
+    "large-v3-turbo-q8_0/blas": {
+      "full": {
+        "medianMs": 41205,
+        "wer": 0,
+        "n": 4
+      },
+      "ac": {
+        "medianMs": 7398,
+        "wer": 16.6,
+        "n": 4
+      },
+      "werDelta": 16.6
+    }
+  },
+  "cliVsServer": {
+    "base-q5_1": {
+      "cli": {
+        "medianMs": 2753,
+        "wer": 7.7,
+        "n": 6
+      },
+      "server": {
+        "medianMs": 3356,
+        "wer": 11.6,
+        "n": 4
+      },
+      "loadCostMs": -603
+    },
+    "small-q5_1": {
+      "cli": {
+        "medianMs": 9423,
+        "wer": 11.6,
+        "n": 4
+      },
+      "server": {
+        "medianMs": 15658,
+        "wer": 11.6,
+        "n": 4
+      },
+      "loadCostMs": -6235
+    },
+    "large-v3-turbo-q5_0": {
+      "cli": {
+        "medianMs": 38901,
+        "wer": 0,
+        "n": 4
+      },
+      "server": {
+        "medianMs": 77645,
+        "wer": 0,
+        "n": 4
+      },
+      "loadCostMs": -38744
+    }
+  },
+  "threads": {
+    "base-q5_1": {
+      "t4": {
+        "medianMs": 3356,
+        "wer": 11.6,
+        "n": 4
+      },
+      "t6": {
+        "medianMs": 4183,
+        "wer": 11.6,
+        "n": 4
+      },
+      "t8": {
+        "medianMs": 3942,
+        "wer": 11.6,
+        "n": 4
+      }
+    },
+    "base-q8_0": {
+      "t4": {
+        "medianMs": 2931,
+        "wer": 7.7,
+        "n": 20
+      }
+    },
+    "small-q5_1": {
+      "t4": {
+        "medianMs": 15658,
+        "wer": 11.6,
+        "n": 4
+      },
+      "t6": {
+        "medianMs": 15264,
+        "wer": 11.6,
+        "n": 4
+      },
+      "t8": {
+        "medianMs": 17950,
+        "wer": 11.6,
+        "n": 4
+      }
+    },
+    "small-q8_0": {
+      "t4": {
+        "medianMs": 10360,
+        "wer": 11.6,
+        "n": 4
+      }
+    },
+    "large-v3-turbo-q5_0": {
+      "t4": {
+        "medianMs": 77645,
+        "wer": 0,
+        "n": 4
+      },
+      "t6": {
+        "medianMs": 70149,
+        "wer": 0,
+        "n": 4
+      },
+      "t8": {
+        "medianMs": 67472,
+        "wer": 0,
+        "n": 4
+      }
+    },
+    "large-v3-turbo-q8_0": {
+      "t4": {
+        "medianMs": 56395,
+        "wer": 0,
+        "n": 4
+      }
+    },
+    "parakeet": {
+      "t4": {
+        "medianMs": 732,
+        "wer": 3.9,
+        "n": 20
+      },
+      "t6": {
+        "medianMs": 632,
+        "wer": 3.9,
+        "n": 20
+      },
+      "t8": {
+        "medianMs": 892,
+        "wer": 3.9,
+        "n": 20
+      }
+    }
+  },
+  "blasVsCpu": {
+    "base-q5_1/cpu": {
+      "medianMs": 3356,
+      "wer": 11.6,
+      "n": 4
+    },
+    "base-q5_1/blas": {
+      "medianMs": 2329,
+      "wer": 15.4,
+      "n": 20
+    },
+    "base-q8_0/cpu": {
+      "medianMs": 2931,
+      "wer": 7.7,
+      "n": 20
+    },
+    "base-q8_0/blas": {
+      "medianMs": 2285,
+      "wer": 15.4,
+      "n": 20
+    },
+    "small-q5_1/cpu": {
+      "medianMs": 15658,
+      "wer": 11.6,
+      "n": 4
+    },
+    "small-q5_1/blas": {
+      "medianMs": 8074,
+      "wer": 11.6,
+      "n": 4
+    },
+    "small-q8_0/cpu": {
+      "medianMs": 10360,
+      "wer": 11.6,
+      "n": 4
+    },
+    "small-q8_0/blas": {
+      "medianMs": 7880,
+      "wer": 11.6,
+      "n": 4
+    },
+    "large-v3-turbo-q5_0/cpu": {
+      "medianMs": 77645,
+      "wer": 0,
+      "n": 4
+    },
+    "large-v3-turbo-q5_0/blas": {
+      "medianMs": 41656,
+      "wer": 0,
+      "n": 4
+    },
+    "large-v3-turbo-q8_0/cpu": {
+      "medianMs": 56395,
+      "wer": 0,
+      "n": 4
+    },
+    "large-v3-turbo-q8_0/blas": {
+      "medianMs": 41205,
+      "wer": 0,
+      "n": 4
+    }
+  }
+}

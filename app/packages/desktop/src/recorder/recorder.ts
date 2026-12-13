@@ -14,6 +14,7 @@ interface Bridge extends SessionBridge {
   onListDevices(l: (p: { requestId: number }) => void): void;
   onPlayCue(l: (p: { name: CueName }) => void): void;
   ready(sampleRate: number, worklet: boolean): void;
+  audioState(state: AudioContextState): void;
   cuePlayed(name: CueName, played: boolean): void;
 }
 const bridge = (window as unknown as { fluisterRecorder: Bridge }).fluisterRecorder;
@@ -25,6 +26,7 @@ async function setUp(): Promise<{ ctx: AudioContext; node: AudioWorkletNode | nu
   const ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'interactive' });
   // The context must keep running between dictations; resume it if Chromium ever suspends it.
   ctx.addEventListener('statechange', () => {
+    bridge.audioState(ctx.state);
     if (ctx.state === 'suspended') void ctx.resume();
   });
   // A silent path to the destination: while the worklet is connected to it, the audio thread pulls the worklet.
@@ -68,6 +70,7 @@ void setUp().then(({ ctx, node, mute }) => {
         audio: deviceId === null ? { ...AUDIO_CONSTRAINTS } : { ...AUDIO_CONSTRAINTS, deviceId: { exact: deviceId } },
       }) as Promise<unknown> as Promise<StreamLike>,
     enumerate: () => navigator.mediaDevices.enumerateDevices(),
+    onDeviceChange: (fn) => navigator.mediaDevices.addEventListener('devicechange', fn),
     connect: (stream) => {
       if (node === null) return () => undefined;
       join(); // left again when the worklet reports this dictation 'ended' (after its last frame)
@@ -116,4 +119,5 @@ void setUp().then(({ ctx, node, mute }) => {
   bridge.onListDevices((p) => void session.listDevices(p.requestId));
   bridge.onPlayCue((p) => playCue(p.name));
   bridge.ready(ctx.sampleRate, node !== null);
+  bridge.audioState(ctx.state);
 });

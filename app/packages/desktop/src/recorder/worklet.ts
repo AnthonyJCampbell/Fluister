@@ -5,12 +5,14 @@ import { PcmCore } from './worklet-core';
 
 // AudioWorkletGlobalScope (not in the DOM lib).
 declare function registerProcessor(name: string, ctor: new () => unknown): void;
+/** The AudioContext's rate: 16000 normally; anything else makes the core resample (§4.3). */
+declare const sampleRate: number;
 declare class AudioWorkletProcessor {
   readonly port: MessagePort;
 }
 
 class Pcm16Processor extends AudioWorkletProcessor {
-  private readonly core = new PcmCore((msg, transfer) => this.port.postMessage(msg, transfer ?? []));
+  private readonly core = new PcmCore((msg, transfer) => this.port.postMessage(msg, transfer ?? []), sampleRate);
 
   constructor() {
     super();

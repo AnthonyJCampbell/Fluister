@@ -43,5 +43,6 @@ contextBridge.exposeInMainWorld('fluisterRecorder', {
   }) => ipcRenderer.send('recorder:timing', t),
   micClosed: (dictationId: string, tracksEnded: boolean, ms: number) =>
     ipcRenderer.send('recorder:micClosed', { dictationId, tracksEnded, ms }),
+  audioState: (state: 'running' | 'suspended' | 'closed') => ipcRenderer.send('recorder:audioState', { state }),
   cuePlayed: (name: Cue, played: boolean) => ipcRenderer.send('recorder:cuePlayed', { name, played }),
 });

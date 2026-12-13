@@ -104,10 +104,24 @@ describe('recorder: start', () => {
     expect(sim.session.active).toBe(null);
   });
 
-  it('an AudioContext that is not at 16 kHz: mic_unavailable, no microphone opened', async () => {
-    const sim = createSim({ sampleRate: 48_000 });
+  it('an AudioContext at 44.1 or 48 kHz records anyway: the worklet resamples, main gets 16 kHz frames (#75)', async () => {
+    for (const sampleRate of [44_100, 48_000]) {
+      const sim = createSim({ sampleRate });
+      const frames: Int16Array[] = [];
+      sim.recorder.onFrames((f) => frames.push(f));
+      expect((await sim.recorder.start('d1', DEFAULT)).ok).toBe(true);
+      await sim.produce(1000);
+      const stopped = await sim.recorder.stop();
+      expect(stopped.ok && stopped.value.durationMs).toBeCloseTo(1000, -2);
+      const samples = frames.reduce((n, f) => n + f.length, 0);
+      expect(Math.abs(samples - 16_000)).toBeLessThanOrEqual(1600); // ±100 ms
+      expect(frames.slice(0, -1).every((f) => f.length === 1600)).toBe(true);
+    }
+  });
+
+  it('an AudioContext slower than 16 kHz cannot be resampled from: mic_unavailable, no microphone opened', async () => {
+    const sim = createSim({ sampleRate: 8_000 });
     expect(await sim.recorder.start('d1', DEFAULT)).toEqual({ ok: false, error: 'mic_unavailable' });
-    await sim.produce(0);
     expect(sim.tracks).toEqual([]);
   });
 
