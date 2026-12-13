@@ -91,14 +91,19 @@ describe('Transcriber: continuing silence after speech', () => {
       const s = setup({ live: true });
       s.begin();
       await tick();
-      await s.record(audio(words(amps(10, 2)))); // about 4 s of speech
-      await s.record(roomTone(12_000, amp));
+      const speech = audio(words(amps(10, 2))); // about 4 s of speech
+      const tone = roomTone(12_000, amp);
+      await s.record(speech);
+      await s.record(tone);
       expect(s.engine.calls.length).toBe(1); // queued before release
       const result = await s.finish();
       expect(result.ok).toBe(true);
       expect(s.engine.calls.length).toBe(1); // nothing but room tone is left for release
-      // padded speech only: well under the 16 s recording
-      expect(s.engine.calls[0]!.samples.length).toBeLessThanOrEqual(5_200 * SPM);
+      // the segment is cut where the pause is 500 ms old (3900 ms of speech + 200 ms): exactly that slice of the input
+      const input = new Int16Array(speech.length + tone.length);
+      input.set(speech);
+      input.set(tone, speech.length);
+      expect(s.engine.calls[0]!.samples).toEqual(input.slice(0, 4100 * SPM));
     }
   });
 });
