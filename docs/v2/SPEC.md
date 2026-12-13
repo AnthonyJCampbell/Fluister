@@ -917,6 +917,10 @@ using the fixed phrases from §8.3a. Anthony posts the result as a pull request 
   (`app/scripts/package-smoke.mjs`), because the dev cache path and the pinned engine are only known at build time: the
   engine is unpacked fresh from the cached zip after its pinned size and SHA-256 are checked again, the models are checked
   against `models/catalog.json`, and the build fails on any mismatch or missing file.
+- The Fluister icon (`assets/brand/app.ico`, §5) is the icon of `Fluister.exe` (`win.icon`) and of the installer and
+  uninstaller (NSIS `installerIcon`, `uninstallerIcon`), so the Start menu, the taskbar, Startup apps and Installed
+  apps show it; the exe's version info names Fluister. Electron's default icon never ships. In a dev run the window
+  shows `electron.exe`'s icon and name; that is expected.
 - Windows 11 Smart App Control may block unsigned executables. On the demo laptop it reads as **off**
   (registry value `VerifiedAndReputablePolicyState` = 0 on 2026-12-08, which should mean off; S1b confirms in Windows Security). Build the demo installer on the demo laptop.
 - Licences: whisper.cpp (MIT), Whisper weights (MIT), Silero VAD (MIT, UNVERIFIED), Parakeet (CC-BY-4.0, needs
