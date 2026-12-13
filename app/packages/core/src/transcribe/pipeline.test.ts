@@ -104,7 +104,7 @@ describe('Transcriber: continuing silence after speech', () => {
 });
 
 describe('Transcriber: silence at the edges of a segment is not sent', () => {
-  it('a click in the room tone: the tail is the click with its padding, not 9 s of room tone', async () => {
+  it('a click in the room tone: the tail ends 500 ms after the click, the room tone after it is not sent', async () => {
     const parts = [audio(words(amps(10, 2))), roomTone(6000, 20), audio([[300, 3000]]), roomTone(3000, 20)];
     const input = new Int16Array(parts.reduce((n, p) => n + p.length, 0));
     let at = 0;
@@ -120,8 +120,9 @@ describe('Transcriber: silence at the edges of a segment is not sent', () => {
     const result = await s.finish();
     expect(result.ok).toBe(true);
     expect(s.engine.calls.length).toBe(2);
-    // The click with 200 ms of padding on each side: not shorter (no speech lost), not longer (no room tone).
-    expect(s.engine.calls[1]!.samples.length).toBe((200 + 300 + 200) * SPM);
+    // The tail starts at the last cut (4100 ms: 3900 ms of speech + 200 ms), as without the trim, and ends 500 ms after
+    // the click (10 200 ms): not shorter (no speech lost), not longer (the 2.5 s of room tone after it is not sent).
+    expect(s.engine.calls[1]!.samples.length).toBe((10_700 - 4100) * SPM);
   });
 });
 
@@ -666,12 +667,11 @@ describe('Transcriber: the VAD hears a gained copy (D30)', () => {
     const r = await dictate(pieces, { live: true });
     expect(r.result.ok).toBe(true);
     expect(r.engine.calls.length).toBe(2);
-    // Silence at the edges of a segment is not sent (#113); the rest is, unchanged, in order, without overlap.
-    // Speech 0..4700 ms, a pause, speech 5600..8700 ms. The pause cut sits 200 ms after the first speech end (4900),
-    // so the segments are [0, 4900) and [5600 - 200, 8700 + 200): a = max(start, first speech - 200 ms),
-    // b = min(cut, last speech end + 200 ms).
+    // Speech 0..4700 ms, a pause, speech 5600..8700 ms, 200 ms of silence. The pause cut sits 200 ms after the first
+    // speech end (4900), so the segments are [0, 4900) and [4900, end). No boundary moves; the tail would only lose
+    // silence beyond 500 ms after the last speech (there is only 200 ms).
     const ms = (a: number, b: number) => input.slice(a * SPM, b * SPM);
-    expect(r.engine.calls.map((c) => c.samples)).toEqual([ms(0, 4900), ms(5400, 8900)]);
+    expect(r.engine.calls.map((c) => c.samples)).toEqual([ms(0, 4900), ms(4900, 8900)]);
   });
 
   it('logs speechMs, rmsDbfs and vadGainDb', async () => {

@@ -57,15 +57,15 @@ describe('speech followed by room tone until release (real Silero, through the p
     const before = engine.calls.length;
     await t.finish(new AbortController().signal);
     // The recorded room tone has two clicks the VAD takes for speech (about 1.5 s and 0.6 s); everything else in the
-    // 12 s of tone is silence and must not be sent. The sentence was queued before release; the tail is only the
-    // last click with its padding.
+    // 12 s of tone is silence and must not be sent. The sentence was queued before release; the tail ends 500 ms after the
+    // last click.
     expect(before).toBe(1);
     const sent = engine.calls.map((c) => c.samples.length / 16);
-    expect(sent[sent.length - 1]!).toBeLessThanOrEqual(1500);
-    // Lower bounds: the speech is not cut short (4 s of jfk, measured 6304 ms with the first cut) and the tail keeps
-    // the click and its 200 ms of padding on each side (measured 962 ms; the click itself is about 560 ms).
+    // Boundaries are as without the trim: the first segment is 6304 ms (4 s of jfk and the first click), the tail runs
+    // from there to 500 ms after the last click (measured 7724 ms). Bounds: the speech is not cut short, and the last
+    // 2 s of the 16 s recording (room tone after the last click) is not sent.
     expect(sent[0]!).toBeGreaterThanOrEqual(3800);
-    expect(sent[sent.length - 1]!).toBeGreaterThanOrEqual(900);
-    expect(sent.reduce((n, x) => n + x, 0)).toBeLessThanOrEqual(8000);
+    expect(sent[sent.length - 1]!).toBeGreaterThanOrEqual(7000);
+    expect(sent.reduce((n, x) => n + x, 0)).toBeLessThanOrEqual(14_100);
   });
 });
