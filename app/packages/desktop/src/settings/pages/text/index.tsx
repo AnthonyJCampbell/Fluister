@@ -1,9 +1,11 @@
 // Text page (SPEC §5.4): formatting, spoken commands, spoken punctuation, trailing space, clipboard history.
-// Paste method and delay arrive with S23.
-import { Switch } from '@fluentui/react-components';
+// Paste method and delay (S23) are below the switches.
+import { Select, Slider, Switch } from '@fluentui/react-components';
 import { settings as t } from '@fluister/core/strings/settings';
-import { PageHeader, SettingRow, StatusBanner } from '../../ui';
-import type { PageProps } from './types';
+import { PageHeader, SettingRow, StatusBanner } from '../../../ui';
+import { pasteStrings as p } from './strings';
+import { DELAY_MAX, DELAY_MIN, DELAY_STEP, PASTE_METHODS, showsDelay, type SettableMethod } from './paste-options';
+import type { PageProps } from '../types';
 
 export function TextPage({ state, headingRef }: PageProps) {
   const { settings, update, saveFailed } = state;
@@ -51,6 +53,39 @@ export function TextPage({ state, headingRef }: PageProps) {
           )}
         </SettingRow>
       ))}
+      <SettingRow label={p.method} description={p.methodHelp}>
+        {({ labelId }) => (
+          <Select
+            aria-labelledby={labelId}
+            value={settings.paste.method}
+            onChange={(_e, d) => void update({ paste: { method: d.value as SettableMethod } })}
+          >
+            {PASTE_METHODS.map((m) => (
+              <option key={m} value={m}>
+                {p.methods[m]}
+              </option>
+            ))}
+          </Select>
+        )}
+      </SettingRow>
+      {settings.paste.method === 'type' ? <StatusBanner intent="warning">{p.typeWarning}</StatusBanner> : null}
+      {showsDelay(settings.paste.method) ? (
+        <SettingRow label={p.delay} description={p.delayHelp}>
+          {({ labelId }) => (
+            <>
+              <Slider
+                aria-labelledby={labelId}
+                min={DELAY_MIN}
+                max={DELAY_MAX}
+                step={DELAY_STEP}
+                value={settings.paste.restoreDelayMs}
+                onChange={(_e, d) => void update({ paste: { restoreDelayMs: d.value } })}
+              />
+              <span>{p.delayValue(settings.paste.restoreDelayMs)}</span>
+            </>
+          )}
+        </SettingRow>
+      ) : null}
     </>
   );
 }

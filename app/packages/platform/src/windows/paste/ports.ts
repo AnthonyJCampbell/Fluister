@@ -22,8 +22,8 @@ export type KeyChord = 'ctrlV' | 'shiftInsert';
 export interface KeySender {
   /** Sends the chord with `SendInput`. True if every key event was inserted (not whether the target took them). */
   send(chord: KeyChord): boolean;
-  /** Types `text` with `SendInput` and `KEYEVENTF_UNICODE` (a line break goes out as Enter). Never touches the clipboard. */
-  typeText(text: string): boolean;
+  /** Types `text` with `SendInput` and `KEYEVENTF_UNICODE` (a line break goes out as Enter). Never touches the clipboard. Absent: `type` fails with inject_failed. */
+  typeText?(text: string): boolean;
 }
 
 export interface PasteChecks {

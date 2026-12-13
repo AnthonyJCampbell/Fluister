@@ -57,9 +57,9 @@ function setup(opts: { modifiersDownForMs?: number } = {}) {
   clipboard.content.set('text/html', `<b>${USER_MARKER}</b>`);
   const sent: KeyChord[] = [];
   const timeline: string[] = [];
-  const keys: KeySender & { result: boolean } = {
+  const keys: KeySender & { result: boolean; typed: string[]; typeText(text: string): boolean } = {
     result: true,
-    typed: [] as string[],
+    typed: [],
     typeText(text: string) {
       this.typed.push(text);
       timeline.push('keys:type');
@@ -542,7 +542,7 @@ describe('Windows paste: privacy (rule Â§2.1)', () => {
   });
 });
 
-describe('Windows paste: type method (§4.7 step 5)', () => {
+describe('Windows paste: type method (ï¿½4.7 step 5)', () => {
   const typeOpts = (over: Partial<PasteOptions> = {}) => options({ method: 'type', ...over });
 
   it('types the text and never reads, writes or restores the clipboard', async () => {
@@ -568,7 +568,10 @@ describe('Windows paste: type method (§4.7 step 5)', () => {
 
   it('refuses without a target, and when modifiers stay down', async () => {
     const a = setup();
-    expect(await a.paste.deliver(MARKER, typeOpts({ expectedTarget: null }))).toEqual({ ok: false, error: 'no_target' });
+    expect(await a.paste.deliver(MARKER, typeOpts({ expectedTarget: null }))).toEqual({
+      ok: false,
+      error: 'no_target',
+    });
     const b = setup({ modifiersDownForMs: MODIFIER_WAIT_MS + 500 });
     expect(await b.paste.deliver(MARKER, typeOpts())).toEqual({ ok: false, error: 'modifiers_held' });
     expect(b.keys.typed).toEqual([]);

@@ -26,7 +26,10 @@ export function typeEvents(text: string): KeyEvent[] {
     const c = text.charCodeAt(i);
     if (c === 0x0d || c === 0x0a) {
       if (c === 0x0d && text.charCodeAt(i + 1) === 0x0a) i++;
-      events.push({ vk: VK_RETURN, scan: 0, unicode: false, up: false }, { vk: VK_RETURN, scan: 0, unicode: false, up: true });
+      events.push(
+        { vk: VK_RETURN, scan: 0, unicode: false, up: false },
+        { vk: VK_RETURN, scan: 0, unicode: false, up: true },
+      );
     } else {
       events.push({ vk: 0, scan: c, unicode: true, up: false }, { vk: 0, scan: c, unicode: true, up: true });
     }
@@ -58,11 +61,9 @@ function load(): void {
   const union = koffi.union('FluisterType_INPUT_U', { mi: mouse, ki: keybd, hi: hw });
   const input = koffi.struct('FluisterType_INPUT', { type: 'uint32', u: union });
   const user32 = koffi.load('user32.dll');
-  sendInput = user32.func('uint32_t __stdcall SendInput(uint32_t cInputs, FluisterType_INPUT *pInputs, int cbSize)') as (
-    count: number,
-    inputs: unknown[],
-    size: number,
-  ) => number;
+  sendInput = user32.func(
+    'uint32_t __stdcall SendInput(uint32_t cInputs, FluisterType_INPUT *pInputs, int cbSize)',
+  ) as (count: number, inputs: unknown[], size: number) => number;
   inputSize = koffi.sizeof(input);
 }
 

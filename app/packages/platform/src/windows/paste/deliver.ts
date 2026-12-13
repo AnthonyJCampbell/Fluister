@@ -125,7 +125,7 @@ export function createWindowsPaste(deps: WindowsPasteDeps): WindowsPaste {
       if (refusedBeforeTyping !== null) return fail(refusedBeforeTyping, 'none', mods.ms);
       let typed: boolean;
       try {
-        typed = keys.typeText(text);
+        typed = keys.typeText?.(text) ?? false;
       } catch (err) {
         logger.error('internal', err);
         typed = false;
