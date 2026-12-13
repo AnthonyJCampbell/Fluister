@@ -21,4 +21,5 @@
 !macro customUnInstall
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Fluister"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "electron.app.Fluister"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.fluister.desktop"
 !macroend

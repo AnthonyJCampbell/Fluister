@@ -19,6 +19,8 @@ import { DESKTOP_DIR, RELEASE_DIR } from '../../test-support/paths';
 const UNINSTALL_ID = '45dc6826-68a9-52d9-a290-a25cd12e71be';
 const UNINSTALL_KEY = `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${UNINSTALL_ID}`;
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+// The value the app really writes (setLoginItemSettings without a name uses the AppUserModelId).
+const RUN_VALUE = 'com.fluister.desktop';
 const localAppData = process.env['LOCALAPPDATA'] ?? '';
 const appData = process.env['APPDATA'] ?? '';
 const defaultInstallDir = path.join(localAppData, 'Programs', 'Fluister');
@@ -44,6 +46,7 @@ function existingInstall(): string[] {
   if (existsSync(defaultInstallDir)) found.push(defaultInstallDir);
   for (const s of shortcuts()) found.push(path.join(startMenu, s));
   if (regQuery(RUN_KEY, 'Fluister')) found.push(`${RUN_KEY}\\Fluister`);
+  if (regQuery(RUN_KEY, RUN_VALUE)) found.push(`${RUN_KEY}\\${RUN_VALUE}`);
   return found;
 }
 
@@ -114,7 +117,7 @@ it('installs silently to a temp folder, starts, passes the self-tests, and unins
     await gone;
 
     // Stand in for the app's "launch at login" value; uninstall must remove it.
-    expect(spawnSync('reg.exe', ['add', RUN_KEY, '/v', 'Fluister', '/d', exe, '/f'], { stdio: 'ignore' }).status).toBe(
+    expect(spawnSync('reg.exe', ['add', RUN_KEY, '/v', RUN_VALUE, '/d', exe, '/f'], { stdio: 'ignore' }).status).toBe(
       0,
     );
 
@@ -128,7 +131,7 @@ it('installs silently to a temp folder, starts, passes the self-tests, and unins
 
     expect(existsSync(exe), 'exe removed').toBe(false);
     expect(regQuery(UNINSTALL_KEY), 'uninstall entry removed').toBe(false);
-    expect(regQuery(RUN_KEY, 'Fluister'), 'sign-in value removed').toBe(false);
+    expect(regQuery(RUN_KEY, RUN_VALUE), 'sign-in value removed').toBe(false);
     expect(shortcuts(), 'Start-menu shortcut removed').toEqual([]);
     expect(existsSync(defaultInstallDir), 'default install folder never used').toBe(false);
   } finally {
@@ -141,7 +144,7 @@ it('installs silently to a temp folder, starts, passes the self-tests, and unins
     if (installed) {
       spawnSync(path.join(installDir, 'Uninstall Fluister.exe'), ['/S', `_?=${installDir}`], { stdio: 'ignore' });
     }
-    spawnSync('reg.exe', ['delete', RUN_KEY, '/v', 'Fluister', '/f'], { stdio: 'ignore' });
+    spawnSync('reg.exe', ['delete', RUN_KEY, '/v', RUN_VALUE, '/f'], { stdio: 'ignore' });
     spawnSync('reg.exe', ['delete', UNINSTALL_KEY, '/f'], { stdio: 'ignore' });
     for (const s of shortcuts()) await rm(path.join(startMenu, s), { force: true });
     await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
