@@ -1,6 +1,6 @@
 # Packaging (SPEC §3.6, §3.7, §9). `npm run build:dir` = electron-builder --dir: the must-have demo build.
 # S15 adds the engine, the speech host natives and the built-in models (afterPack below);
-# S21 adds the NSIS installer.
+# S21 adds the NSIS installer (`npm run dist`).
 appId: com.fluister.desktop # SPEC §3.6: never change
 productName: Fluister
 executableName: Fluister
@@ -47,9 +47,31 @@ electronFuses:
   onlyLoadAppFromAsar: true
 
 win:
-  target: dir
+  # `npm run build:dir` passes --dir and still gets the unpacked folder; `npm run dist` builds the NSIS installer.
+  target: nsis
   # Unsigned for now (SPEC §9: Smart App Control reads as off on the demo laptop).
   signAndEditExecutable: true
+
+# S21: per-user installer (no administrator rights); the person picks the folder; uninstall keeps their data.
+# The Visual C++ runtime check and the launch-at-sign-in clean-up are in build/installer/installer.nsh.
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  createStartMenuShortcut: true
+  createDesktopShortcut: false
+  runAfterFinish: false
+  shortcutName: Fluister
+  uninstallDisplayName: Fluister
+  artifactName: Fluister-Setup-${version}.${ext}
+  include: build/installer/installer.nsh
+
+# About > Licences data (scripts/licences.mjs writes it before packaging).
+extraResources:
+  - from: build/installer/licences.json
+    to: licences.json
 
 mac:
   target: dir
