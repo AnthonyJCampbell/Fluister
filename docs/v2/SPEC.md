@@ -814,7 +814,7 @@ Done sets `firstRunDone`. Dictating into the practice box uses the normal pipeli
 
 All user-facing text lives in `core/src/strings/`: `messages.ts` (this table; its keys form `MessageCode`) plus one
 file per UI area: `overlay.ts` (S17), `tray.ts` (S16), `settings.ts` (S18), `models.ts` (S20), `history.ts` (S22),
-`welcome.ts` (S19), `recovery.ts` (S32), merged by `en.ts`. S3 creates every file; each owner fills its own. Lint forbids string
+`welcome.ts` (S19), `recovery.ts` (S33), merged by `en.ts`. S3 creates every file; each owner fills its own. Lint forbids string
 literals in JSX. English only.
 Status texts ≤ 40 characters; errors ≤ 120 characters. Tone: plain, calm, says what to do next, no blame.
 Core emits codes; desktop renders the text.

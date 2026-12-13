@@ -127,7 +127,7 @@ Agents append only for a TBD they own (AGENTS.md §5).
   the screen is kept awake while recording, so idle sleep and the idle lock do not cancel a long dictation; a
   failure in a later segment still delivers the earlier text (`transcribe_partial`). Cost: with live
   segmentation off, memory grows by about 115 MB per hour of recording. (SPEC §4.1, §4.3, §4.4.2, §5.2, §5.7, §7;
-  slice S31)
+  slice S32)
 - D35 (2026-12-13, Anthony): **hard rule 3 changes**: a dictation's audio is also kept on disk, encrypted, until it
   is delivered (the recovery recording). It is deleted at once on delivery, cancel or an empty result, and kept
   for at most 24 hours after an engine failure, a crash or a suspend, so it can be transcribed again (Retry in
@@ -135,4 +135,4 @@ Agents append only for a TBD they own (AGENTS.md §5).
   crash, never to cost the dictation. Cost: audio on disk while recording (about 115 MB per hour) and for up to
   24 hours after a failure; the encryption (a per-recording key wrapped by DPAPI, as history) protects against
   other accounts and offline reads, not against a program running as the same user. Without `safeStorage` there
-  is no recovery recording. (SPEC §2 rule 3, §3, §3.6, §4.1, §4.11, §4.12, §5.3, §5.7, §8.5; slice S32)
+  is no recovery recording. (SPEC §2 rule 3, §3, §3.6, §4.1, §4.11, §4.12, §5.3, §5.7, §8.5; slice S33)
