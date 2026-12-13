@@ -120,6 +120,7 @@ describe('Transcriber: silence at the edges of a segment is not sent', () => {
     const result = await s.finish();
     expect(result.ok).toBe(true);
     expect(s.engine.calls.length).toBe(2);
+    // The click with 200 ms of padding on each side: not shorter (no speech lost), not longer (no room tone).
     expect(s.engine.calls[1]!.samples.length).toBeLessThanOrEqual((200 + 300 + 200 + 10) * SPM);
   });
 });
@@ -665,15 +666,12 @@ describe('Transcriber: the VAD hears a gained copy (D30)', () => {
     const r = await dictate(pieces, { live: true });
     expect(r.result.ok).toBe(true);
     expect(r.engine.calls.length).toBe(2);
-    const sent = new Int16Array(r.engine.calls.reduce((n, c) => n + c.samples.length, 0));
-    let at = 0;
-    for (const c of r.engine.calls) {
-      sent.set(c.samples, at);
-      at += c.samples.length;
-    }
-    // Silence at the edges of a segment is not sent (#113); every sample of sound is, unchanged and in order.
-    expect(sent.length).toBeLessThanOrEqual(input.length);
-    expect(sent.filter((x) => x !== 0)).toEqual(input.filter((x) => x !== 0));
+    // Silence at the edges of a segment is not sent (#113); the rest is, unchanged, in order, without overlap.
+    // Speech 0..4700 ms, a pause, speech 5600..8700 ms. The pause cut sits 200 ms after the first speech end (4900),
+    // so the segments are [0, 4900) and [5600 - 200, 8700 + 200): a = max(start, first speech - 200 ms),
+    // b = min(cut, last speech end + 200 ms).
+    const ms = (a: number, b: number) => input.slice(a * SPM, b * SPM);
+    expect(r.engine.calls.map((c) => c.samples)).toEqual([ms(0, 4900), ms(5400, 8900)]);
   });
 
   it('logs speechMs, rmsDbfs and vadGainDb', async () => {
