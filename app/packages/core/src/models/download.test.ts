@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogEntry } from '../contracts/catalog';
 import { FakeHasher, FakeHttp, MemoryFileStore, sha256Hex } from '../contracts/fakes';
-import { downloadEntry, type DownloadDeps } from './download';
+import { downloadEntry, freeSpaceMargin, type DownloadDeps } from './download';
 
 const enc = (s: string): Uint8Array => new TextEncoder().encode(s);
 const A = enc('a'.repeat(1000));
@@ -88,6 +88,21 @@ describe('downloadEntry', () => {
     const { files, deps } = setup(500);
     expect((await run(deps)).res).toEqual({ ok: false, error: 'disk_full' });
     expect(files.paths()).toEqual([]);
+  });
+  it('checks free space first: too little -> disk_full before any write', async () => {
+    const need = A.length + B.length + freeSpaceMargin(A.length + B.length);
+    const { files, deps } = setup(need - 1);
+    expect((await run(deps)).res).toEqual({ ok: false, error: 'disk_full' });
+    expect(files.writes).toEqual([]);
+  });
+  it('enough free space (size plus margin) -> downloads', async () => {
+    const need = A.length + B.length + freeSpaceMargin(A.length + B.length);
+    const { deps } = setup(need * 2);
+    expect((await run(deps)).res.ok).toBe(true);
+  });
+  it('the margin is 5 % but at least 64 MiB', () => {
+    expect(freeSpaceMargin(1000)).toBe(64 * 1024 * 1024);
+    expect(freeSpaceMargin(10 * 1024 ** 3)).toBe(Math.ceil(0.05 * 10 * 1024 ** 3));
   });
   it('another write error → download_failed', async () => {
     const { files, deps } = setup();

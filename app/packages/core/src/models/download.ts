@@ -13,6 +13,10 @@ export interface DownloadDeps {
   hasher: Hasher;
 }
 
+/** Free space we want beyond the model's own size: 5 % (temp files, filesystem slack) but at least 64 MiB, so a
+ * volume that fits the model to the byte does not fill up for the rest of the system and fail midway. */
+export const freeSpaceMargin = (total: number): number => Math.max(64 * 1024 * 1024, Math.ceil(total * 0.05));
+
 const isAbort = (e: unknown): boolean => e instanceof Error && e.name === 'AbortError';
 
 /** Downloads `entry` into `<entry.id>/` of `deps.files`. Progress only increases and ends at 1. */
@@ -40,6 +44,10 @@ export async function downloadEntry(
     await cleanup();
     return { ok: false, error };
   };
+
+  // Free-space check before writing a byte. `null` = the volume cannot say, so we try and let a full disk fail later.
+  const free = await files.freeSpace().catch(() => null);
+  if (free !== null && free < total + freeSpaceMargin(total)) return { ok: false, error: 'disk_full' };
 
   // A previous complete install is replaced only at the very end; start from a clean folder of parts.
   await files.removeDir(dir).catch(() => undefined);
