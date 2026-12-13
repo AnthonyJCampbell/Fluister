@@ -4,7 +4,7 @@ import { messageText } from '@fluister/core/strings/messages';
 import { settings as t } from '@fluister/core/strings/settings';
 import { useEffect, useRef, useState } from 'react';
 import { Keycaps, PageHeader, SettingRow, StatusBanner } from '../../ui';
-import { bridge } from '../bridge';
+import { bridge, type Hotkey } from '../bridge';
 import { captureStep, comboKeys, modifierNames, modsOf } from '../capture';
 import type { KeyCombo } from '@fluister/core/contracts/types';
 import type { PageProps } from './types';
@@ -13,7 +13,9 @@ type Problem = 'in_use' | 'invalid' | null;
 
 export function GeneralPage({ state, headingRef }: PageProps) {
   const { settings, update, saveFailed } = state;
-  const [capturing, setCapturing] = useState(false);
+  const [capturingId, setCapturingId] = useState<Hotkey | null>(null);
+  const capturing = capturingId !== null;
+  const dictating = capturingId === 'dictate';
   const [held, setHeld] = useState<string[]>([]);
   const [problem, setProblem] = useState<Problem>(null);
   const [lastTried, setLastTried] = useState<KeyCombo | null>(null);
@@ -26,7 +28,8 @@ export function GeneralPage({ state, headingRef }: PageProps) {
 
   // While capturing, main has unregistered every shortcut; always give them back (also if the page goes away).
   useEffect(() => {
-    if (!capturing) return;
+    if (capturingId === null) return;
+    const id = capturingId;
     void bridge.beginCapture();
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
@@ -34,20 +37,20 @@ export function GeneralPage({ state, headingRef }: PageProps) {
       if (e.repeat) return;
       const step = captureStep(e);
       if (step.kind === 'pending') return setHeld(modifierNames(step.mods));
-      if (step.kind === 'cancel') return setCapturing(false);
+      if (step.kind === 'cancel') return setCapturingId(null);
       if (step.kind === 'invalid') {
         setLastTried(step.combo);
         setProblem('invalid');
-        return setCapturing(false);
+        return setCapturingId(null);
       }
       setLastTried(step.combo);
       if (applying) return;
       applying = true;
       // Shortcuts stay off until the new one is applied and saved; ending the capture then puts them all back.
       void bridge
-        .setShortcut('dictate', step.combo)
+        .setShortcut(id, step.combo)
         .then((r) => setProblem(r.ok ? null : r.error === 'in_use' ? 'in_use' : 'invalid'))
-        .finally(() => setCapturing(false));
+        .finally(() => setCapturingId(null));
     };
     let applying = false;
     // Released modifiers leave the keycaps again.
@@ -61,10 +64,10 @@ export function GeneralPage({ state, headingRef }: PageProps) {
       void bridge.endCapture();
       changeRef.current?.focus();
     };
-  }, [capturing]);
+  }, [capturingId]);
 
   if (settings === null) return null;
-  const shown = capturing ? held : comboKeys(settings.shortcut.combo);
+  const shown = dictating ? held : comboKeys(settings.shortcut.combo);
   const problemText =
     problem === 'invalid'
       ? messageText('hotkey_invalid')
@@ -76,22 +79,23 @@ export function GeneralPage({ state, headingRef }: PageProps) {
     <>
       <PageHeader title={t.pages.general} description={t.general.description} headingRef={headingRef} />
       {saveFailed ? <StatusBanner intent="error">{t.saveFailed}</StatusBanner> : null}
-      <SettingRow label={t.general.shortcut} description={capturing ? t.general.capturingHelp : t.general.shortcutHelp}>
+      <SettingRow label={t.general.shortcut} description={dictating ? t.general.capturingHelp : t.general.shortcutHelp}>
         {() => (
           <>
-            {capturing && held.length === 0 ? (
+            {dictating && held.length === 0 ? (
               <span role="status">{t.general.capturing}</span>
             ) : (
               <Keycaps keys={shown} />
             )}
-            {capturing ? (
-              <Button onClick={() => setCapturing(false)}>{t.general.cancelCapture}</Button>
+            {dictating ? (
+              <Button onClick={() => setCapturingId(null)}>{t.general.cancelCapture}</Button>
             ) : (
               <Button
                 ref={changeRef}
+                disabled={capturing}
                 onClick={() => {
                   setProblem(null);
-                  setCapturing(true);
+                  setCapturingId('dictate');
                 }}
               >
                 {t.general.change}
@@ -101,6 +105,59 @@ export function GeneralPage({ state, headingRef }: PageProps) {
         )}
       </SettingRow>
       {problemText === null ? null : <StatusBanner intent="error">{problemText}</StatusBanner>}
+      {(
+        [
+          ['pasteLast', t.general.pasteLast, t.general.pasteLastHelp],
+          ['cycleLanguage', t.general.cycleLanguage, t.general.cycleLanguageHelp],
+        ] as const
+      ).map(([id, label, help]) => {
+        const combo = settings.shortcut[id];
+        return (
+          <SettingRow key={id} label={label} description={capturingId === id ? t.general.capturingHelp : help}>
+            {() => (
+              <>
+                {capturingId === id ? (
+                  held.length === 0 ? (
+                    <span role="status">{t.general.capturing}</span>
+                  ) : (
+                    <Keycaps keys={held} />
+                  )
+                ) : combo === null ? (
+                  <span>{t.general.notSet}</span>
+                ) : (
+                  <Keycaps keys={comboKeys(combo)} />
+                )}
+                {capturingId === id ? (
+                  <Button onClick={() => setCapturingId(null)}>{t.general.cancelCapture}</Button>
+                ) : (
+                  <>
+                    <Button
+                      disabled={capturing}
+                      onClick={() => {
+                        setProblem(null);
+                        setCapturingId(id);
+                      }}
+                    >
+                      {t.general.change}
+                    </Button>
+                    {combo === null ? null : (
+                      <Button
+                        disabled={capturing}
+                        onClick={() => {
+                          setProblem(null);
+                          void bridge.setShortcut(id, null);
+                        }}
+                      >
+                        {t.general.clear}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </SettingRow>
+        );
+      })}
       <SettingRow label={t.general.mode}>
         {({ labelId }) => (
           <Select

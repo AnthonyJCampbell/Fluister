@@ -390,7 +390,12 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
     // is focused when the shortcut is pressed; none (no window, locked screen) means the text is copied instead.
     const target = await platform.focus.foregroundTarget();
     const r = await machinePlatform.paste.deliver(text, { method, restoreDelayMs, expectedTarget: target });
-    logger.event('delivery', { dictationId: null, method, result: r.ok ? 'pasted' : 'error', error: r.ok ? null : r.error });
+    logger.event('delivery', {
+      dictationId: null,
+      method,
+      result: r.ok ? 'pasted' : 'error',
+      error: r.ok ? null : r.error,
+    });
     if (r.ok || running.state() !== 'idle') return;
     // Unsafe to paste (elevated target, locked session…): same fallback as a dictation, the text goes to the clipboard.
     const copied = await machinePlatform.paste.copy(text);

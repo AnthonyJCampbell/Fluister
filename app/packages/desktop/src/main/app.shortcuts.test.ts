@@ -57,7 +57,9 @@ const PASTE = { mods: ['ctrl', 'alt'], key: 'KeyV' } as const;
 const CYCLE = { mods: ['ctrl', 'alt'], key: 'KeyL' } as const;
 
 const withShortcuts = (s: FakeSettingsStore) =>
-  s.update({ shortcut: { pasteLast: { ...PASTE, mods: [...PASTE.mods] }, cycleLanguage: { ...CYCLE, mods: [...CYCLE.mods] } } });
+  s.update({
+    shortcut: { pasteLast: { ...PASTE, mods: [...PASTE.mods] }, cycleLanguage: { ...CYCLE, mods: [...CYCLE.mods] } },
+  });
 
 describe('paste last', () => {
   it('registers nothing while the shortcut is null', async () => {
