@@ -63,4 +63,9 @@ Then Anthony merges, or the PM if the autonomy switch allows it (AUTOPILOT.md §
 - Evidence or it did not happen: every finding cites file and line and says how it fails.
 - No style opinions unless they hide a bug. No rewriting the slice's design if it meets the spec.
 - Read-only, except `review-fixer` on the PR branch. Only the review session posts to GitHub.
+- Probes run only from files (a test or script in the review's own worktree, run by Node or Playwright), never as
+  an inline Electron launch. A probe that opens a window or dialog closes it, and every process it starts ends.
+  The desktop-test rules of AGENTS.md §9 apply to every reviewing agent.
+- A failing test is not called a flake until it is shown to fail the same way on `main`, or shown not to run the
+  PR's changed code. A property test that fails with a counterexample is replayed with its seed first.
 - The repository is public: comments never mention anything personal or outside this project.
