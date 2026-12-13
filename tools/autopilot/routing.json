@@ -43,5 +43,7 @@
     "S28": { "model": "sonnet", "heavy": false },
     "S29": { "model": "opus", "heavy": false },
     "S32": { "model": "opus", "heavy": true },
-    "S33": { "model": "opus", "heavy": true }  }
+    "S33": { "model": "opus", "heavy": true },
+    "S34": { "model": "opus", "heavy": true }
+  }
 }

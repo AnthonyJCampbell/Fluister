@@ -1011,7 +1011,8 @@ using the fixed phrases from §8.3a. Anthony posts the result as a pull request 
   actual, expected and diff images. An intentional UI change updates its baselines in the same pull request:
   download that artifact, run `npm run visual:accept -- <folder>`, and commit the new images in a commit of
   their own. The pull request summary names each changed screen and why; a reviewer sends back a baseline change
-  that the summary does not explain.
+  that the summary does not explain. Any slice may update the baselines of the screens its change alters, though
+  `app/e2e/visual/` is S34's: the images only, never the visual tests, masks or tolerance.
 - If an update of the CI runner image shifts every screenshot, one pull request updates all baselines and says so.
 
 ## 9. Engineering rules
