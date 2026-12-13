@@ -1,22 +1,23 @@
 // electron-builder afterPack hook (packages/desktop/electron-builder.yml), run by `npm run build:dir` (SPEC §9, S15).
 // Puts what the packaged app needs to dictate into <resources>, copied from the dev cache (§3.2), and fails the build
 // when anything is missing or does not match its pin:
-//   <resources>/whisper/              the whole pinned whisper.cpp release folder, unmodified (§3.6, §4.4.3); only
-//                                     fetch-engine's own `.fluister-sha256` marker stays behind. The marker must
-//                                     name binary.json's SHA-256, so a stale unpack of an older pin never ships.
+//   <resources>/whisper/              the whole pinned whisper.cpp release folder, unmodified (§3.6, §4.4.3), unpacked
+//                                     fresh from the cached zip after its size and SHA-256 match binary.json; the
+//                                     unpacked dev-cache folder is not trusted.
 //   <resources>/models/<id>/<file>    the default model (settings default `speech.model`) and the VAD model, each
 //                                     file checked against app/models/catalog.json (SHA-256 and size).
 // Then it checks that sherpa-onnx's native module and DLLs sit in app.asar.unpacked (asarUnpack, §9).
 // The copy is done here rather than with `extraResources`, because the dev cache path depends on FLUISTER_DEV_CACHE
 // and LOCALAPPDATA, and the engine folder on binary.json; a static YAML file can express neither (PR Spec questions).
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { devEngineDir, readPin, sha256OfFile } from './fetch-engine.mjs';
+import { readPin, sha256OfFile } from './fetch-engine.mjs';
 import { devCacheDir } from './fetch-models.mjs';
 import { APP_DIR } from './lib/run.mjs';
 
-const ENGINE_MARKER = '.fluister-sha256';
 const DEFAULTS_TS = path.join(APP_DIR, 'packages', 'core', 'src', 'settings', 'defaults.ts');
 const CATALOG_JSON = path.join(APP_DIR, 'models', 'catalog.json');
 /** Files the packaged app loads from app.asar.unpacked (Windows, sherpa-onnx-node's prebuilt win-x64 package). */
@@ -47,11 +48,10 @@ export function resourcesDir(appOutDir, platform, productFilename) {
   return path.join(appOutDir, 'resources');
 }
 
-/** Copies every file and folder in `from` to `to`, except names in `skip` (top level only). */
-async function copyTree(from, to, skip = new Set()) {
+/** Copies every file and folder in `from` to `to`. */
+async function copyTree(from, to) {
   await mkdir(to, { recursive: true });
   for (const entry of await readdir(from, { withFileTypes: true })) {
-    if (skip.has(entry.name)) continue;
     const src = path.join(from, entry.name);
     const dst = path.join(to, entry.name);
     if (entry.isDirectory()) await copyTree(src, dst);
@@ -60,19 +60,44 @@ async function copyTree(from, to, skip = new Set()) {
   }
 }
 
+/** bsdtar reads zip files. On Windows the system's own tar.exe by absolute path (Git Bash's GNU tar cannot), as fetch-engine does. */
+function tarBinary() {
+  return process.platform === 'win32'
+    ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+    : 'tar';
+}
+
+/**
+ * Ships the pinned release folder from the verified zip itself, not from the unpacked dev-cache folder (which anything
+ * could have changed after fetch:engine): the zip is checked against binary.json's size and SHA-256, unpacked into a
+ * fresh temp folder, and that folder is what is copied.
+ */
 export async function bundleEngine(resources, { pin, cache }) {
-  const from = devEngineDir(pin, cache);
-  const mark = await readFile(path.join(from, ENGINE_MARKER), 'utf8').catch(() => null);
-  if (mark === null) throw new Error(`no verified engine in the dev cache (${from}): run npm run fetch:engine`);
-  if (mark.trim() !== pin.sha256) {
-    throw new Error(`the engine in the dev cache is not the pinned ${pin.tag}/${pin.asset}: run npm run fetch:engine`);
+  const zip = path.join(cache, 'engine', pin.tag, pin.asset);
+  const size = await stat(zip).then(
+    (s) => s.size,
+    () => null,
+  );
+  if (size === null) throw new Error(`the engine zip is not in the dev cache (${zip}): run npm run fetch:engine`);
+  if (size !== pin.size || (await sha256OfFile(zip)) !== pin.sha256) {
+    throw new Error(
+      `the engine zip in the dev cache is not the pinned ${pin.tag}/${pin.asset}: run npm run fetch:engine`,
+    );
   }
-  for (const f of ['whisper-server.exe', 'whisper-cli.exe']) {
-    if (!existsSync(path.join(from, f))) throw new Error(`the engine in the dev cache has no ${f}`);
+  const tmp = await mkdtemp(path.join(tmpdir(), 'fluister-engine-'));
+  try {
+    const r = spawnSync(tarBinary(), ['-xf', zip, '-C', tmp], { stdio: 'inherit', shell: false });
+    if (r.status !== 0) throw new Error('could not unpack the engine zip (tar)');
+    const from = path.join(tmp, pin.folder);
+    for (const f of ['whisper-server.exe', 'whisper-cli.exe']) {
+      if (!existsSync(path.join(from, f))) throw new Error(`the engine zip has no ${pin.folder}/${f}`);
+    }
+    const to = path.join(resources, 'whisper');
+    await rm(to, { recursive: true, force: true });
+    await copyTree(from, to);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
   }
-  const to = path.join(resources, 'whisper');
-  await rm(to, { recursive: true, force: true });
-  await copyTree(from, to, new Set([ENGINE_MARKER]));
   console.log(`  • engine   ${pin.tag}/${pin.variant}/${pin.folder} → resources/whisper`);
 }
 
