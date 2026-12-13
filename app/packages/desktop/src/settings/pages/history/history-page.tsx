@@ -76,7 +76,7 @@ export function HistoryPage({ state, headingRef }: PageProps) {
         description={t.description}
         headingRef={headingRef}
         actions={
-          <Button disabled={!usable || total === 0} onClick={() => setConfirming(true)}>
+          <Button disabled={data === null || !data.enabled || total === 0} onClick={() => setConfirming(true)}>
             {t.clearAll}
           </Button>
         }

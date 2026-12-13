@@ -2,6 +2,7 @@
 // states (empty, no results, turned off, unavailable) show the spec texts. Each test reads the store through the harness.
 import { expect, test } from '@playwright/test';
 import { history as t } from '../../packages/core/src/strings/history';
+import { messageText } from '../../packages/core/src/strings/messages';
 import { entry, launchHistory, type LaunchedHistory } from './launch';
 
 let h: LaunchedHistory;
@@ -64,6 +65,8 @@ test('turned off and unavailable show their texts and no list', async () => {
   await expect(h.page.getByText(/No dictations yet/)).toHaveCount(0);
   await expect(h.page.getByRole('button', { name: t.clearAll })).toBeDisabled();
   await h.close();
-  h = await launchHistory([], { available: false });
-  await expect(h.page.getByText(t.unavailable)).toBeVisible();
+  h = await launchHistory([entry(1, 'kept in memory')], { available: false });
+  await expect(h.page.getByText(messageText('history_unavailable'))).toBeVisible();
+  await expect(h.page.getByText('kept in memory')).toBeVisible();
+  await expect(h.page.getByRole('button', { name: t.clearAll })).toBeEnabled();
 });
