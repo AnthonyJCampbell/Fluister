@@ -130,10 +130,12 @@ void app.whenReady().then(() => {
         },
         remove: (id) => {
           historyEntries = historyEntries.filter((e) => e.id !== id);
+          announceHistory();
           return Promise.resolve({ ok: true as const, value: undefined });
         },
         clear: () => {
           historyEntries = [];
+          announceHistory();
           return Promise.resolve({ ok: true as const, value: undefined });
         },
         setLimit: () => Promise.resolve({ ok: true as const, value: undefined }),

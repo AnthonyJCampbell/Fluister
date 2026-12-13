@@ -174,9 +174,8 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
         ? {}
         : createHistoryImpl({
             ...deps.history,
-            notifyChanged: () => {
-              if (!win.isDestroyed()) emit(win.webContents, historyChannels.changed, undefined);
-            },
+            // The store wrapper (deps.history.onChanged, below) already announces every change.
+            notifyChanged: () => undefined,
           }),
     ),
     registerAppIpc(ipc, isOurs, {
