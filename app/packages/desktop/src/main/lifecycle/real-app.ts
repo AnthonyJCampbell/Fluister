@@ -230,8 +230,8 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
       },
     },
     applyShortcut(id, combo) {
-      // pasteLast and cycleLanguage arrive with S25.
-      if (id !== 'dictate' || combo === null) return { ok: false, error: 'invalid' };
+      if (id !== 'dictate') return fluister.applyOptionalShortcut(id, combo);
+      if (combo === null) return { ok: false, error: 'invalid' };
       platform.hotkeys.unregister('dictate');
       const r = platform.hotkeys.register('dictate', combo, dictateHandlers);
       if (!r.ok) platform.hotkeys.register('dictate', settings.get().shortcut.combo, dictateHandlers);
@@ -243,6 +243,7 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
       platform.hotkeys.unregisterAll();
       const r = platform.hotkeys.register('dictate', settings.get().shortcut.combo, dictateHandlers);
       if (!r.ok) logger.event('hotkey_failed', { id: 'dictate', combo: 'settings', error: r.error });
+      fluister.registerOptionalShortcuts();
       const state = fluister.machine.state();
       if (state === 'recording' || state === 'transcribing') {
         const esc = platform.hotkeys.register('cancel', CANCEL_COMBO, {
