@@ -44,5 +44,24 @@ contextBridge.exposeInMainWorld('fluisterSettings', {
     ipcRenderer.invoke('shortcut:set', { id, combo }),
   appInfo: (): Promise<{ version: string; commit: string; os: 'windows' | 'mac' }> => ipcRenderer.invoke('app:info'),
   openLogFolder: (): Promise<void> => ipcRenderer.invoke('app:openLogFolder'),
+  models: {
+    list: (): Promise<unknown[]> => ipcRenderer.invoke('models:list'),
+    download: (id: string): Promise<unknown> => ipcRenderer.invoke('models:download', { id }),
+    cancel: (id: string): Promise<void> => ipcRenderer.invoke('models:cancel', { id }),
+    remove: (id: string): Promise<unknown> => ipcRenderer.invoke('models:delete', { id }),
+    use: (id: string): Promise<unknown> => ipcRenderer.invoke('models:use', { id }),
+    onProgress(
+      listener: (p: { id: string; phase: 'downloading' | 'verifying'; fraction: number }) => void,
+    ): () => void {
+      const on = (_e: unknown, p: { id: string; phase: 'downloading' | 'verifying'; fraction: number }) => listener(p);
+      ipcRenderer.on('models:progress', on);
+      return () => void ipcRenderer.removeListener('models:progress', on);
+    },
+    onChanged(listener: () => void): () => void {
+      const on = () => listener();
+      ipcRenderer.on('models:changed', on);
+      return () => void ipcRenderer.removeListener('models:changed', on);
+    },
+  },
   openExternal: (link: 'privacyMicrophone'): Promise<boolean> => ipcRenderer.invoke('app:openExternal', { link }),
 });
