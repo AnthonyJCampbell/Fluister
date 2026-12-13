@@ -93,7 +93,10 @@ describe('visual:accept', () => {
     await put(bad);
     const result = await acceptBaselines(artifact, baselines);
     expect(result.refused.map((r) => r.file.split(path.sep).join('/'))).toEqual([
-      path.join(artifact, ...bad.split('/')).split(path.sep).join('/'),
+      path
+        .join(artifact, ...bad.split('/'))
+        .split(path.sep)
+        .join('/'),
     ]);
     expect(listBaselines()).toEqual([]);
   });
