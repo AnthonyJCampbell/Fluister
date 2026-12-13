@@ -106,10 +106,17 @@ Agents append only for a TBD they own (AGENTS.md §5).
   segmentation on passes the 5 s limit (1.35 s q8, 1.38 s q5) but not the 30 s limit (2.44 s, 2.54 s); small
   (7.1 s or more) and large-v3-turbo (about 40 s) miss the 5 s limit. Of the whisper configurations other than
   turbo, the lowest WER was 5.5 (small q8, accurate, from 1-4 runs per clip because of the early drop). For S11, whisper.cpp uses
-  the BLAS asset, 4 threads, no `-ac`, `verbose_json`, and a model path made safe by starting in the model's folder
-  (8.3 names are off on the demo laptop). Anthony added Windows Defender folder exclusions during the run
+  the BLAS asset, 4 threads, no `-ac` and `verbose_json`; non-ASCII model paths follow D33. Anthony added Windows Defender folder exclusions during the run
   (about 19:25 UTC); the Parakeet rows and all base and small rows were measured before them, so the pick's numbers
   were measured without exclusions. Only some large-v3-turbo rows and the turbo whisper-cli rows came after.
   Open point: the 30 s result (1.6 s) depends on about 1.3 s of silence at the end of `nl-30s` (the single segment
   is cut 500 ms after the last word, live off minus live on = 782 ms on all 10 runs); with a release within about
   0.9 s of the last word it would take about 2.0-2.4 s, over the 2.0 s limit. Anthony decides how to read the limit.
+- D33 (2026-12-13, Anthony; option 1 of #42 Spec question 1, a deliberate trade-off): for a non-ASCII model path,
+  whisper.cpp's `cwd` stays the engine folder, and Whisper refuses the path with a clear message
+  (`path_unsupported` → `whisper_path_unsupported`) instead of starting. Why: a non-ASCII model path crashes
+  whisper.cpp, and S1a's workaround (`cwd` = the model's folder) makes ggml load `ggml-cpu-*.dll` from that
+  user-writable folder (#84's review), which breaks rule 6. Cost: people whose models folder path is not plain
+  ASCII (usually an accented Windows user name) can't use Whisper; Parakeet, the default, is not affected.
+  Rejected: an engine build with the CPU backend linked in (changes the pinned binary) and an always-ASCII models
+  folder (changes §3.6). Improvement story: #91. (SPEC §4.4.3)

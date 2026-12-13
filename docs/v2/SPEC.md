@@ -167,7 +167,7 @@ interface TranscribeOptions {
 interface Pcm { samples: Int16Array; sampleRate: 16000 }        // mono
 interface Segment { text: string; noSpeechProb?: number; avgLogprob?: number }
 interface Transcript { language: string; languageProbability?: number; speechMs: number | null; segments: Segment[] }
-type EngineError = 'engine_missing' | 'model_invalid' | 'timeout' | 'no_progress' | 'crashed' | 'cancelled';
+type EngineError = 'engine_missing' | 'model_invalid' | 'path_unsupported' | 'timeout' | 'no_progress' | 'crashed' | 'cancelled';
 interface SpeechEngine {
   readonly id: 'whisper' | 'parakeet' | 'fake';
   load(model: InstalledModel): Promise<Result<void, EngineError>>;
@@ -339,7 +339,7 @@ before any `await`. Timers come from the injected `Clock`.
 | transcribing | Esc or suspend | | idle | abort engine; `cancelled` |
 | transcribing | text ready | non-empty after §4.5–4.6 | delivering | unregister Esc |
 | transcribing | text ready | empty | idle | `no_speech` |
-| transcribing | engine error | | idle | `transcribe_timeout` (timeout, no_progress); `engine_failed` (engine_missing, model_invalid); `transcribe_failed` (crashed) |
+| transcribing | engine error | | idle | `transcribe_timeout` (timeout, no_progress); `engine_failed` (engine_missing, model_invalid); `whisper_path_unsupported` (path_unsupported); `transcribe_failed` (crashed) |
 | delivering | deliver ok | | idle | overlay `done` 1.5 s; history add; keep as last dictation |
 | delivering | deliver error | copy ok | idle | overlay `copied` 6 s; history add; keep as last dictation |
 | delivering | deliver error | copy fails | idle | `copy_failed`; history add; keep as last dictation |
@@ -513,12 +513,17 @@ works offline.
   `no_speech_prob`/`avg_logprob` and language probabilities; UTF-8 intact (S1a). whisper-cli's JSON also echoes
   the model path, so it is never logged.
 - **Non-ASCII paths** (the model path; audio files in cli mode): whisper reads arguments in the system code page,
-  and `%LOCALAPPDATA%` contains the user name. Method (S1a, tested with a folder named `Zoë ünï`): a non-ASCII model
-  path makes whisper-cli and whisper-server crash (exit `0xC0000409`), and 8.3 short names are off on the demo
-  laptop, so they cannot be relied on. What works: start the engine with `cwd` = the model's folder and pass `-m`
-  as the bare file name; Windows still loads the backend DLLs from the exe's own folder. This replaces
-  "`cwd` = the engine folder" under **Process** (PR #42, Spec question 1). Non-ASCII audio paths work in whisper-cli as they are.
-- **Self-test at start-up:** version plus 1 s of silence; log the CPU variant loaded. Failure → `engine_failed`.
+  and `%LOCALAPPDATA%` contains the user name, so a non-ASCII model path makes whisper-cli and whisper-server crash
+  (exit `0xC0000409`; S1a, tested with a folder named `Zoë ünï`). 8.3 short names are not always present (they are
+  off on the demo laptop). Starting from the model's folder avoids the crash, but ggml then loads `ggml-cpu-*.dll`
+  from that user-writable folder (shown in #84's review), which breaks rule 6, so it is not used: `cwd` is always
+  the engine folder (**Process**). Instead, the Whisper engine's `load()` refuses a model whose absolute path has any
+  character outside printable ASCII, without starting whisper.cpp, and returns `path_unsupported`; the log records
+  the event code only, never the path. The Models page shows Whisper models as unavailable on such a PC, with the
+  same message (`whisper_path_unsupported`) and no Download button (S20). A known limit, listed in `app/README.md`
+  (S21); Parakeet is not affected. Improvement: #91 (D33). Non-ASCII audio paths work in whisper-cli as they are.
+- **Self-test at start-up:** version plus 1 s of silence; log the CPU variant loaded. Failure → `engine_failed`;
+  `path_unsupported` → `whisper_path_unsupported`.
 
 #### 4.4.4 Parakeet and VAD (`engines/src/parakeet`, `engines/src/vad`)
 
@@ -753,6 +758,7 @@ Core emits codes; desktop renders the text.
 | `transcribe_timeout` | That took too long. The recording was deleted – try again or pick a faster model. |
 | `transcribe_failed` | Couldn't write that down. The recording was deleted. |
 | `engine_failed` | The speech engine didn't start. The log folder has details. |
+| `whisper_path_unsupported` | Whisper can't run on this PC: the Windows user folder has letters like é or ü. Use a Parakeet model instead. |
 | `done` | Done |
 | `copied` | Copied – press Ctrl+V to paste |
 | `hotkey_in_use` | {shortcut} is used by another app. Pick another shortcut. |
