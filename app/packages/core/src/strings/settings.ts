@@ -38,6 +38,12 @@ export const settings = {
     overlayBottomCenter: 'Bottom centre of the screen',
     overlayNearPointer: 'Near the pointer',
     overlayOff: 'Off',
+    pasteLast: 'Paste last dictation',
+    pasteLastHelp: 'Pastes your last dictation again, wherever you are typing. Optional.',
+    cycleLanguage: 'Switch language',
+    cycleLanguageHelp: 'Cycles English, Nederlands and Auto. Optional.',
+    notSet: 'Not set',
+    clear: 'Clear',
   },
   speech: {
     description: 'Language and speed of the speech engine.',
