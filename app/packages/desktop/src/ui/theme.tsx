@@ -9,6 +9,7 @@ import {
   RendererProvider,
   teamsHighContrastTheme,
   tokens as fluent,
+  useFocusVisible,
   type Theme,
 } from '@fluentui/react-components';
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
@@ -98,7 +99,20 @@ function Root({ children }: { children: ReactNode }) {
   return <div className={s.root}>{children}</div>;
 }
 
+/**
+ * Fluent draws its focus ring only on elements carrying `data-fui-focus-visible`, which a FluentProvider's keyboard
+ * detection (Keyborg) sets. We do not use FluentProvider (see above), so nothing set it and the rings never showed.
+ * The scope is <body>, not our root <div>: dialogs render in a portal outside the root.
+ */
+function useKeyboardFocusRings(): void {
+  const scope = useFocusVisible({ targetDocument: document });
+  useLayoutEffect(() => {
+    (scope as { current: HTMLElement | null }).current = document.body;
+  }, [scope]);
+}
+
 export function ThemeProvider({ mode, children }: ThemeProviderProps) {
+  useKeyboardFocusRings();
   const system = useSystemThemeMode();
   const active = mode ?? system;
   const renderer = useMemo(() => createAdoptedStyleRenderer(document), []);

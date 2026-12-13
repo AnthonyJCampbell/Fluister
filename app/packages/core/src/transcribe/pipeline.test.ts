@@ -4,10 +4,10 @@ import { FakeVad } from '@fluister/engines/fake/vad';
 import { describe, expect, it } from 'vitest';
 import { FakeClock } from '../contracts/fakes/clock';
 import { FakeLogger } from '../contracts/fakes/logger';
-import type { Vad } from '../contracts/ports';
+import type { Vad, VadEvent, VadStream } from '../contracts/ports';
 import type { Language } from '../contracts/types';
 import { createTranscriber, defaultFilter, type TranscriberDeps } from './pipeline';
-import { audio, ToneEngine, word, words, SPM, type Piece } from './tone.test-util';
+import { audio, hear, ToneEngine, word, words, SPM, type Piece } from './tone.test-util';
 
 const tick = () => new Promise((r) => setImmediate(r));
 const FRAME = 1600; // 100 ms
@@ -455,5 +455,189 @@ describe('Transcriber: join, filter, formatter, progress and logging', () => {
     };
     await dictate(words([2000, 3000]), { engine: spy, vad: null });
     expect(seen[0]!.every((x) => x === 0)).toBe(true);
+  });
+});
+
+/**
+ * Like the real Silero stream (`SherpaVadStream`), holds a speech end back until a new start or `holdMs` of further
+ * audio, so the end can first arrive in the flush at stop (S30c, #70).
+ */
+class HoldingVad implements Vad {
+  readonly inner = new FakeVad();
+  constructor(private readonly holdMs = 814) {}
+  async createStream(): Promise<VadStream> {
+    const inner = await this.inner.createStream();
+    let fed = 0;
+    let held: VadEvent | null = null;
+    const pass = (events: VadEvent[]): VadEvent[] => {
+      const out: VadEvent[] = [];
+      for (const ev of events) {
+        if (ev.kind === 'speechEnd') held = ev;
+        else {
+          if (held !== null) out.push(held);
+          held = null;
+          out.push(ev);
+        }
+      }
+      if (held !== null && fed / SPM >= held.atMs + this.holdMs) {
+        out.push(held);
+        held = null;
+      }
+      return out;
+    };
+    return {
+      push: (samples) => {
+        fed += samples.length;
+        return pass(inner.push(samples));
+      },
+      flush: () => {
+        const out = pass(inner.flush());
+        if (held !== null) out.push(held);
+        held = null;
+        return out;
+      },
+      dispose: () => inner.dispose(),
+    };
+  }
+}
+
+/**
+ * Like HoldingVad, and a speech start is also reported only `delayMs` after it happened (SherpaVadStream's
+ * DETECTION_LATENCY_MS, about 314 ms), so a word shorter than that is reported only by the flush.
+ */
+class DelayedStartVad implements Vad {
+  readonly inner = new FakeVad();
+  constructor(
+    private readonly delayMs = 314,
+    private readonly holdMs = 814,
+  ) {}
+  async createStream(): Promise<VadStream> {
+    const inner = await this.inner.createStream();
+    let fed = 0;
+    let queue: VadEvent[] = [];
+    const releasable = (i: number): boolean => {
+      const ev = queue[i]!;
+      const nowMs = fed / SPM;
+      if (ev.kind === 'speechStart') return nowMs >= ev.atMs + this.delayMs;
+      return nowMs >= ev.atMs + this.holdMs || (i + 1 < queue.length && releasable(i + 1));
+    };
+    const drain = (): VadEvent[] => {
+      const out: VadEvent[] = [];
+      while (queue.length > 0 && releasable(0)) out.push(queue.shift()!);
+      return out;
+    };
+    return {
+      push: (samples) => {
+        fed += samples.length;
+        queue.push(...inner.push(samples));
+        return drain();
+      },
+      flush: () => {
+        const out = [...drain(), ...queue, ...inner.flush()];
+        queue = [];
+        return out;
+      },
+      dispose: () => inner.dispose(),
+    };
+  }
+}
+
+const SPEECH_4S = words(amps(10, 2)); // 3.9 s of speech
+
+describe('Transcriber: the stop (S30c, #70)', () => {
+  it('speech whose end the VAD reports only in the flush still reaches the engine', async () => {
+    // A cut the flush makes (a pause of 500 ms or more after 3 s of speech) used to be dropped while the segmenter
+    // moved past it, so nothing was left for the tail: no segment at all.
+    for (const stopAfterMs of [550, 650, 800]) {
+      const r = await dictate([[300, 0], ...SPEECH_4S, [stopAfterMs, 0]], { vad: new HoldingVad() });
+      expect(r.result, `stop ${stopAfterMs} ms after the speech`).toEqual({
+        ok: true,
+        value: { text: amps(10, 2).map(word).join(' '), language: 'en' },
+      });
+    }
+  });
+
+  it('a word shorter than the start delay, after a pause, is kept when the flush reports the cut and the word', async () => {
+    // 3.9 s of speech, 600 ms of pause, a 200 ms word, stop: the real VAD reports the cut and the word's start and
+    // end only in the flush. Dropping the flush's cuts leaves the 3.9 s of speech without a segment.
+    const r = await dictate([[300, 0], ...SPEECH_4S, [520, 0], [200, 4000], [50, 0]], { vad: new DelayedStartVad() });
+    expect(r.result).toEqual({
+      ok: true,
+      value: { text: [...amps(10, 2), 4000].map(word).join(' '), language: 'en' },
+    });
+  });
+
+  it('speech that runs into the stop ends up in the tail segment', async () => {
+    const r = await dictate([[300, 0], ...SPEECH_4S, [1500, 0], ...words([4000, 5000, 6000])], {
+      vad: new HoldingVad(),
+    });
+    expect(r.result.ok && r.result.value.text).toBe([...amps(10, 2), 4000, 5000, 6000].map(word).join(' '));
+    expect(r.engine.calls.length).toBe(2);
+    expect(hear(r.engine.calls[1]!.samples)).toEqual(['w4', 'w5', 'w6']);
+  });
+
+  it('two dictations in a row on one pipeline give the same segments', async () => {
+    const s = setup({ vad: new HoldingVad() });
+    const pieces: Piece[] = [[300, 0], ...LONG, ...SPEECH_4S, [600, 0]];
+    const run = async (id: string) => {
+      s.t.begin(id, { language: 'en', quality: 'fast', live: true });
+      await tick();
+      await s.record(audio(pieces));
+      const from = s.engine.calls.length;
+      const result = await s.finish();
+      return { result, segments: s.engine.calls.slice(from).map((c) => c.samples) };
+    };
+    const first = await run('d1');
+    const second = await run('d2');
+    expect(first.result.ok).toBe(true);
+    expect(second.result).toEqual(first.result);
+    expect(second.segments.length).toBe(first.segments.length);
+    second.segments.forEach((seg, i) => expect(seg).toEqual(first.segments[i]));
+  });
+});
+
+describe('Transcriber: the VAD hears a gained copy (D30)', () => {
+  // Speech at amplitude 600 (about −35 dBFS): below the fake VAD's threshold (1000) unless the gain lifts it.
+  const quiet = (pieces: Piece[]): Piece[] => pieces.map(([ms, amp]) => [ms, amp === 0 ? 0 : 600]);
+  const ones = (n: number) => Array<number>(n).fill(1);
+
+  it('finds quiet speech, and the engine receives the original samples, bit for bit', async () => {
+    const pieces = quiet([...words(ones(12)), [900, 0], ...words(ones(8)), [200, 0]]);
+    const input = audio(pieces);
+    const r = await dictate(pieces, { live: true });
+    expect(r.result.ok).toBe(true);
+    expect(r.engine.calls.length).toBe(2);
+    const sent = new Int16Array(r.engine.calls.reduce((n, c) => n + c.samples.length, 0));
+    let at = 0;
+    for (const c of r.engine.calls) {
+      sent.set(c.samples, at);
+      at += c.samples.length;
+    }
+    expect(sent).toEqual(input);
+  });
+
+  it('logs speechMs, rmsDbfs and vadGainDb', async () => {
+    const pieces = quiet(words(ones(10)));
+    const r = await dictate(pieces);
+    const fin = r.logger.events('transcription_finished')[0]!.fields;
+    const input = audio(pieces);
+    const rms = Math.sqrt(input.reduce((n, x) => n + x * x, 0) / input.length);
+    expect(fin['rmsDbfs']).toBeCloseTo(20 * Math.log10(rms / 32768), 1);
+    expect(fin['speechMs']).toBeGreaterThan(3500);
+    expect(fin['vadGainDb']).toBeGreaterThan(20);
+    expect(fin['vadGainDb']).toBeLessThanOrEqual(30);
+  });
+
+  it('logs them on no_speech too, and null without a VAD or without sound', async () => {
+    const r = await dictate([[2000, 0]]);
+    expect(r.result).toEqual({ ok: false, error: 'no_speech' });
+    expect(r.logger.events('transcription_finished')[0]!.fields).toMatchObject({
+      chars: 0,
+      speechMs: 0,
+      rmsDbfs: null,
+      vadGainDb: 30,
+    });
+    const off = await dictate(words([2000]), { vad: null });
+    expect(off.logger.events('transcription_finished')[0]!.fields).toMatchObject({ speechMs: null, vadGainDb: null });
   });
 });

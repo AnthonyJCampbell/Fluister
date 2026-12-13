@@ -21,6 +21,9 @@ export const LOG_EVENT_FIELDS = {
     'segmentsDropped',
     'detectedLanguage',
     'languageProbability',
+    'speechMs',
+    'rmsDbfs',
+    'vadGainDb',
   ],
   /** restore = restored, skipped_changed, skipped_large or none. */
   delivery: [DICTATION, 'method', 'result', 'error', 'restore', 'waitModifiersMs'],

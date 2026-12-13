@@ -51,7 +51,10 @@ Each rule has a test (§8.4, §8.5). A pull request that weakens one is rejected
    outcome (success, empty, error, timeout, cancel). Audio touches the disk only if an engine mode needs a file
    (the whisper-cli fallback): then in the dictation's own folder (§3.6), deleted in a `finally`; on start-up
    that audio folder is emptied.
-   The microphone is open only while recording; all tracks stop within 500 ms of stop or cancel.
+   The microphone is open only while recording, and for the level meter while the Settings window's Microphone
+   page is shown and focused (§5.4): the meter stops when the page is left, the window is minimized or loses
+   focus, or a dictation starts, and never runs during one. All tracks stop within 500 ms of stop, cancel or the
+   meter stopping.
 4. **Network.** The only internet traffic at run time is a model download the user starts.
    The engine may listen on `127.0.0.1` (§4.4). No telemetry, update checks, crash upload, remote fonts
    or spellcheck dictionaries. In `packages/`, only `desktop/src/main/adapters/http.ts` and

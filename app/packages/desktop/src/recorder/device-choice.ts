@@ -36,6 +36,24 @@ export function listInputs(devices: readonly { kind: string; deviceId: string; l
   return out;
 }
 
+/**
+ * D31: whether the device behind a live track is still among the listed audio inputs. A track opened by id reports
+ * that id; one opened as the system default reports the virtual 'default' and the real device's group. The virtual
+ * entries are never matched: for a moment after a removal they can still carry the removed device's group.
+ * null = cannot tell (no real id and no group).
+ */
+export function activeDevicePresent(
+  settings: { deviceId?: string; groupId?: string },
+  inputs: readonly { deviceId: string; groupId?: string }[],
+): boolean | null {
+  const real = inputs.filter((d) => d.deviceId !== '' && !VIRTUAL_DEVICE_IDS.has(d.deviceId));
+  const id = settings.deviceId ?? '';
+  if (id !== '' && !VIRTUAL_DEVICE_IDS.has(id)) return real.some((d) => d.deviceId === id);
+  const group = settings.groupId ?? '';
+  if (group !== '') return real.some((d) => d.groupId === group);
+  return null;
+}
+
 export function chooseDevice(available: readonly InputDevice[], stored: StoredDevice): DeviceChoice {
   const wanted = stored.id !== null || stored.label !== null;
   if (!wanted) return { kind: 'default', fallback: false };

@@ -299,7 +299,9 @@ Sonnet for the rest; AUTOPILOT.md §5).
 - **Owns:** `desktop/src/settings/**` (incl. navigation, router and stub pages for Models and History),
   `desktop/src/preload/settings.ts`, `desktop/src/main/settings-window.ts`,
   `desktop/src/main/ipc/{settings,shortcut,app}.ts`, `desktop/src/shared/ipc/{settings,shortcut,app}.ts`,
-  `core/src/strings/settings.ts`.
+  `core/src/strings/settings.ts`; and, only to open the window from the app: `desktop/src/main/main.ts` (register
+  the settings window, fill S16's empty `openSettings` stub) and `desktop/src/main/lifecycle/real-app.ts` (expose
+  the parts `SettingsWindowDeps` needs: settings store, Platform, recorder device list, level meter).
 - **Goal:** §5.4 pages General, Speech, Microphone (level meter), Text, About; navigation; shortcut capture
   (unregister all while capturing). Pages register in `pages/registry.ts` as `{ id, title, Component, enabled }`;
   Models and History are stubs with `enabled: false`.
@@ -309,13 +311,16 @@ Sonnet for the rest; AUTOPILOT.md §5).
 
 ### S19. Welcome window
 - **Owns:** `desktop/src/welcome/**`, `desktop/src/preload/welcome.ts`, `desktop/src/main/welcome-window.ts`,
-  `core/src/strings/welcome.ts`.
+  `core/src/strings/welcome.ts`, and `desktop/src/main/main.ts` only to register the welcome window and show it on
+  first run.
 - **Done when:** `welcome.e2e.ts` (shown only on first run; choices saved; practice box receives a fake dictation),
   `welcome.a11y.e2e.ts`. **Where:** local. **Needs:** S18. **~1.5 h.**
 
 ### S20. Models page
 - **Owns:** `desktop/src/settings/pages/models/**`, `desktop/src/main/ipc/models.ts`,
-  `desktop/src/shared/ipc/models.ts`, `core/src/strings/models.ts`.
+  `desktop/src/shared/ipc/models.ts`, `core/src/strings/models.ts`; and, only to connect the page: its entry in
+  `settings/pages/registry.ts`, `preload/settings.ts` and `main/settings-window.ts` (expose and register the models
+  IPC), and `lifecycle/real-app.ts` (pass the models dependency built from the model store).
 - **Done when:** `models-page.e2e.ts` (every state in §5.4 via the test server; measured speed shown; page enabled
   in the registry), a11y included. **Where:** local. **Needs:** S9, S18. **~2 h.**
 
@@ -383,7 +388,7 @@ Sonnet for the rest; AUTOPILOT.md §5).
 
 | Slice | Goal | Owns (besides its own new files) | Needs |
 |---|---|---|---|
-| S22 | History page (§4.8 UI), tray History… | `settings/pages/history/**`, `ipc/history.ts` (main + shared), `strings/history.ts`, `main/tray/**` | S5, S18 |
+| S22 | History page (§4.8 UI), tray History… | `settings/pages/history/**`, `ipc/history.ts` (main + shared), `strings/history.ts`, `main/tray/**`; only to connect the page: its entry in `settings/pages/registry.ts`, `preload/settings.ts`, `main/settings-window.ts`, `lifecycle/real-app.ts` (the history store) | S5, S18 |
 | S23 | Paste method + delay on the Text page; `type` method | `platform/src/windows/paste/**`, `settings/pages/text/**` | S13, S18 |
 | S25 | Paste-last and cycle-language shortcuts | `settings/pages/general/**`, `main/tray/**`, `main/app.ts` | S16, S18 |
 | S26 | Download resume (Range + sidecar) and free-space check before download | `core/src/models/**` | S9, S20 |

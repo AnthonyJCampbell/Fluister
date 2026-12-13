@@ -25,6 +25,7 @@ import { createSpeechHost, forkSpeechHost, speechHostWorkerPath } from './speech
 import { startTestApp, TEST_MODEL_ID } from './test-hook';
 import { isTestMode, PROBE_WINDOW, SHELL_HOOK_KEY, testPaths, type ShellTestHook } from './test-mode';
 import { createTray, type AppTray } from './tray/tray';
+import { registerWelcomeWindow, showWelcomeIfFirstRun } from './welcome-window';
 import {
   appliedWebPreferences,
   createWindow,
@@ -49,6 +50,7 @@ if (!app.isPackaged) registerGalleryWindow();
 registerOverlayWindow();
 registerRecorderWindow();
 registerSettingsWindow();
+registerWelcomeWindow();
 
 let refused = false;
 if (testMode) {
@@ -190,6 +192,19 @@ async function start(): Promise<void> {
       quit: () => app.quit(),
     },
   });
+
+  // SPEC §4.11: the Welcome window comes last, and only while the first run is not done.
+  const deps = running?.settingsDeps;
+  if (deps !== undefined) {
+    showWelcomeIfFirstRun(ctx, {
+      settings: deps.settings,
+      platform: deps.platform,
+      applyShortcut: (id, combo) => deps.applyShortcut(id, combo),
+      suspendShortcuts: deps.suspendShortcuts,
+      resumeShortcuts: deps.resumeShortcuts,
+      capabilities: deps.capabilities,
+    });
+  }
 
   powerMonitor.on('suspend', () => running?.app.power('suspend'));
   powerMonitor.on('resume', () => running?.app.power('resume'));
