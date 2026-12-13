@@ -11,6 +11,7 @@ import type { CatalogEntry } from '../../packages/core/src/contracts/catalog';
 import { FileError, type FileStore } from '../../packages/core/src/contracts/ports';
 import type { Settings } from '../../packages/core/src/contracts/settings';
 import { createModelStore } from '../../packages/core/src/models/model-store';
+import { isPathSupported } from '../../packages/engines/src/whisper/process';
 import { defaultSettings } from '../../packages/core/src/settings/defaults';
 import { applySettingsPatch } from '../../packages/core/src/settings/schema';
 import { NodeFileStore } from '../../packages/desktop/src/main/adapters/fs';
@@ -214,6 +215,8 @@ void app.whenReady().then(async () => {
     models: {
       store,
       activeId: () => settings.speech.model,
+      // D33: a fake models folder decides whether Whisper can run.
+      whisperSupported: isPathSupported(process.env['FLUISTER_MODELS_DIR'] ?? 'C:/Users/test/models'),
       defaultId: 'parakeet',
       measured: () => measured,
       activate: (id) => {

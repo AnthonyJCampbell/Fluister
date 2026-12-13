@@ -1,6 +1,7 @@
 // Models page (SPEC §4.9, §5.4): the catalogue with size and labels, and Download / Cancel / Delete / Use. States:
 // not downloaded, downloading (% + MB + Cancel), verifying, ready, active, failed + Retry, disk full.
 import { Badge, Button, makeStyles, ProgressBar, Switch } from '@fluentui/react-components';
+import { messages } from '@fluister/core/strings/messages';
 import { models as t } from '@fluister/core/strings/models';
 import { settings as st } from '@fluister/core/strings/settings';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -135,7 +136,7 @@ export function ModelsPage({ headingRef }: PageProps) {
                       ) : null}
                       {m.builtIn ? <Badge appearance="outline">{t.labels.builtIn}</Badge> : null}
                     </span>
-                    {p !== undefined ? (
+                    {m.unavailable ? null : p !== undefined ? (
                       <>
                         <div className={s.progress} role="status">
                           {p.phase === 'verifying' ? (
@@ -186,6 +187,7 @@ export function ModelsPage({ headingRef }: PageProps) {
                   </div>
                 )}
               </SettingRow>
+              {m.unavailable ? <StatusBanner intent="warning">{messages.whisper_path_unsupported}</StatusBanner> : null}
               {failure !== undefined ? (
                 <StatusBanner intent="error">
                   {failure.kind === 'download'

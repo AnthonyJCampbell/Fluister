@@ -24,10 +24,22 @@ export function registerModelsIpc(
   return registerDomain(ipc, isOurs, modelsChannels, impl, onRefused);
 }
 
+/** app/models/measured.json → RTF per catalogue id. Entries without a finite, positive `rtf` are left out. */
+export function measuredFromJson(json: unknown): MeasuredRtf {
+  const models = (json as { models?: Record<string, { rtf?: unknown } | undefined> } | null)?.models ?? {};
+  const out: Record<string, { rtf: number }> = {};
+  for (const [id, m] of Object.entries(models)) {
+    if (typeof m?.rtf === 'number' && Number.isFinite(m.rtf) && m.rtf > 0) out[id] = { rtf: m.rtf };
+  }
+  return out;
+}
+
 export interface ModelsDeps {
   store: ModelStore;
   /** The model in `speech.model`. */
   activeId(): string;
+  /** D33 (SPEC §4.4.3): false when the models folder path is not printable ASCII; Whisper models are then unavailable. */
+  whisperSupported: boolean;
   /** The default model's id (labelled "Recommended"). */
   defaultId: string;
   /** app/models/measured.json (S1a); empty until it exists. */
@@ -65,6 +77,7 @@ export function createModelsImpl(deps: ModelsDeps): ModelsIpc {
           recommended: label === 'recommended',
           slow: label === 'slow',
           ...(measured[e.id]?.rtf === undefined ? {} : { rtf: measured[e.id]!.rtf! }),
+          unavailable: e.engine === 'whisper' && !deps.whisperSupported,
           large: e.large,
         };
       });

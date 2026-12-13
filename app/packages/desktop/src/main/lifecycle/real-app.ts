@@ -15,10 +15,11 @@ import { FileSettingsStore } from '@fluister/core/settings/store';
 import { messages } from '@fluister/core/strings/messages';
 import { ParakeetEngine } from '@fluister/engines/parakeet/engine';
 import type { SherpaVadModule } from '@fluister/engines/vad/index';
-import { packagedEngineDir, WhisperEngine } from '@fluister/engines/whisper/index';
+import { isPathSupported, packagedEngineDir, WhisperEngine } from '@fluister/engines/whisper/index';
 import { createWindowsPlatform } from '@fluister/platform/windows/index';
 import { electronClipboard, win32Keys } from '@fluister/platform/windows/paste/system';
 import { app, globalShortcut, Notification, powerMonitor, safeStorage, systemPreferences } from 'electron';
+import measuredJson from '../../../../../models/measured.json';
 import catalogJson from '../../../../../models/catalog.json';
 import enginePin from '../../../../../engine/binary.json';
 import { createAudioFolder } from '../adapters/audio-folder';
@@ -30,6 +31,7 @@ import { createHttp } from '../adapters/http';
 import { createApp, type AppStatus, type FluisterApp } from '../app';
 import { createOverlay } from '../overlay-window';
 import { createRecorder } from '../recorder-window';
+import { measuredFromJson } from '../ipc/models';
 import type { SettingsWindowDeps } from '../settings-window';
 import { openExternal } from '../security';
 import { createSpeechHost, speechHostWorkerPath } from '../speech-host';
@@ -68,6 +70,7 @@ function render(code: MessageCode, params?: Record<string, string>): string {
 export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
   const { ctx, paths, logger } = opts;
   const catalog: CatalogEntry[] = parseCatalog(catalogJson);
+  const measuredRtf = measuredFromJson(measuredJson);
   const hasher = new NodeHasher();
   const roots = [paths.builtInModelsDir, paths.modelsDir].filter((r): r is string => r !== null);
 
@@ -162,7 +165,7 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
       if (entry === undefined) return null;
       return (await models.installed()).find((m) => m.id === id) ?? null;
     },
-    measuredRtf: () => null, // app/models/measured.json is S1a's and does not exist yet
+    measuredRtf: (id) => measuredRtf[id]?.rtf ?? null,
     newId: () => crypto.randomUUID(),
     playCue: (cue) => recorderWindow.recorder.playCue(cue),
     accessibility: () => app.isAccessibilitySupportEnabled(),
@@ -245,7 +248,8 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
       store: models,
       activeId: () => settings.get().speech.model,
       defaultId: defaultSettings.speech.model,
-      measured: () => ({}), // app/models/measured.json is S1a's (#42); S9's mapping of its ids comes with it
+      whisperSupported: isPathSupported(paths.modelsDir),
+      measured: () => measuredRtf,
       // The engine reloads when `speech.model` changes (app.ts); a model that fails to start shows engine_failed there.
       activate: async (id) =>
         (await settings.update({ speech: { model: id } })).ok ? { ok: true } : { ok: false, error: 'engine_failed' },

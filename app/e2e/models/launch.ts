@@ -27,7 +27,7 @@ export interface LaunchedModels {
   close(): Promise<void>;
 }
 
-export async function launchModels(): Promise<LaunchedModels> {
+export async function launchModels(opts: { modelsDir?: string } = {}): Promise<LaunchedModels> {
   const root = await mkdtemp(path.join(tmpdir(), 'fluister-models-'));
   const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'build-harness.mjs');
   execFileSync(process.execPath, [script, root]);
@@ -36,6 +36,7 @@ export async function launchModels(): Promise<LaunchedModels> {
     env: {
       ...process.env,
       FLUISTER_SETTINGS_ROOT: root,
+      ...(opts.modelsDir === undefined ? {} : { FLUISTER_MODELS_DIR: opts.modelsDir }),
       FLUISTER_SETTINGS_DIST: path.join(DESKTOP_DIR, 'dist'),
     } as Record<string, string>,
   });

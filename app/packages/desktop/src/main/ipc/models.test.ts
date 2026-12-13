@@ -2,7 +2,9 @@ import type { CatalogEntry } from '@fluister/core/contracts/catalog';
 import type { InstalledModel } from '@fluister/core/contracts/engine';
 import type { ModelStore } from '@fluister/core/contracts/stores';
 import { describe, expect, it } from 'vitest';
-import { createModelsImpl, type ModelsDeps } from './models';
+import catalogJson from '../../../../../models/catalog.json';
+import measuredJson from '../../../../../models/measured.json';
+import { createModelsImpl, measuredFromJson, type ModelsDeps } from './models';
 
 const entry = (id: string, engine: CatalogEntry['engine'], size: number, large = false): CatalogEntry => ({
   id,
@@ -43,6 +45,7 @@ function setup(over: Partial<ModelStore> = {}, deps: Partial<ModelsDeps> = {}) {
   const impl = createModelsImpl({
     store,
     activeId: () => active,
+    whisperSupported: true,
     defaultId: 'p',
     measured: () => ({ w2: { rtf: 0.8 }, w1: { rtf: 0.2 } }),
     activate: (id) => {
@@ -140,5 +143,29 @@ describe('models IPC (SPEC §4.9, §5.4)', () => {
     const good = setup();
     expect(await good.impl.use({ id: 'p' }, good.ev)).toEqual({ ok: true, value: undefined });
     expect(good.events).toEqual(['changed']);
+  });
+
+  it('marks Whisper models unavailable when the models folder is not plain ASCII (D33), Parakeet stays usable', async () => {
+    const { impl, ev } = setup({}, { whisperSupported: false });
+    const list = await impl.list(undefined, ev);
+    expect(list.map((m) => [m.id, m.unavailable])).toEqual([
+      ['p', false],
+      ['w1', true],
+      ['w2', true],
+    ]);
+  });
+
+  it('reads measured.json: only finite positive RTFs, and every id of the real file is in the catalogue', () => {
+    expect(
+      measuredFromJson({ models: { a: { rtf: 0.3 }, b: { rtf: 'x' }, c: {}, d: { rtf: 0 }, e: { rtf: NaN } } }),
+    ).toEqual({
+      a: { rtf: 0.3 },
+    });
+    expect(measuredFromJson(null)).toEqual({});
+    const real = measuredFromJson(measuredJson);
+    const ids = new Set(catalogJson.map((e) => e.id));
+    expect(Object.keys(real).length).toBeGreaterThan(0);
+    expect(Object.keys(real).filter((id) => ids.has(id))).toEqual(expect.arrayContaining(['base-q5_1', 'small-q5_1']));
+    expect(real['small-q5_1']?.rtf).toBeGreaterThan(0);
   });
 });

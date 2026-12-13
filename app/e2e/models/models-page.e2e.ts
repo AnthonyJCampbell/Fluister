@@ -162,3 +162,12 @@ for (const mode of modes) {
     expect(found.map((v) => `${v.id}: ${v.targets.join(' | ')}`)).toEqual([]);
   });
 }
+
+test('a non-ASCII models folder makes Whisper models unavailable, with the message and no Download button (D33)', async () => {
+  await s.close();
+  s = await launchModels({ modelsDir: 'C:/Users/José/models' });
+  await expect(s.page.getByText(messages.whisper_path_unsupported).first()).toBeVisible();
+  await expect(button('Small', t.actions.download)).toHaveCount(0);
+  await expect(button('Tiny', t.actions.download)).toHaveCount(0);
+  await expect(row('Parakeet')).toContainText(t.labels.active);
+});
