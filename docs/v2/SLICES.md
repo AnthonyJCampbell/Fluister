@@ -218,7 +218,9 @@ Sonnet for the rest; AUTOPILOT.md §5).
   refusal of a non-ASCII model path (§4.4.3, D33): the `path_unsupported` value of `EngineError` in
   `core/src/contracts/engine.ts`, its entry in `core/src/dictation/machine.ts`, the `whisper_path_unsupported` row
   in `core/src/strings/messages.ts`, and the error lists of the two fakes (`core/src/contracts/fakes/transcriber.ts`,
-  `engines/src/fake/speech-engine.ts`).
+  `engines/src/fake/speech-engine.ts`), the matching D33 rows in the spec-table tests (`core/src/strings/strings.test.ts`,
+  `core/src/dictation/machine.table.test.ts`), and in `desktop/src/main/app.ts`'s `loadModel` the message shown when
+  a load or self-test returns `path_unsupported`.
 - **Goal:** §4.4.3: warm whisper-server (or the cli fallback S1a chose), argument builder, output parser, progress,
   cancel, self-test, non-ASCII paths, engine path resolver (rule 6), audio folder for the cli fallback.
 - **Done when:** `args.test.ts`, `parse.test.ts`, `engine-path.test.ts` (refuses anything outside
