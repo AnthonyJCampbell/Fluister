@@ -374,7 +374,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
           ? comboText(optional)
           : comboText(deps.settings.get().shortcut.combo);
     logger.event('hotkey_failed', { id, combo: text, error });
-    if (id !== 'dictate') return;
+    if (id === 'cancel') return; // Esc belongs to the machine, which reports its own failure
     // §4.2: the app keeps running, says so and opens Settings › General (once the Settings window exists, S18).
     message('hotkey_in_use', DICTATION_TIMING.errorShowMs, { shortcut: text }, { cue: false });
     deps.openSettings?.('general');

@@ -15,9 +15,14 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 2; i++) await new Promise<void>((resolve) => setImmediate(resolve));
 }
 
-async function start(seed?: (s: FakeSettingsStore) => Promise<unknown>) {
+async function start(
+  seed?: (s: FakeSettingsStore) => Promise<unknown>,
+  arrange?: (p: ReturnType<typeof createFakePlatform>) => void,
+) {
   const clock = new FakeClock(0);
   const platform = createFakePlatform();
+  arrange?.(platform);
+  const views: unknown[] = [];
   const settings = new FakeSettingsStore();
   await settings.load();
   await seed?.(settings);
@@ -31,7 +36,7 @@ async function start(seed?: (s: FakeSettingsStore) => Promise<unknown>) {
     vad: new FakeVad(),
     settings,
     history: new FakeHistoryStore(),
-    overlay: { show: () => undefined },
+    overlay: { show: (v) => void views.push(v) },
     findModel: async (id) => ({ id, engine: 'whisper', files: [], builtIn: true }),
     measuredRtf: () => null,
     newId: () => `d${++ids}`,
@@ -50,7 +55,7 @@ async function start(seed?: (s: FakeSettingsStore) => Promise<unknown>) {
     await settle();
     await advance(1500);
   };
-  return { app, platform, settings, advance, dictate };
+  return { app, platform, settings, advance, dictate, views };
 }
 
 const PASTE = { mods: ['ctrl', 'alt'], key: 'KeyV' } as const;
@@ -154,6 +159,12 @@ describe('changing the shortcuts', () => {
       ok: false,
       error: 'in_use',
     });
+    await t.app.quit();
+  });
+
+  it('shows hotkey_in_use when a saved optional combo is taken at start-up (SPEC 4.2)', async () => {
+    const t = await start(withShortcuts, (p) => p.control.takenCombos.push({ mods: ['ctrl', 'alt'], key: 'KeyV' }));
+    expect(t.views).toContainEqual({ kind: 'message', code: 'hotkey_in_use', params: { shortcut: 'ctrl+alt+KeyV' } });
     await t.app.quit();
   });
 });
