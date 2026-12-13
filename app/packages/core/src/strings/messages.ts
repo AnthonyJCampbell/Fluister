@@ -17,6 +17,8 @@ export const messages = {
   transcribe_timeout: 'That took too long. The recording was deleted – try again or pick a faster model.',
   transcribe_failed: "Couldn't write that down. The recording was deleted.",
   engine_failed: "The speech engine didn't start. The log folder has details.",
+  whisper_path_unsupported:
+    "Whisper can't run on this PC: the Windows user folder has letters like é or ü. Use a Parakeet model instead.",
   done: 'Done',
   copied: 'Copied – press Ctrl+V to paste',
   hotkey_in_use: '{shortcut} is used by another app. Pick another shortcut.',
@@ -52,6 +54,7 @@ export const messageKinds: Record<MessageCodeKey, 'status' | 'error'> = {
   transcribe_timeout: 'error',
   transcribe_failed: 'error',
   engine_failed: 'error',
+  whisper_path_unsupported: 'error',
   done: 'status',
   copied: 'status',
   hotkey_in_use: 'error',

@@ -379,6 +379,7 @@ describe('§4.1 table: transcribing', () => {
       engine_missing: 'engine_failed',
       model_invalid: 'engine_failed',
       crashed: 'transcribe_failed',
+      path_unsupported: 'whisper_path_unsupported',
     });
   });
 
