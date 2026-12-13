@@ -542,7 +542,7 @@ describe('Windows paste: privacy (rule §2.1)', () => {
   });
 });
 
-describe('Windows paste: type method (�4.7 step 5)', () => {
+describe('Windows paste: type method (§4.7 step 5)', () => {
   const typeOpts = (over: Partial<PasteOptions> = {}) => options({ method: 'type', ...over });
 
   it('types the text and never reads, writes or restores the clipboard', async () => {
