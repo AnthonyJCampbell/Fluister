@@ -43,11 +43,10 @@ export function HistoryPage({ state, headingRef }: PageProps) {
   }, [refresh]);
 
   const shown = useMemo(() => searchEntries(data?.entries ?? [], query), [data, query]);
-  if (data === null) return null;
 
   const shortcut = state.settings === null ? '' : comboKeys(state.settings.shortcut.combo).join('+');
   const now = Date.now();
-  const total = data.entries.length;
+  const total = data?.entries.length ?? 0;
 
   async function copy(id: string) {
     const r = await historyBridge.copy(id);
@@ -69,7 +68,7 @@ export function HistoryPage({ state, headingRef }: PageProps) {
     refresh();
   }
 
-  const usable = data.available && data.enabled;
+  const usable = data !== null && data.available && data.enabled;
   return (
     <>
       <PageHeader
@@ -82,48 +81,52 @@ export function HistoryPage({ state, headingRef }: PageProps) {
           </Button>
         }
       />
-      {!data.available ? <StatusBanner intent="warning">{t.unavailable}</StatusBanner> : null}
-      {data.available && !data.enabled ? <StatusBanner intent="info">{t.off}</StatusBanner> : null}
-      {problem !== null ? <StatusBanner intent="error">{t[problem]}</StatusBanner> : null}
-      {copiedId !== null ? <StatusBanner intent="success">{t.copied}</StatusBanner> : null}
-      {total > 0 ? (
-        <Input
-          type="search"
-          aria-label={t.searchLabel}
-          placeholder={t.searchHint}
-          value={query}
-          onChange={(_e, d) => setQuery(d.value)}
-        />
-      ) : null}
-      {total === 0 && usable ? <StatusBanner intent="info">{emptyText(shortcut)}</StatusBanner> : null}
-      {total > 0 && shown.length === 0 ? <StatusBanner intent="info">{t.noResults}</StatusBanner> : null}
-      {shown.length > 0 ? (
-        <ul className={s.list} aria-label={t.listLabel}>
-          {shown.map((e) => (
-            <li key={e.id} className={s.row}>
-              <p className={s.text}>{e.text}</p>
-              <span className={s.meta}>{entryMeta(e, now)}</span>
-              <div className={s.actions}>
-                <Button aria-label={rowActionName(t.copy, e.text)} onClick={() => void copy(e.id)}>
-                  {t.copy}
-                </Button>
-                <Button aria-label={rowActionName(t.delete, e.text)} onClick={() => void remove(e.id)}>
-                  {t.delete}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <ConfirmDialog
-        open={confirming}
-        title={t.confirmTitle}
-        body={t.confirmBody}
-        confirmLabel={t.confirmClear}
-        cancelLabel={t.cancel}
-        onConfirm={() => void clearAll()}
-        onCancel={() => setConfirming(false)}
-      />
+      {data === null ? null : (
+        <>
+          {!data.available ? <StatusBanner intent="warning">{t.unavailable}</StatusBanner> : null}
+          {data.available && !data.enabled ? <StatusBanner intent="info">{t.off}</StatusBanner> : null}
+          {problem !== null ? <StatusBanner intent="error">{t[problem]}</StatusBanner> : null}
+          {copiedId !== null ? <StatusBanner intent="success">{t.copied}</StatusBanner> : null}
+          {total > 0 ? (
+            <Input
+              type="search"
+              aria-label={t.searchLabel}
+              placeholder={t.searchHint}
+              value={query}
+              onChange={(_e, d) => setQuery(d.value)}
+            />
+          ) : null}
+          {total === 0 && usable ? <StatusBanner intent="info">{emptyText(shortcut)}</StatusBanner> : null}
+          {total > 0 && shown.length === 0 ? <StatusBanner intent="info">{t.noResults}</StatusBanner> : null}
+          {shown.length > 0 ? (
+            <ul className={s.list} aria-label={t.listLabel}>
+              {shown.map((e) => (
+                <li key={e.id} className={s.row}>
+                  <p className={s.text}>{e.text}</p>
+                  <span className={s.meta}>{entryMeta(e, now)}</span>
+                  <div className={s.actions}>
+                    <Button aria-label={rowActionName(t.copy, e.text)} onClick={() => void copy(e.id)}>
+                      {t.copy}
+                    </Button>
+                    <Button aria-label={rowActionName(t.delete, e.text)} onClick={() => void remove(e.id)}>
+                      {t.delete}
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <ConfirmDialog
+            open={confirming}
+            title={t.confirmTitle}
+            body={t.confirmBody}
+            confirmLabel={t.confirmClear}
+            cancelLabel={t.cancel}
+            onConfirm={() => void clearAll()}
+            onCancel={() => setConfirming(false)}
+          />
+        </>
+      )}
     </>
   );
 }

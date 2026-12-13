@@ -3,6 +3,7 @@
 // Built by build-harness.mjs; never part of the app.
 import path from 'node:path';
 import { app, session } from 'electron';
+import type { HistoryEntry } from '../../packages/core/src/contracts/history';
 import type { Settings } from '../../packages/core/src/contracts/settings';
 import type { KeyCombo } from '../../packages/core/src/contracts/types';
 import { defaultSettings } from '../../packages/core/src/settings/defaults';
@@ -44,6 +45,13 @@ const log = {
 };
 let meterListener: ((db: number) => void) | null = null;
 let idleListener: ((idle: boolean) => void) | null = null;
+const historyListeners = new Set<() => void>();
+let historyEntries: HistoryEntry[] = [];
+const historyAvailable = true;
+let historyLimit = 100;
+const announceHistory = () => {
+  for (const l of historyListeners) l();
+};
 let win: SettingsWindow;
 
 void app.whenReady().then(() => {
@@ -110,6 +118,33 @@ void app.whenReady().then(() => {
     capabilities: () => ({ keyUp: true, detectsConflicts: true }),
     appInfo: { version: '2.0.0-test', commit: 'abc1234', os: 'windows' },
     openLogFolder: () => log.events.push('logfolder'),
+    history: {
+      store: {
+        load: () => Promise.resolve(),
+        available: () => historyAvailable,
+        list: () => historyEntries,
+        add: (entry) => {
+          historyEntries = [entry, ...historyEntries];
+          announceHistory();
+          return Promise.resolve({ ok: true as const, value: undefined });
+        },
+        remove: (id) => {
+          historyEntries = historyEntries.filter((e) => e.id !== id);
+          return Promise.resolve({ ok: true as const, value: undefined });
+        },
+        clear: () => {
+          historyEntries = [];
+          return Promise.resolve({ ok: true as const, value: undefined });
+        },
+        setLimit: () => Promise.resolve({ ok: true as const, value: undefined }),
+      },
+      limit: () => historyLimit,
+      copyText: () => Promise.resolve({ ok: true as const, value: undefined }),
+      onChanged: (cb) => {
+        historyListeners.add(cb);
+        return () => historyListeners.delete(cb);
+      },
+    },
   });
   win.show();
 
@@ -137,6 +172,10 @@ void app.whenReady().then(() => {
     minimize: () => win.window.minimize(),
     restore: () => win.window.restore(),
     level: (db: number) => meterListener?.(db),
+    addHistory: (entry: HistoryEntry) => {
+      historyEntries = [entry, ...historyEntries];
+      announceHistory();
+    },
   };
   Object.defineProperty(globalThis, '__settingsHarness', { value: harness, enumerable: false });
 });

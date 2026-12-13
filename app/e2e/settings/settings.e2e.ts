@@ -35,6 +35,27 @@ test('navigation shows the seven pages, and moves focus to the h1', async () => 
   );
 });
 
+test('History: navigating there focuses the h1 and lists a seeded dictation over the real preload', async () => {
+  await s.app.evaluate(() => {
+    const harness = (globalThis as unknown as Record<string, Record<string, (...a: unknown[]) => unknown>>)[
+      '__settingsHarness'
+    ]!;
+    harness['addHistory']!({
+      id: 'id-1',
+      time: Date.now(),
+      text: 'seeded dictation',
+      durationMs: 1200,
+      language: 'en',
+      model: 'whisper-base',
+      outcome: 'pasted',
+    });
+  });
+  await go(t.pages.history);
+  await expect(s.page.getByRole('heading', { level: 1 })).toHaveText(t.pages.history);
+  await expect(s.page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(s.page.getByText('seeded dictation')).toBeVisible();
+});
+
 test('General: mode, tap threshold, sign-in, sounds and overlay position are stored', async () => {
   await s.page.getByRole('combobox', { name: t.general.mode }).selectOption('hold');
   await expect.poll(async () => (await stored()).shortcut.mode).toBe('hold');
