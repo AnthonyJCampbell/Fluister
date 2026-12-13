@@ -919,7 +919,7 @@ using the fixed phrases from §8.3a. Anthony posts the result as a pull request 
   against `models/catalog.json`, and the build fails on any mismatch or missing file.
 - Windows 11 Smart App Control may block unsigned executables. On the demo laptop it reads as **off**
   (registry value `VerifiedAndReputablePolicyState` = 0 on 2026-12-08, which should mean off; S1b confirms in Windows Security). Build the demo installer on the demo laptop.
-- Licences: whisper.cpp (MIT), Whisper weights (MIT), Silero VAD (MIT, UNVERIFIED), Parakeet (CC-BY-4.0, needs
+- Licences: whisper.cpp (MIT), Whisper weights (MIT), Silero VAD (MIT, verified D34), Parakeet (CC-BY-4.0, needs
   attribution), Electron/Chromium notices. S21 generates the About › Licences list.
 
 ## 10. macOS profile (S29, later)
@@ -939,7 +939,7 @@ input source on macOS, and macOS 15 rejects Option-only shortcuts.
 | Parakeet and VAD model sources, sherpa-onnx runner, whether Parakeet can force a language | S1d |
 | GPU builds (optional) | S1c |
 | Default shortcut, Esc behaviour, clipboard raw formats, 16 kHz AudioContext, worklet from `app://`, Smart App Control (UNVERIFIED claims in §3.4, §4.3, §4.7) | S1b |
-| Licences marked UNVERIFIED (§9) | S21 |
+| ~~Licences marked UNVERIFIED (§9)~~ resolved by S21, D34 | S21 |
 | Catalogue commit and hashes | S9 |
 | VC++ runtime for other machines (app-local DLLs or `vc_redist`) | S21 |
 | macOS default shortcut | S29 |

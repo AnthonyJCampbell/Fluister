@@ -120,3 +120,7 @@ Agents append only for a TBD they own (AGENTS.md §5).
   ASCII (usually an accented Windows user name) can't use Whisper; Parakeet, the default, is not affected.
   Rejected: an engine build with the CPU backend linked in (changes the pinned binary) and an always-ASCII models
   folder (changes §3.6). Improvement story: #91. (SPEC §4.4.3)
+- D34 (2026-12-13, S21): Silero VAD is MIT. Why: the upstream repository snakers4/silero-vad has a LICENSE file with the
+  MIT licence (Copyright (c) 2020-present Silero Team), checked 2026-12-13; the Hugging Face mirror `csukuangfj/vad`
+  that the pinned file comes from declares no licence of its own, so About › Licences cites the upstream licence.
+  Parakeet's card says cc-by-4.0 (checked the same day) and is listed with its attribution. (SPEC §9, §11)
