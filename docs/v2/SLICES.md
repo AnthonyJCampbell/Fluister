@@ -361,6 +361,30 @@ Sonnet for the rest; AUTOPILOT.md §5).
 - **Where:** local. **Needs:** S24, S30. **~2 h.** **Review:** full. Runs before S30b (both own
   `core/src/transcribe/**`).
 
+### S31. No length cap (D34)
+- **Owns:** `core/src/transcribe/**` (after S30b), `core/src/dictation/machine.ts`, `core/src/settings/defaults.ts`
+  (`DICTATION_TIMING`: drop `maxRecordingMs` and the warning, add the silence stop), `core/src/contracts/ports.ts`
+  (`Transcriber`: `lastSpeechAt`, `cutShort`) and `core/src/contracts/fakes/transcriber.ts`,
+  `core/src/strings/messages.ts` (drop `cap_warning`; add `silence_stop`, `transcribe_partial`) with the matching rows
+  in `core/src/strings/strings.test.ts` and `core/src/dictation/machine.table.test.ts`, `desktop/src/overlay/**` and
+  `desktop/src/shared/ipc/overlay.ts` (timer format, no `cap_warning`), a new `desktop/src/main/adapters/keep-awake.ts`,
+  and `desktop/src/main/app.ts` only to hold and release it.
+- **Goal:** §4.1, §4.3, §4.4.2 step 1, §5.2 and §5.7 as amended by D34: no maximum length; silence stop after
+  3 minutes without speech; memory that stays flat with live segmentation; a failure in a later segment still
+  delivers the earlier text; the laptop stays awake while recording.
+- **Done when:** `machine.table.test.ts` covers the new rows with a fake clock (silence stop at 3:00 and not at
+  2:59; speech at 2:59 restarts the count; 60 minutes of steady speech never stops; hold mode ignores the next
+  dictate up); a pipeline test pushes 60 minutes of synthetic speech with pauses, live on, and the audio held never
+  exceeds the open segment plus the queue (and is released after each final transcript); the pre-checks give the
+  same result as before on the existing fixtures; a fake engine failing on segment 3 of 5 gives the text of
+  segments 1–2 with `cutShort`, then `transcribe_partial`; `keep-awake.test.ts` (fake `powerSaveBlocker`) shows a
+  blocker held exactly while the state is not idle, in the right mode; the overlay shows 1:00:00 at one hour;
+  `cap_warning` appears nowhere. Coverage stays ≥ 90/85.
+- **Manual:** S31.md: a 15-minute dictation that ends with 4 minutes of silence (stops by itself at about 3 minutes
+  of silence, all text delivered, the screen stayed on); the overlay timer past 10:00.
+- **Where:** local. **Needs:** S30b (same `core/src/transcribe/**`); after S11 and before S25 in `app.ts`. **~3 h.**
+  **Review:** full.
+
 ### S14b. Fast microphone start in the app (#72), and a lost Bluetooth microphone (#69)
 - **Owns:** S14's files (`desktop/src/recorder/**`, `desktop/src/preload/recorder.ts`,
   `desktop/src/main/recorder-window.ts`, `desktop/src/main/ipc/recorder.ts`, `desktop/src/shared/ipc/recorder.ts`,
@@ -422,7 +446,7 @@ Push as wide as the dependency graph and the laptop allow.
 | 3 | S30b, S12, S13, S14, then S17, S24 | local, three at a time; critical ones first |
 | 4 | S16 | the first working app, Parakeet only (D27) |
 | 4b | S30c, S14b, S10b, then S30b | follow-ups from the S16 demo check; S30c before S30b (same files); S10b before S18 |
-| 5 | S11, S15, S18, S22, S23, S25, S27 | S11 after the S1a bench; S15 after S11; S22, S23, S25 wait for S18 |
+| 5 | S11, S15, S18, S22, S23, S25, S27, S31 | S11 after the S1a bench; S15 after S11; S22, S23, S25 wait for S18; S31 after S30b (same files) and before S25 in `app.ts` |
 | 6 | S19, S20, S21, S26, S28 | |
 
 **Critical path:** S2 → S3 → S9 → S24 → S16 ≈ 14 agent hours. The S1a bench gates S11 and the final default, not

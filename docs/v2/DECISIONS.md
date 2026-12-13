@@ -120,3 +120,11 @@ Agents append only for a TBD they own (AGENTS.md §5).
   ASCII (usually an accented Windows user name) can't use Whisper; Parakeet, the default, is not affected.
   Rejected: an engine build with the CPU backend linked in (changes the pinned binary) and an always-ASCII models
   folder (changes §3.6). Improvement story: #91. (SPEC §4.4.3)
+- D34 (2026-12-13, Anthony): no maximum dictation length. The 10-minute cap and its 9:30 warning go. A dictation
+  stops when the user stops it, when the microphone is lost, or after 3 minutes with nothing heard as speech
+  (silence stop: what was said is transcribed and delivered). Why: Anthony wants long dictations. What the cap
+  protected is now covered another way: memory stays flat with live segmentation (audio released per segment);
+  the screen is kept awake while recording, so idle sleep and the idle lock do not cancel a long dictation; a
+  failure in a later segment still delivers the earlier text (`transcribe_partial`). Cost: with live
+  segmentation off, memory grows by about 115 MB per hour of recording. (SPEC §4.1, §4.3, §4.4.2, §5.2, §5.7, §7;
+  slice S31)
