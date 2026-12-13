@@ -121,7 +121,7 @@ describe('Transcriber: silence at the edges of a segment is not sent', () => {
     expect(result.ok).toBe(true);
     expect(s.engine.calls.length).toBe(2);
     // The click with 200 ms of padding on each side: not shorter (no speech lost), not longer (no room tone).
-    expect(s.engine.calls[1]!.samples.length).toBeLessThanOrEqual((200 + 300 + 200 + 10) * SPM);
+    expect(s.engine.calls[1]!.samples.length).toBe((200 + 300 + 200) * SPM);
   });
 });
 

@@ -62,6 +62,10 @@ describe('speech followed by room tone until release (real Silero, through the p
     expect(before).toBe(1);
     const sent = engine.calls.map((c) => c.samples.length / 16);
     expect(sent[sent.length - 1]!).toBeLessThanOrEqual(1500);
+    // Lower bounds: the speech is not cut short (4 s of jfk, measured 6304 ms with the first cut) and the tail keeps
+    // the click and its 200 ms of padding on each side (measured 962 ms; the click itself is about 560 ms).
+    expect(sent[0]!).toBeGreaterThanOrEqual(3800);
+    expect(sent[sent.length - 1]!).toBeGreaterThanOrEqual(900);
     expect(sent.reduce((n, x) => n + x, 0)).toBeLessThanOrEqual(8000);
   });
 });
