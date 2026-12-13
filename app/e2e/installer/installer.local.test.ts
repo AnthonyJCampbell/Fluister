@@ -15,8 +15,9 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { DESKTOP_DIR, RELEASE_DIR } from '../../test-support/paths';
 
-const APP_ID = 'com.fluister.desktop';
-const UNINSTALL_KEY = `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${APP_ID}`;
+// electron-builder names the key by a GUID derived from the appId (com.fluister.desktop), found by an install probe.
+const UNINSTALL_ID = '45dc6826-68a9-52d9-a290-a25cd12e71be';
+const UNINSTALL_KEY = `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${UNINSTALL_ID}`;
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 const localAppData = process.env['LOCALAPPDATA'] ?? '';
 const appData = process.env['APPDATA'] ?? '';

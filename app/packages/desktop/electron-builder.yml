@@ -47,6 +47,7 @@ electronFuses:
   onlyLoadAppFromAsar: true
 
 win:
+  icon: assets/brand/app.ico
   # `npm run build:dir` passes --dir and still gets the unpacked folder; `npm run dist` builds the NSIS installer.
   target: nsis
   # Unsigned for now (SPEC §9: Smart App Control reads as off on the demo laptop).
@@ -66,6 +67,10 @@ nsis:
   shortcutName: Fluister
   uninstallDisplayName: Fluister
   artifactName: Fluister-Setup-${version}.${ext}
+  # The Fluister icon on the installer and the uninstaller (the exe's comes from win.icon).
+  installerIcon: assets/brand/app.ico
+  uninstallerIcon: assets/brand/app.ico
+  installerHeaderIcon: assets/brand/app.ico
   include: ../../build/installer/installer.nsh
 
 # About > Licences data (scripts/licences.mjs writes it before packaging).
