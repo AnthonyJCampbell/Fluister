@@ -333,12 +333,15 @@ Sonnet for the rest; AUTOPILOT.md §5).
   in the registry), a11y included. **Where:** local. **Needs:** S9, S18. **~2 h.**
 
 ### S21. Installer
-- **Owns:** NSIS settings in `desktop/electron-builder.yml`, `app/build/installer/**`,
+- **Owns:** NSIS settings and `win.icon` in `desktop/electron-builder.yml`, `app/build/installer/**`,
   `app/scripts/{dist,licences}.mjs`, `app/README.md`, About › Licences data.
 - **Goal:** NSIS per-user installer with both engines, built-in models, the VC++ runtime decision (§11), start-menu
   entry, launch at sign-in, uninstall keeping data; licence list (incl. Parakeet's CC-BY-4.0 attribution);
-  `app/README.md` (install, use, known limits incl. clipboard formats that cannot be restored).
-- **Done when:** `installer.local.test.ts` (silent install to a temp folder, start, self-tests, uninstall).
+  `app/README.md` (install, use, known limits incl. clipboard formats that cannot be restored); the Fluister icon on
+  the exe, the installer and the uninstaller (§9).
+- **Done when:** `installer.local.test.ts` (silent install to a temp folder, start, self-tests, uninstall); a
+  packaged test that `Fluister.exe` and the installer carry the icon from `assets/brand/app.ico` (not Electron's)
+  and that the exe's version info says Fluister.
   **Manual:** S21.md (install, dictate, uninstall). **Where:** local. **Needs:** S15. **~2 h.**
 
 ### Follow-ups from the first dictation (S16 demo check, 2026-12-12)
