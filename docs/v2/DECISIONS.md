@@ -138,3 +138,11 @@ Agents append only for a TBD they own (AGENTS.md §5).
   24 hours after a failure; the encryption (a per-recording key wrapped by DPAPI, as history) protects against
   other accounts and offline reads, not against a program running as the same user. Without `safeStorage` there
   is no recovery recording. (SPEC §2 rule 3, §3, §3.6, §4.1, §4.11, §4.12, §5.3, §5.7, §8.5; slice S33)
+- D37 (2026-12-13, Anthony): visual checks. Playwright screenshot comparisons of the gallery, the Welcome window,
+  each Settings page and the overlay's states, in light, dark and high contrast, against baselines made and
+  compared only on the Windows CI runner. Why: Anthony wants every change to how the app looks to show as a
+  before-and-after diff, starting with the UI polish slice, and an unintended change caught without someone
+  looking at every screen. No Storybook and no new dependency: Playwright is already here, and the gallery already
+  shows every component and state. Cost: baseline images in the repository (under 5 MB) and a longer end-to-end
+  stage; an intentional UI change must update its baselines and explain them. (D36 is kept for S21's licence
+  decision.) (SPEC §8.2, §8.7, §9; slice S34)
