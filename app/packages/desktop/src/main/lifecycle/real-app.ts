@@ -234,7 +234,8 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
       if (combo === null) return { ok: false, error: 'invalid' };
       const { pasteLast, cycleLanguage } = settings.get().shortcut;
       const key = comboKey(combo);
-      if ([pasteLast, cycleLanguage].some((c) => c !== null && comboKey(c) === key)) return { ok: false, error: 'in_use' };
+      if ([pasteLast, cycleLanguage].some((c) => c !== null && comboKey(c) === key))
+        return { ok: false, error: 'in_use' };
       platform.hotkeys.unregister('dictate');
       const r = platform.hotkeys.register('dictate', combo, dictateHandlers);
       if (!r.ok) platform.hotkeys.register('dictate', settings.get().shortcut.combo, dictateHandlers);
