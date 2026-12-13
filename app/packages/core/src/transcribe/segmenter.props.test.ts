@@ -199,7 +199,10 @@ describe('Transcriber properties, VAD off (D22)', () => {
             await new Promise((r) => setImmediate(r));
           }
           const result = await tr.finish(new AbortController().signal);
-          if (ms < PIPELINE.minSpeechMs) return expect(result).toEqual({ ok: false, error: 'no_speech' });
+          if (ms < PIPELINE.minSpeechMs) {
+            expect(result).toEqual({ ok: false, error: 'no_speech' });
+            return;
+          }
           let at = 0;
           let wrong = 0;
           for (const c of engine.calls) {
