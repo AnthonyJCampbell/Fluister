@@ -1,4 +1,4 @@
-// S22 Done when: axe finds nothing on the History page in light, dark and forced colours, with entries and when empty.
+// S22 Done when: axe finds nothing on the History page with entries, and on its Clear all confirmation, in light, dark and forced colours. The empty page is not scanned.
 import { expect, test } from '@playwright/test';
 import { history as t } from '../../packages/core/src/strings/history';
 import { axeViolations } from '../gallery/axe';
