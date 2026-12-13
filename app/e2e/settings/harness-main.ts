@@ -48,7 +48,7 @@ let idleListener: ((idle: boolean) => void) | null = null;
 const historyListeners = new Set<() => void>();
 let historyEntries: HistoryEntry[] = [];
 const historyAvailable = true;
-let historyLimit = 100;
+const historyLimit = 100;
 const announceHistory = () => {
   for (const l of historyListeners) l();
 };
