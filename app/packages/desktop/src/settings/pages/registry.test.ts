@@ -8,8 +8,16 @@ describe('page registry (SPEC §5.4)', () => {
     expect([...pages.map((p) => p.id)].sort()).toEqual([...settingsPage.options].sort());
   });
 
-  it('History is a disabled stub until S22', () => {
-    expect(pages.filter((p) => !p.enabled).map((p) => p.id)).toEqual(['history']);
-    expect(enabledPages().map((p) => p.id)).toEqual(['general', 'speech', 'microphone', 'text', 'models', 'about']);
+  it('every page is enabled once Models (S20) and History (S22) are connected', () => {
+    expect(pages.filter((p) => !p.enabled)).toEqual([]);
+    expect(enabledPages().map((p) => p.id)).toEqual([
+      'general',
+      'speech',
+      'microphone',
+      'text',
+      'models',
+      'history',
+      'about',
+    ]);
   });
 });

@@ -15,7 +15,7 @@ test.afterEach(async () => {
 const go = (name: string) => s.page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
 const stored = () => s.call('settings');
 
-test('navigation shows the six pages, hides the History stub, and moves focus to the h1', async () => {
+test('navigation shows the seven pages, and moves focus to the h1', async () => {
   const nav = s.page.getByRole('navigation', { name: t.navLabel });
   await expect(nav.getByRole('button')).toHaveText([
     t.pages.general,
@@ -23,6 +23,7 @@ test('navigation shows the six pages, hides the History stub, and moves focus to
     t.pages.microphone,
     t.pages.text,
     t.pages.models,
+    t.pages.history,
     t.pages.about,
   ]);
   await go(t.pages.speech);

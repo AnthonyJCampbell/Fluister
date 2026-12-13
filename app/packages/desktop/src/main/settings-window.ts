@@ -4,10 +4,12 @@ import type { Platform } from '@fluister/core/contracts/platform';
 import type { SettingsStore } from '@fluister/core/contracts/stores';
 import type { KeyCombo, Result } from '@fluister/core/contracts/types';
 import { app, type BrowserWindow } from 'electron';
+import { historyChannels } from '../shared/ipc/history';
 import { modelsChannels } from '../shared/ipc/models';
 import { settingsChannels, type SettingsPage } from '../shared/ipc/settings';
 import { registerAppIpc } from './ipc/app';
 import { emit } from './ipc/register';
+import { createHistoryImpl, registerHistoryIpc, type HistoryIpcDeps } from './ipc/history';
 import { createModelsImpl, registerModelsIpc, type ModelsDeps } from './ipc/models';
 import { registerSettingsIpc } from './ipc/settings';
 import { registerShortcutIpc } from './ipc/shortcut';
@@ -62,6 +64,8 @@ export interface SettingsWindowDeps {
   openLogFolder(): void;
   /** The Models page (S20). Without it the page's channels answer `not_built`. */
   models?: Omit<ModelsDeps, 'emitProgress' | 'emitChanged'>;
+  /** The History page (S22). `onChanged` fires after every add, delete, clear or limit change. */
+  history?: Omit<HistoryIpcDeps, 'notifyChanged'> & { onChanged(cb: () => void): () => void };
 }
 
 export interface SettingsWindow {
@@ -163,6 +167,18 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
             },
           }),
     ),
+    registerHistoryIpc(
+      ipc,
+      isOurs,
+      deps.history === undefined
+        ? {}
+        : createHistoryImpl({
+            ...deps.history,
+            notifyChanged: () => {
+              if (!win.isDestroyed()) emit(win.webContents, historyChannels.changed, undefined);
+            },
+          }),
+    ),
     registerAppIpc(ipc, isOurs, {
       info: () => deps.appInfo,
       openLogFolder: () => {
@@ -178,6 +194,10 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
     emit(win.webContents, settingsChannels.changed, s);
     // The model in use may have changed (tray, Speech page): the Models page re-reads its list.
     emit(win.webContents, modelsChannels.changed, undefined);
+  });
+
+  const stopHistory = deps.history?.onChanged(() => {
+    if (!win.isDestroyed()) emit(win.webContents, historyChannels.changed, undefined);
   });
 
   // Closing hides: the first close shows the still_running notice (S16's lifecycle), the window is reused.
@@ -247,6 +267,7 @@ export function createSettingsWindow(ctx: WindowContext, deps: SettingsWindowDep
       app.off('before-quit', onBeforeQuit);
       endSession();
       stopChanges();
+      stopHistory?.();
       stopIdle();
       for (const r of regs) r.dispose();
       if (!win.isDestroyed()) win.destroy();
