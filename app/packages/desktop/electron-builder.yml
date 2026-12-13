@@ -1,5 +1,5 @@
 # Packaging (SPEC §3.6, §3.7, §9). `npm run build:dir` = electron-builder --dir: the must-have demo build.
-# Later: S15 adds the engine, speech host natives and built-in models (extraResources from the dev cache);
+# S15 adds the engine, the speech host natives and the built-in models (afterPack below);
 # S21 adds the NSIS installer.
 appId: com.fluister.desktop # SPEC §3.6: never change
 productName: Fluister
@@ -25,6 +25,12 @@ asar: true
 asarUnpack:
   - '**/*.node'
   - '**/*.dll'
+
+# S15: the engine release folder, the default model and the VAD model go into <resources>/whisper and
+# <resources>/models, copied from the dev cache and checked against their pins; the build fails on a mismatch
+# or when the sherpa-onnx natives are not unpacked. (Not extraResources: the dev cache path comes from
+# FLUISTER_DEV_CACHE / LOCALAPPDATA and the engine folder from app/engine/binary.json.)
+afterPack: ../../scripts/package-smoke.mjs
 
 # Prebuilt N-API binaries only: never compile on install or package (SPEC §3.1).
 npmRebuild: false
