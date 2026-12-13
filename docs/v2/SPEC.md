@@ -924,6 +924,7 @@ exits 1 with "not built yet (SNN)" until its owner replaces it. `verify`, `verif
 | `test:e2e` | Playwright `_electron` with fakes via test mode (§3.4); < 10 tests per file, suite < 5 min | Windows CI and locally |
 | `test:packaged` | starts the `build:dir` output: smoke, fuses, test-hook gate | Windows CI and locally |
 | `test:local` | real shortcut, paste, microphone; opt-in | this laptop only |
+| `test:visual` | screenshots of the gallery, Welcome, Settings and overlay against committed baselines (§8.7) | Windows CI only, in the end-to-end stage |
 
 Shared contract suites live in `core/src/contracts/suites/` as functions that take a factory; each package
 runs them from its own test file. The local HTTP test server lives in `app/test-support/`.
@@ -992,12 +993,34 @@ Each slice that touches hardware or visuals writes `docs/v2/manual-checks/SNN.md
 10 minutes, run from the pull request's `win-unpacked.zip` artifact, as a table Step | Expected | Log evidence,
 using the fixed phrases from §8.3a. Anthony posts the result as a pull request comment.
 
+### 8.7 Visual checks (D37)
+
+`test:visual` compares screenshots with Playwright's `toHaveScreenshot` against baseline images committed in
+`app/e2e/visual/`, so a change to how the app looks shows up as a before-and-after diff.
+- **What:** the gallery (every shared component and state, §5.1) in light, dark and high contrast; the Welcome
+  window; each Settings page; the overlay's states where its test harness can show them.
+- **Where:** baselines are made and compared only on the Windows CI runner, because fonts and graphics differ
+  between machines. The end-to-end stage runs `test:visual` after `test:e2e`. Locally, `test:e2e` leaves the
+  visual checks out and says so in one line; `npm run test:visual` off CI writes the screenshots to
+  `test-results/visual-local/` for a look and compares nothing. Selection is by configuration, never `.skip`.
+- **Stable pictures:** a fixed window size, scale factor 1, animations and the text caret off, data from the fakes
+  and the fake clock; anything that still changes between runs (a version, a date, a device name) is masked. One
+  small tolerance, set in one place, lets anti-aliasing through and still catches a 1-pixel border or a changed
+  colour token.
+- **When a screenshot differs or is missing,** the stage fails, and its `test-reports-e2e` artifact holds the
+  actual, expected and diff images. An intentional UI change updates its baselines in the same pull request:
+  download that artifact, run `npm run visual:accept -- <folder>`, and commit the new images in a commit of
+  their own. The pull request summary names each changed screen and why; a reviewer sends back a baseline change
+  that the summary does not explain.
+- If an update of the CI runner image shifts every screenshot, one pull request updates all baselines and says so.
+
 ## 9. Engineering rules
 
 - `npm ci` with the committed lockfile. Install scripts are allowed only for packages on a short list in
   `app/package.json` (at least `electron`); use npm's script allowlist if the installed npm has one.
 - A new dependency needs a line in the pull request's plan: purpose, licence, last release, install scripts.
-- Never commit binaries, models, audio (except public fixtures), secrets or `.claude/worktrees/`.
+- Never commit binaries, models, audio (except public fixtures), secrets or `.claude/worktrees/`. The screenshot
+  baselines in `app/e2e/visual/` (§8.7) are the one exception for images; they stay under 5 MB in total.
 - CI caches npm, the pinned engine and the `tiny`/`base` models by hash.
 - `build:dir` (electron-builder `--dir`) is the must-have demo build; the NSIS installer (S21) is the nice-to-have.
   `asarUnpack: ["**/*.node"]`; engine and built-in models via `extraResources`, copied from the dev cache.

@@ -444,6 +444,26 @@ Sonnet for the rest; AUTOPILOT.md §5).
   Esc closes it.
 - **Manual:** S10.md step 4 again. **Where:** local. **Needs:** S10. **~1 h.** **Review:** light. Before S18.
 
+### S34. Visual checks (D37)
+- **Owns:** `app/e2e/visual/**` (new: the tests and their baseline images), `app/playwright.visual.config.ts`
+  (new), `app/scripts/visual-accept.mjs` (new) and its unit test, `app/scripts/test-e2e.mjs` only to run the
+  visual configuration after the e2e suite when `CI=true`, and `app/package.json` only for the `test:visual` and
+  `visual:accept` scripts.
+- **Goal:** §8.7: screenshot checks of the gallery (every component and state) in light, dark and high contrast,
+  the Welcome window, each Settings page, and the overlay's states if its harness allows; stable pictures (fixed
+  size and scale, no animation or caret, fixed data, the rest masked) and one tolerance in one place; baselines
+  made on the Windows CI runner; `visual:accept` copies the actual images from a downloaded `test-reports-e2e`
+  artifact into the baseline folder. No new dependency and no change under `.github/`.
+- **Done when:** on CI the end-to-end stage runs the visual suite after the e2e suite and is green with the
+  committed baselines, on two runs of the same commit; the pull request links one CI run of a throwaway commit
+  that changed one colour token and failed with a diff image in `test-reports-e2e` (proof that the check sees a
+  real change); `visual-accept.test.ts` shows that only actual images are copied, to the right baseline names, and
+  anything else is refused; locally `npm run test:e2e` says the visual checks run on CI only, and `npm run
+  test:visual` writes the screenshots to `test-results/visual-local/` without comparing; the baselines total
+  under 5 MB; fewer than 10 tests per file.
+- **Where:** local + Windows CI. **Needs:** S10, S18, S19, S20, S22, S23 (the screens it captures). Before the UI
+  polish slice (#109), so that slice's pull request shows its changes as diffs. **~3 h.** **Review:** light.
+
 ## Phase 4: more features (in this order)
 
 | Slice | Goal | Owns (besides its own new files) | Needs |
@@ -475,7 +495,7 @@ Push as wide as the dependency graph and the laptop allow.
 | 4 | S16 | the first working app, Parakeet only (D27) |
 | 4b | S30c, S14b, S10b, then S30b | follow-ups from the S16 demo check; S30c before S30b (same files); S10b before S18 |
 | 5 | S11, S15, S18, S22, S23, S25, S27, S32, S33 | S11 after the S1a bench; S15 after S11; S22, S23, S25 wait for S18; S32 after S30b (same files) and before S25 in `app.ts`; S33 after S32 |
-| 6 | S19, S20, S21, S26, S28 | |
+| 6 | S19, S20, S21, S26, S28, S34 | S34 before the UI polish slice (#109) |
 
 **Critical path:** S2 → S3 → S9 → S24 → S16 ≈ 14 agent hours. The S1a bench gates S11 and the final default, not
 the first working app (D27). S16a moves the first end-to-end run from S16 into Phase 1. Local work is the bottleneck (four cores, three local agents); cloud work is not.
