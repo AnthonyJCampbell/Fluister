@@ -225,8 +225,9 @@ interface RecoveryStore {          // §4.12: the encrypted recovery recording; 
   kept(): Promise<{ dictationId: string; startedAt: number; ms: number } | null>;
   read(dictationId: string): AsyncIterable<Int16Array>;
 }
-interface Http { get(url: string, opts: { signal: AbortSignal; onBytes(n: number, total: number | null): void }):
-  Promise<Result<AsyncIterable<Uint8Array>, 'network' | 'http_status' | 'redirect_not_https'>> }
+interface Http { get(url: string, opts: { signal: AbortSignal; onBytes(n: number, total: number | null): void;
+  from?: number }): Promise<Result<{ status: 200 | 206; body: AsyncIterable<Uint8Array> },
+  'network' | 'http_status' | 'redirect_not_https'>> }   // from: ask for bytes from this offset (D38)
 interface Logger { event(name: LogEvent, fields?: Record<string, LogValue>): void; error(code: ErrorCode, err?: unknown): void }
 type LogValue = string | number | boolean | null;
 // Also in contracts: Settings type (§4.10; defaults live in settings/defaults.ts, not frozen),
@@ -666,9 +667,15 @@ Applied to the engine's segments, in this order. Every rule has its own test tab
 - **Hashes are never typed by an agent.** `npm run pin:models` reads `lfs.oid` from the Hugging Face API for
   the pinned commit (or downloads and hashes files hosted elsewhere) and writes `catalog.json`. A missing or
   malformed hash fails the tests.
-- Download: write to `<name>.part`, follow only `https:` redirects, verify SHA-256, then rename. Cancel or
-  failure deletes the `.part` file. Hash mismatch → delete and `hash_mismatch`; a full disk → `disk_full`. Resume and a free-space check
-  come in S26; until then an interrupted download is an error and starts over.
+- Download: write to `<name>.part`, follow only `https:` redirects, verify SHA-256, then rename. A cancel by the
+  person deletes the `.part` file. Hash mismatch → delete and `hash_mismatch`; a full disk → `disk_full`.
+  Before a download starts, free space is checked against the file's size (S26).
+- **Resume (S26, D38):** a download cut off by a network failure, a quit or a crash keeps its `.part` file and a
+  sidecar `<name>.part.json` (URL, size and SHA-256 of the pinned catalogue entry). The next attempt asks for the
+  rest with `Http.get(url, { from })`: a 206 answer appends; a 200 answer (the server ignored the range) starts
+  over from the first byte; any other status is `http_status`. A changed pin, or a sidecar that does not match the
+  catalogue entry, deletes both files and starts over. The whole-file SHA-256 check stays as strict as without
+  resume, and a resumed file that fails it is deleted with its sidecar.
 - Built-in models (in `<resources>/models/`) show as "Built-in" and cannot be deleted.
 - Labels: the default model is "Recommended"; models with measured RTF above 0.5 on the demo laptop say
   "Slow on most laptops"; large models are hidden behind "Show all models".
