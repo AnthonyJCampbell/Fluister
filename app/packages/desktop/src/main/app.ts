@@ -144,6 +144,8 @@ const ERROR_CODES: ReadonlySet<MessageCode> = new Set<MessageCode>([
   'hotkey_in_use',
 ]);
 
+/** Same combo regardless of modifier order. */
+export const comboKey = (c: KeyCombo): string => [...c.mods].sort().join('+') + '+' + c.key;
 export const comboText = (combo: { mods: readonly string[]; key: string }): string =>
   [...combo.mods, combo.key].join('+');
 
@@ -448,7 +450,14 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
         platform.hotkeys.unregister(id);
         return { ok: true, value: undefined };
       }
-      const previous = deps.settings.get().shortcut[id];
+      // Compared by value: during capture unregisterAll has emptied the platform's own bindings.
+      const { shortcut } = deps.settings.get();
+      const other = id === 'pasteLast' ? shortcut.cycleLanguage : shortcut.pasteLast;
+      const key = comboKey(combo);
+      if (comboKey(shortcut.combo) === key || (other !== null && comboKey(other) === key)) {
+        return { ok: false, error: 'in_use' };
+      }
+      const previous = shortcut[id];
       platform.hotkeys.unregister(id);
       const r = platform.hotkeys.register(id, combo, optionalHandlers[id]);
       if (!r.ok && previous !== null) platform.hotkeys.register(id, previous, optionalHandlers[id]);

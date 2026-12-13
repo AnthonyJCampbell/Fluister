@@ -142,4 +142,18 @@ describe('changing the shortcuts', () => {
     expect(t.platform.control.registered().has('pasteLast')).toBe(false);
     await t.app.quit();
   });
+
+  it('applyOptionalShortcut rejects the dictate combo and the other optional combo, also while capturing', async () => {
+    const t = await start(withShortcuts);
+    t.platform.hotkeys.unregisterAll();
+    expect(t.app.applyOptionalShortcut('pasteLast', t.settings.get().shortcut.combo)).toEqual({
+      ok: false,
+      error: 'in_use',
+    });
+    expect(t.app.applyOptionalShortcut('pasteLast', { mods: ['alt', 'ctrl'], key: 'KeyL' })).toEqual({
+      ok: false,
+      error: 'in_use',
+    });
+    await t.app.quit();
+  });
 });

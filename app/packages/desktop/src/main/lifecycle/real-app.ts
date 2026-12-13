@@ -29,7 +29,7 @@ import { SafeStorageCrypto } from '../adapters/crypto';
 import { NodeFileStore } from '../adapters/fs';
 import { NodeHasher } from '../adapters/hasher';
 import { createHttp } from '../adapters/http';
-import { createApp, type AppStatus, type FluisterApp } from '../app';
+import { comboKey, createApp, type AppStatus, type FluisterApp } from '../app';
 import { createOverlay } from '../overlay-window';
 import { createRecorder } from '../recorder-window';
 import { measuredFromJson } from '../ipc/models';
@@ -232,6 +232,9 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
     applyShortcut(id, combo) {
       if (id !== 'dictate') return fluister.applyOptionalShortcut(id, combo);
       if (combo === null) return { ok: false, error: 'invalid' };
+      const { pasteLast, cycleLanguage } = settings.get().shortcut;
+      const key = comboKey(combo);
+      if ([pasteLast, cycleLanguage].some((c) => c !== null && comboKey(c) === key)) return { ok: false, error: 'in_use' };
       platform.hotkeys.unregister('dictate');
       const r = platform.hotkeys.register('dictate', combo, dictateHandlers);
       if (!r.ok) platform.hotkeys.register('dictate', settings.get().shortcut.combo, dictateHandlers);
