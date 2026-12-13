@@ -59,6 +59,84 @@ export function findOffset(recording: Int16Array, fixture: Int16Array, maxOffset
   return fine;
 }
 
+/** Block length for matchFixture: 50 ms at 16 kHz. */
+const BLOCK = 800;
+/** How far one block's lag may move from the previous block's: 150 ms at 16 kHz, half again the length budget, so a
+ * step that breaks the budget is still followed and reported in lengthError. */
+const STEP = 2400;
+
+/**
+ * Follows a fixture through a recording in 50 ms blocks, for the recorder e2e tests. Each voiced block of the fixture
+ * is found near the previous block's position, so silence Chromium inserts when its capture FIFO runs dry (whole 10 ms
+ * buffers, seen under load: #101) or audio that went missing shows up as a step in the lag instead of spoiling the
+ * comparison. `matched`: the share of voiced blocks that correlate above 0.9 where they were found. `lengthError`:
+ * how far the fixture's length in the recording differs from the fixture, in samples (last voiced block's lag minus
+ * the first one's), so inserted and lost audio both count against the length budget.
+ */
+export function matchFixture(
+  recording: Int16Array,
+  fixture: Int16Array,
+  rate = 16_000,
+): { matched: number; lengthError: number; blocks: number } {
+  const start = findOffset(recording, fixture, 3 * rate, rate);
+  let lag = start;
+  let first: number | null = null;
+  let last = start;
+  let blocks = 0;
+  let good = 0;
+  for (let k = 0; k + BLOCK <= fixture.length; k += BLOCK) {
+    if (!voiced(fixture, k, BLOCK)) continue;
+    blocks++;
+    // Where the previous block was found, give or take a few samples; only if the block is not there, the wide search.
+    let [best, bestLag] = search(recording, fixture, k, lag - 3, lag + 3, 1);
+    if (best <= 0.95) {
+      const [wide, wideLag] = search(recording, fixture, k, lag - STEP, lag + STEP, 2);
+      [best, bestLag] = search(recording, fixture, k, wideLag - 2, wideLag + 2, 1);
+      if (wide > best) [best, bestLag] = [wide, wideLag];
+    }
+    if (best > 0.9) {
+      good++;
+      lag = bestLag;
+      first ??= bestLag;
+      last = bestLag;
+    }
+  }
+  return { matched: blocks === 0 ? 0 : good / blocks, lengthError: Math.abs(last - (first ?? last)), blocks };
+}
+
+/** The best correlation of fixture block `k` in `recording` for lags from..to (every `step`), and its lag. */
+function search(
+  recording: Int16Array,
+  fixture: Int16Array,
+  k: number,
+  from: number,
+  to: number,
+  step: number,
+): [number, number] {
+  let best = -Infinity;
+  let bestLag = from;
+  for (let d = from; d <= to; d += step) {
+    const o = k + d;
+    if (o < 0 || o + BLOCK > recording.length) continue;
+    const c = correlation(recording, o, fixture, k, BLOCK);
+    if (c > best) {
+      best = c;
+      bestLag = d;
+    }
+  }
+  return [best, bestLag];
+}
+
+/** Whether a block holds sound (speech), not the fixture's quiet gaps where correlation means little. */
+function voiced(samples: Int16Array, at: number, n: number): boolean {
+  let m = 0;
+  for (let i = 0; i < n; i++) m += samples[at + i]!;
+  m /= n;
+  let v = 0;
+  for (let i = 0; i < n; i++) v += (samples[at + i]! - m) ** 2;
+  return Math.sqrt(v / n) >= 300;
+}
+
 /** Index of the last sample whose magnitude is above `threshold`, or -1. */
 export function lastAbove(samples: Int16Array, threshold: number): number {
   for (let i = samples.length - 1; i >= 0; i--) if (Math.abs(samples[i]!) > threshold) return i;

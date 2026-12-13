@@ -5,7 +5,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { FIXTURES_DIR } from '../../test-support/paths';
-import { correlation, findOffset, wavSamples } from './align';
+import { matchFixture, wavSamples } from './align';
 import { launchRecorder, type LaunchedRecorder } from './launch';
 
 const RATE = 16_000;
@@ -79,25 +79,14 @@ test('records the whole fixture: first frame, 100 ms frames, its length within �
   recording = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
   expect(recording.length).toBe(stats.samples);
 
-  // Where the fixture starts, from its second second; and where its last second sits, searched ±150 ms around that.
-  const start = findOffset(recording, fixture, 3 * RATE, RATE);
-  expect(correlation(recording, start + RATE, fixture, RATE, RATE)).toBeGreaterThan(0.9);
-  const lastSecond = fixture.length - RATE;
-  let end = start;
-  let best = -Infinity;
-  for (let d = -2400; d <= 2400; d += 2) {
-    const o = start + d + lastSecond;
-    if (o < 0 || o + RATE > recording.length) continue;
-    const c = correlation(recording, o, fixture, lastSecond, RATE);
-    if (c > best) {
-      best = c;
-      end = start + d;
-    }
-  }
-  expect(best).toBeGreaterThan(0.9);
-  // The fixture's length in the recording matches the fixture within ±100 ms: no frames lost or doubled. (Chromium may
-  // insert a 10 ms buffer of silence upstream of the worklet when its capture FIFO runs dry; that stays inside this.)
-  expect(Math.abs(end - start)).toBeLessThanOrEqual(RATE / 10);
+  // The fixture, followed through the recording in 50 ms blocks: at least 95 % of its voiced blocks found (correlation
+  // above 0.9), and its length in the recording within ±100 ms of the fixture: no frames lost or doubled. Chromium may
+  // insert 10 ms buffers of silence upstream of the worklet when its capture FIFO runs dry (seen under load, #101);
+  // matchFixture follows the fixture past them and counts them in lengthError, so they still use up this budget.
+  const m = matchFixture(recording, fixture, RATE);
+  expect(m.blocks).toBeGreaterThan(100);
+  expect(m.matched).toBeGreaterThanOrEqual(0.95);
+  expect(m.lengthError).toBeLessThanOrEqual(RATE / 10);
 });
 
 test('nothing reaches the disk: no audio files and no recorded samples in any file', async () => {
