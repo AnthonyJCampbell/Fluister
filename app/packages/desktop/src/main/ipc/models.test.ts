@@ -99,6 +99,30 @@ describe('models IPC (SPEC §4.9, §5.4)', () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it('a second download of the same model joins the first, and cancel still aborts the first', async () => {
+    const signals: AbortSignal[] = [];
+    let inFlight: ReturnType<ModelStore['download']> | undefined;
+    const { impl, ev } = setup({
+      // Dedupes like model-store.ts: a running download is returned, its options ignored.
+      download: (_id, opts) => {
+        if (inFlight) return inFlight;
+        signals.push(opts.signal);
+        inFlight = new Promise((resolve) =>
+          opts.signal.addEventListener('abort', () => resolve({ ok: false, error: 'cancelled' })),
+        );
+        return inFlight;
+      },
+    });
+    const first = impl.download({ id: 'w' }, ev);
+    const second = impl.download({ id: 'w' }, ev);
+    await Promise.resolve();
+    void impl.cancel({ id: 'w' }, ev);
+    expect(await first).toEqual({ ok: false, error: 'cancelled' });
+    expect(await second).toEqual({ ok: false, error: 'cancelled' });
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.aborted).toBe(true);
+  });
+
   it('delete refuses built-in models and announces a change on success', async () => {
     const { impl, events, ev } = setup({ remove: () => Promise.resolve({ ok: false, error: 'built_in' }) });
     expect(await impl.delete({ id: 'p' }, ev)).toEqual({ ok: false, error: 'built_in' });

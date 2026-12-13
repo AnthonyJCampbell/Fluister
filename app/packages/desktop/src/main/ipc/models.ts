@@ -43,7 +43,8 @@ export interface ModelsDeps {
 const VERIFYING_FROM = 0.995;
 
 export function createModelsImpl(deps: ModelsDeps): ModelsIpc {
-  const running = new Map<string, AbortController>();
+  type Running = { controller: AbortController; promise: Promise<Awaited<ReturnType<ModelsIpc['download']>>> };
+  const running = new Map<string, Running>();
   const speechEntries = (): CatalogEntry[] => deps.store.catalog().filter((e) => e.engine !== 'vad');
 
   return {
@@ -69,25 +70,32 @@ export function createModelsImpl(deps: ModelsDeps): ModelsIpc {
       });
     },
 
-    async download({ id }) {
+    download({ id }) {
+      // A second request for a model that is already downloading joins the first; it must not replace its controller,
+      // or Cancel would abort the wrong one.
+      const existing = running.get(id);
+      if (existing) return existing.promise;
       const controller = new AbortController();
-      running.set(id, controller);
-      deps.emitProgress({ id, phase: 'downloading', fraction: 0 });
-      try {
-        const res = await deps.store.download(id, {
-          signal: controller.signal,
-          onProgress: (fraction) =>
-            deps.emitProgress({ id, phase: fraction >= VERIFYING_FROM ? 'verifying' : 'downloading', fraction }),
-        });
-        return res.ok ? { ok: true as const, value: undefined } : { ok: false as const, error: res.error };
-      } finally {
-        running.delete(id);
-        deps.emitChanged();
-      }
+      const promise = (async () => {
+        deps.emitProgress({ id, phase: 'downloading', fraction: 0 });
+        try {
+          const res = await deps.store.download(id, {
+            signal: controller.signal,
+            onProgress: (fraction) =>
+              deps.emitProgress({ id, phase: fraction >= VERIFYING_FROM ? 'verifying' : 'downloading', fraction }),
+          });
+          return res.ok ? { ok: true as const, value: undefined } : { ok: false as const, error: res.error };
+        } finally {
+          running.delete(id);
+          deps.emitChanged();
+        }
+      })();
+      running.set(id, { controller, promise });
+      return promise;
     },
 
     cancel({ id }) {
-      running.get(id)?.abort();
+      running.get(id)?.controller.abort();
     },
 
     async delete({ id }) {
