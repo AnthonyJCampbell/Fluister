@@ -4,7 +4,7 @@ import type { BrandVariants } from '@fluentui/react-components';
 
 /** The one accent colour. scripts/lib/icons.mjs draws the app icon with the same value (a unit test checks it). */
 export const tokens = {
-  accent: '#0f6cbd',
+  accent: '#115ea3',
 } as const;
 
 /** Sixteen shades of the accent, darkest (10) to lightest (160). Text on the accent is white (contrast 5.9:1). */
