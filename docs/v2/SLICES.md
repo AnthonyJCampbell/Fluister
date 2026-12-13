@@ -300,7 +300,7 @@ Sonnet for the rest; AUTOPILOT.md §5).
 - **Owns:** `desktop/electron-builder.yml`, `app/scripts/package-smoke.mjs`.
 - **Goal:** `build:dir` bundles the whisper folder, the speech host with sherpa-onnx natives, the default model and
   the VAD model (from the dev cache) and unpacked natives; the packaged exe starts, both self-tests pass.
-- **Done when:** `packaged.smoke.test.ts` (launch exe, wait for `app_start` and `engine_selftest ok` in the log,
+- **Done when:** `smoke.packaged.test.ts` (the packaged tier runs `*.packaged.test.ts`; launch exe, wait for `app_start` and `engine_selftest ok` in the log,
   kill), `fuses.packaged.test.ts` still green. **Where:** local + Windows CI. **Needs:** S16, S11. **~2 h.**
 
 ### S18. Settings window

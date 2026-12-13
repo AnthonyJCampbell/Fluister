@@ -913,7 +913,10 @@ using the fixed phrases from §8.3a. Anthony posts the result as a pull request 
 - Never commit binaries, models, audio (except public fixtures), secrets or `.claude/worktrees/`.
 - CI caches npm, the pinned engine and the `tiny`/`base` models by hash.
 - `build:dir` (electron-builder `--dir`) is the must-have demo build; the NSIS installer (S21) is the nice-to-have.
-  `asarUnpack: ["**/*.node"]`; engine and built-in models via `extraResources`, copied from the dev cache.
+  `asarUnpack: ["**/*.node", "**/*.dll"]`; engine and built-in models copied by an electron-builder `afterPack` hook
+  (`app/scripts/package-smoke.mjs`), because the dev cache path and the pinned engine are only known at build time: the
+  engine is unpacked fresh from the cached zip after its pinned size and SHA-256 are checked again, the models are checked
+  against `models/catalog.json`, and the build fails on any mismatch or missing file.
 - Windows 11 Smart App Control may block unsigned executables. On the demo laptop it reads as **off**
   (registry value `VerifiedAndReputablePolicyState` = 0 on 2026-12-08, which should mean off; S1b confirms in Windows Security). Build the demo installer on the demo laptop.
 - Licences: whisper.cpp (MIT), Whisper weights (MIT), Silero VAD (MIT, UNVERIFIED), Parakeet (CC-BY-4.0, needs
