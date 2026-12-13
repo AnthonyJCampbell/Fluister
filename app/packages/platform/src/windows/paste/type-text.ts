@@ -9,8 +9,6 @@ const KEYEVENTF_UNICODE = 0x0004;
 const VK_RETURN = 0x0d;
 /** dwExtraInfo of every key Fluister injects ("FLS"). */
 const FLUISTER_INPUT_MARK = 0x464c53;
-/** Events per SendInput call, so a long dictation does not become one huge call. */
-const CHUNK_EVENTS = 200;
 
 interface KeyEvent {
   vk: number;
@@ -71,20 +69,19 @@ function load(): void {
 export function typeText(text: string): boolean {
   load();
   const events = typeEvents(text);
-  for (let i = 0; i < events.length; i += CHUNK_EVENTS) {
-    const inputs = events.slice(i, i + CHUNK_EVENTS).map((e) => ({
-      type: INPUT_KEYBOARD,
-      u: {
-        ki: {
-          wVk: e.vk,
-          wScan: e.scan,
-          dwFlags: (e.up ? KEYEVENTF_KEYUP : 0) | (e.unicode ? KEYEVENTF_UNICODE : 0),
-          time: 0,
-          dwExtraInfo: FLUISTER_INPUT_MARK,
-        },
+  // One call for all events: a failure inserts nothing, a surrogate pair cannot be split, and real input cannot
+  // interleave with the text.
+  const inputs = events.map((e) => ({
+    type: INPUT_KEYBOARD,
+    u: {
+      ki: {
+        wVk: e.vk,
+        wScan: e.scan,
+        dwFlags: (e.up ? KEYEVENTF_KEYUP : 0) | (e.unicode ? KEYEVENTF_UNICODE : 0),
+        time: 0,
+        dwExtraInfo: FLUISTER_INPUT_MARK,
       },
-    }));
-    if (sendInput!(inputs.length, inputs, inputSize) !== inputs.length) return false;
-  }
-  return true;
+    },
+  }));
+  return sendInput!(events.length, inputs, inputSize) === events.length;
 }
