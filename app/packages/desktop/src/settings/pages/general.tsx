@@ -21,7 +21,7 @@ export function GeneralPage({ state, headingRef }: PageProps) {
   // The row the problem belongs to: its banner shows under that row.
   const [problemId, setProblemId] = useState<Hotkey | null>(null);
   const [lastTried, setLastTried] = useState<KeyCombo | null>(null);
-  const changeRef = useRef<HTMLButtonElement>(null);
+  const buttonRefs = useRef<Partial<Record<Hotkey, HTMLButtonElement | null>>>({});
   const clearProblem = (): void => {
     setProblem(null);
     setProblemId(null);
@@ -72,7 +72,7 @@ export function GeneralPage({ state, headingRef }: PageProps) {
       window.removeEventListener('keyup', onKeyUp, true);
       setHeld([]);
       void bridge.endCapture();
-      changeRef.current?.focus();
+      buttonRefs.current[id]?.focus();
     };
   }, [capturingId]);
 
@@ -101,7 +101,9 @@ export function GeneralPage({ state, headingRef }: PageProps) {
               <Button onClick={() => setCapturingId(null)}>{t.general.cancelCapture}</Button>
             ) : (
               <Button
-                ref={changeRef}
+                ref={(el) => {
+                  buttonRefs.current.dictate = el;
+                }}
                 disabled={capturing}
                 onClick={() => {
                   clearProblem();
@@ -145,6 +147,9 @@ export function GeneralPage({ state, headingRef }: PageProps) {
                   ) : (
                     <>
                       <Button
+                        ref={(el) => {
+                          buttonRefs.current[id] = el;
+                        }}
                         aria-label={`${label}: ${combo === null ? t.general.set : t.general.change}`}
                         disabled={capturing}
                         onClick={() => {
