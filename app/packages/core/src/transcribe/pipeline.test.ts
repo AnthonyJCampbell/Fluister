@@ -122,7 +122,8 @@ describe('Transcriber: silence at the edges of a segment is not sent', () => {
     expect(s.engine.calls.length).toBe(2);
     // The tail starts at the last cut (4100 ms: 3900 ms of speech + 200 ms), as without the trim, and ends 500 ms after
     // the click (10 200 ms): not shorter (no speech lost), not longer (the 2.5 s of room tone after it is not sent).
-    expect(s.engine.calls[1]!.samples.length).toBe((10_700 - 4100) * SPM);
+    const ms = (a: number, b: number) => input.slice(a * SPM, b * SPM);
+    expect(s.engine.calls.map((c) => c.samples)).toEqual([ms(0, 4100), ms(4100, 10_700)]);
   });
 });
 
