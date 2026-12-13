@@ -361,7 +361,7 @@ Sonnet for the rest; AUTOPILOT.md §5).
 - **Where:** local. **Needs:** S24, S30. **~2 h.** **Review:** full. Runs before S30b (both own
   `core/src/transcribe/**`).
 
-### S31. No length cap (D34)
+### S32. No length cap (D34)
 - **Owns:** `core/src/transcribe/**` (after S30b), `core/src/dictation/machine.ts`, `core/src/settings/defaults.ts`
   (`DICTATION_TIMING`: drop `maxRecordingMs` and the warning, add the silence stop), `core/src/contracts/ports.ts`
   (`Transcriber`: `lastSpeechAt`, `cutShort`) and `core/src/contracts/fakes/transcriber.ts`,
@@ -380,7 +380,7 @@ Sonnet for the rest; AUTOPILOT.md §5).
   segments 1–2 with `cutShort`, then `transcribe_partial`; `keep-awake.test.ts` (fake `powerSaveBlocker`) shows a
   blocker held exactly while the state is not idle, in the right mode; the overlay shows 1:00:00 at one hour;
   `cap_warning` appears nowhere. Coverage stays ≥ 90/85.
-- **Manual:** S31.md: a 15-minute dictation that ends with 4 minutes of silence (stops by itself at about 3 minutes
+- **Manual:** S32.md: a 15-minute dictation that ends with 4 minutes of silence (stops by itself at about 3 minutes
   of silence, all text delivered, the screen stayed on); the overlay timer past 10:00.
 - **Where:** local. **Needs:** S30b (same `core/src/transcribe/**`); after S11 and before S25 in `app.ts`. **~3 h.**
   **Review:** full.
@@ -446,7 +446,7 @@ Push as wide as the dependency graph and the laptop allow.
 | 3 | S30b, S12, S13, S14, then S17, S24 | local, three at a time; critical ones first |
 | 4 | S16 | the first working app, Parakeet only (D27) |
 | 4b | S30c, S14b, S10b, then S30b | follow-ups from the S16 demo check; S30c before S30b (same files); S10b before S18 |
-| 5 | S11, S15, S18, S22, S23, S25, S27, S31 | S11 after the S1a bench; S15 after S11; S22, S23, S25 wait for S18; S31 after S30b (same files) and before S25 in `app.ts` |
+| 5 | S11, S15, S18, S22, S23, S25, S27, S32 | S11 after the S1a bench; S15 after S11; S22, S23, S25 wait for S18; S32 after S30b (same files) and before S25 in `app.ts` |
 | 6 | S19, S20, S21, S26, S28 | |
 
 **Critical path:** S2 → S3 → S9 → S24 → S16 ≈ 14 agent hours. The S1a bench gates S11 and the final default, not

@@ -127,4 +127,4 @@ Agents append only for a TBD they own (AGENTS.md §5).
   the screen is kept awake while recording, so idle sleep and the idle lock do not cancel a long dictation; a
   failure in a later segment still delivers the earlier text (`transcribe_partial`). Cost: with live
   segmentation off, memory grows by about 115 MB per hour of recording. (SPEC §4.1, §4.3, §4.4.2, §5.2, §5.7, §7;
-  slice S31)
+  slice S32)
