@@ -1,0 +1,50 @@
+{
+  "whisper-server/cpu/base-q5_1/t4": {
+    "peakMb": 195,
+    "loadMs": 264
+  },
+  "whisper-server/cpu/base-q8_0/t4": {
+    "peakMb": 215,
+    "loadMs": 568
+  },
+  "whisper-server/cpu/small-q5_1/t4": {
+    "peakMb": 426,
+    "loadMs": 1520
+  },
+  "whisper-server/cpu/small-q8_0/t4": {
+    "peakMb": 497,
+    "loadMs": 2777
+  },
+  "whisper-server/blas/base-q5_1/t4": {
+    "peakMb": 205,
+    "loadMs": 959
+  },
+  "whisper-server/blas/base-q8_0/t4": {
+    "peakMb": 226,
+    "loadMs": 941
+  },
+  "whisper-server/blas/small-q5_1/t4": {
+    "peakMb": 443,
+    "loadMs": 697
+  },
+  "whisper-server/blas/small-q8_0/t4": {
+    "peakMb": 513,
+    "loadMs": 1344
+  },
+  "whisper-server/cpu/base-q5_1/t6": {
+    "peakMb": 195,
+    "loadMs": 447
+  },
+  "whisper-server/cpu/small-q5_1/t6": {
+    "peakMb": 426,
+    "loadMs": 875
+  },
+  "whisper-server/cpu/base-q5_1/t8": {
+    "peakMb": 195,
+    "loadMs": 451
+  },
+  "whisper-server/cpu/small-q5_1/t8": {
+    "peakMb": 426,
+    "loadMs": 656
+  }
+}

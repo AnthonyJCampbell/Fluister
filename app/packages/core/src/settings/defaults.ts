@@ -16,9 +16,11 @@ export const defaultSettings: Settings = {
   speech: {
     language: 'en',
     autoFallback: 'en',
-    model: 'parakeet-tdt-0.6b-v3-int8', // TBD(S1a); Parakeet until the bench has run (D27)
+    model: 'parakeet-tdt-0.6b-v3-int8', // S1a's bench picked this too (D27; Anthony confirms)
     quality: 'fast',
-    liveSegments: true, // TBD(S1a)
+    // S1a: Parakeet takes 1.6 s on nl-30s with live segmentation on, 2.4 s off. The 1.6 s counts about 1.3 s of
+    // trailing silence in that recording; a prompt release gives about 2.0-2.4 s (open point, REPORT §0a).
+    liveSegments: true,
   },
   text: { format: true, spokenCommands: true, trailingSpace: true, spokenPunctuation: false },
   paste: { method: 'clipboard', restoreDelayMs: 500, clipboardHistory: true },
