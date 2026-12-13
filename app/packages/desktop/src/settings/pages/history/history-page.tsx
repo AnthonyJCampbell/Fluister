@@ -2,6 +2,7 @@
 // turned off, unavailable. Search filters in the renderer; main only lists.
 import { Button, Input, makeStyles, tokens as fluent } from '@fluentui/react-components';
 import { history as t } from '@fluister/core/strings/history';
+import { messageText } from '@fluister/core/strings/messages';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConfirmDialog, PageHeader, StatusBanner } from '../../../ui';
 import { radius, spacing } from '../../../ui/tokens';
@@ -83,7 +84,7 @@ export function HistoryPage({ state, headingRef }: PageProps) {
       />
       {data === null ? null : (
         <>
-          {!data.available ? <StatusBanner intent="warning">{t.unavailable}</StatusBanner> : null}
+          {!data.available ? <StatusBanner intent="warning">{messageText('history_unavailable')}</StatusBanner> : null}
           {data.available && !data.enabled ? <StatusBanner intent="info">{t.off}</StatusBanner> : null}
           {problem !== null ? <StatusBanner intent="error">{t[problem]}</StatusBanner> : null}
           {copiedId !== null ? <StatusBanner intent="success">{t.copied}</StatusBanner> : null}

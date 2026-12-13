@@ -11,7 +11,6 @@ export const history = {
   empty: 'No dictations yet. Press {shortcut} and speak.',
   noResults: 'No dictations match that search.',
   off: 'History is turned off. Dictations are not kept.',
-  unavailable: "History is off: Windows couldn't protect the file.",
   copy: 'Copy',
   copied: 'Copied',
   copyFailed: 'The clipboard was busy. Try again.',
