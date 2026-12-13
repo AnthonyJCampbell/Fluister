@@ -22,13 +22,15 @@ const MODELS: Record<string, InstalledModel> = {
   'small-q5_1': { id: 'small-q5_1', engine: 'whisper', files: ['small-q5_1/ggml-small-q5_1.bin'], builtIn: false },
 };
 
-async function start(withWhisper = true) {
+async function start(withWhisper = true, arrange?: (whisper: FakeSpeechEngine) => void) {
   const clock = new FakeClock(0);
   const platform = createFakePlatform();
   const parakeet = new FakeSpeechEngine();
   const whisper = new FakeSpeechEngine();
   parakeet.setTranscript('From Parakeet.');
   whisper.setTranscript('From whisper.');
+  arrange?.(whisper);
+  const shown: string[] = [];
   const settings = new FakeSettingsStore();
   let ids = 0;
   const app = await createApp({
@@ -41,7 +43,7 @@ async function start(withWhisper = true) {
     logger: Object.assign(new FakeLogger(), { flush: async () => undefined }),
     settings,
     history: new FakeHistoryStore(),
-    overlay: { show: () => undefined },
+    overlay: { show: (v) => void (v.kind === 'message' && shown.push(v.code)) },
     findModel: async (id) => MODELS[id] ?? null,
     measuredRtf: () => null,
     newId: () => `d${++ids}`,
@@ -57,6 +59,7 @@ async function start(withWhisper = true) {
     platform,
     parakeet,
     whisper,
+    shown,
     async dictate() {
       platform.control.setForeground({ handle: 'w1', elevated: false });
       platform.control.press('dictate');
@@ -111,6 +114,23 @@ describe('engines (S11)', () => {
     await t.app.setModel('small-q5_1');
     await settle();
     expect(t.parakeet.model?.id).toBe('small-q5_1');
+    await t.app.quit();
+  });
+
+  it('a Whisper load refused with path_unsupported shows whisper_path_unsupported, not engine_failed (D33)', async () => {
+    const t = await start(true, (w) => (w.loadError = 'path_unsupported'));
+    expect(t.shown).toEqual([]);
+    await t.app.setModel('small-q5_1');
+    await settle();
+    expect(t.shown).toEqual(['whisper_path_unsupported']);
+    await t.app.quit();
+  });
+
+  it('any other load failure still shows engine_failed', async () => {
+    const t = await start(true, (w) => (w.loadError = 'model_invalid'));
+    await t.app.setModel('small-q5_1');
+    await settle();
+    expect(t.shown).toEqual(['engine_failed']);
     await t.app.quit();
   });
 });

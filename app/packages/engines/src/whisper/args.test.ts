@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cliArgs, inferenceFields, QUALITY, serverArgs, VERSION_ARGS, WHISPER_THREADS } from './args';
-import { CWD_METHOD, engineEnv, processLaunch, spawnOptions } from './process';
+import { engineEnv, isPathSupported, processLaunch, spawnOptions } from './process';
 
 const flag = (args: string[], name: string) => {
   const i = args.indexOf(name);
@@ -117,19 +117,22 @@ describe('process launch', () => {
     'ggml-base-q5_1.bin',
   );
 
-  it("model-folder: cwd = the model's folder, -m = the bare (ASCII) file name", () => {
-    expect(processLaunch(engineDir, model, 'model-folder')).toEqual({
-      cwd: path.dirname(model),
-      modelArg: 'ggml-base-q5_1.bin',
-    });
+  it('cwd is always the engine folder and -m the absolute model path (D33, rule 6)', () => {
+    expect(processLaunch(engineDir, model)).toEqual({ cwd: engineDir, modelArg: model });
+    const ascii = path.join('C:', 'Users', 'anthony', 'AppData', 'Local', 'Fluister', 'models', 'x', 'ggml-x.bin');
+    expect(processLaunch(engineDir, ascii)).toEqual({ cwd: engineDir, modelArg: ascii });
   });
 
-  it('engine-folder: cwd = the engine folder, -m = the absolute model path', () => {
-    expect(processLaunch(engineDir, model, 'engine-folder')).toEqual({ cwd: engineDir, modelArg: model });
-  });
-
-  it('uses the method chosen in one place (Spec question 1)', () => {
-    expect(processLaunch(engineDir, model)).toEqual(processLaunch(engineDir, model, CWD_METHOD));
+  it('supports only paths of printable ASCII (D33)', () => {
+    expect(isPathSupported('C:\\Users\\anthony\\AppData\\Local\\Fluister\\models\\base-q5_1\\ggml-base-q5_1.bin')).toBe(
+      true,
+    );
+    expect(isPathSupported('C:\\Program Files (x86)\\a~b_c-d!@#$%^&()+=[]{};,.bin')).toBe(true);
+    expect(isPathSupported(model)).toBe(false); // Zoë ünï
+    const bad = ['C:\\Users\\José\\m.bin', 'C:\\用户\\m.bin', 'C:\\a\tb.bin', 'C:\\a\nb.bin', 'C:\\a\u007fb.bin', ''];
+    for (const p of bad) {
+      expect(isPathSupported(p), JSON.stringify(p)).toBe(false);
+    }
   });
 
   it('removes every GGML_* variable, whatever its case, and keeps the rest', () => {

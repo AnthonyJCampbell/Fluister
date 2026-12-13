@@ -17,6 +17,7 @@ const ENGINE_ERRORS: readonly EngineError[] = [
   'no_progress',
   'crashed',
   'cancelled',
+  'path_unsupported',
 ];
 
 export interface TranscribeCall {

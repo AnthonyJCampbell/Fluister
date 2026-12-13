@@ -31,7 +31,15 @@ export interface Transcript {
   speechMs: number | null;
   segments: Segment[];
 }
-export type EngineError = 'engine_missing' | 'model_invalid' | 'timeout' | 'no_progress' | 'crashed' | 'cancelled';
+export type EngineError =
+  | 'engine_missing'
+  | 'model_invalid'
+  | 'timeout'
+  | 'no_progress'
+  | 'crashed'
+  | 'cancelled'
+  /** Whisper only: the model path has characters outside printable ASCII, which whisper.cpp cannot open (D33). */
+  | 'path_unsupported';
 export interface SpeechEngine {
   readonly id: 'whisper' | 'parakeet' | 'fake';
   load(model: InstalledModel): Promise<Result<void, EngineError>>;

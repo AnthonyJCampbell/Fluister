@@ -39,6 +39,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/') {
     if (start === 'never-ready') { res.statusCode = 503; res.end('loading'); return; }
     res.end('<html>whisper.cpp server</html>');
+    if (start === 'die-after-ready') setTimeout(() => process.exit(3), 30);
     return;
   }
   const chunks = [];
