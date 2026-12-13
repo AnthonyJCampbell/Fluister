@@ -43,6 +43,7 @@ export const settings = {
     cycleLanguage: 'Switch language',
     cycleLanguageHelp: 'Cycles English, Nederlands and Auto. Optional.',
     notSet: 'Not set',
+    set: 'Set',
     clear: 'Clear',
   },
   speech: {

@@ -132,16 +132,18 @@ export function GeneralPage({ state, headingRef }: PageProps) {
                 ) : (
                   <>
                     <Button
+                      aria-label={`${label}: ${combo === null ? t.general.set : t.general.change}`}
                       disabled={capturing}
                       onClick={() => {
                         setProblem(null);
                         setCapturingId(id);
                       }}
                     >
-                      {t.general.change}
+                      {combo === null ? t.general.set : t.general.change}
                     </Button>
                     {combo === null ? null : (
                       <Button
+                        aria-label={`${label}: ${t.general.clear}`}
                         disabled={capturing}
                         onClick={() => {
                           setProblem(null);
