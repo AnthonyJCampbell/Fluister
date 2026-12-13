@@ -36,7 +36,7 @@ export function ModelsPage({ headingRef }: PageProps) {
   const [failures, setFailures] = useState<Record<string, Failure>>({});
   const [showAll, setShowAll] = useState(false);
   const [confirming, setConfirming] = useState<ModelView | null>(null);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState<{ text: string; intent: 'success' | 'info' } | null>(null);
   const live = useRef(true);
 
   const refresh = useCallback(async () => {
@@ -78,15 +78,15 @@ export function ModelsPage({ headingRef }: PageProps) {
       const { [m.id]: _done, ...rest } = prev;
       return rest;
     });
-    if (res.ok) setStatus(fill(t.status.downloaded, { name: m.name }));
+    if (res.ok) setStatus({ text: fill(t.status.downloaded, { name: m.name }), intent: 'success' });
     else if (res.error !== 'cancelled') fail(m.id, { kind: 'download', error: res.error });
-    else setStatus(t.failed.cancelled);
+    else setStatus({ text: t.failed.cancelled, intent: 'info' });
   };
 
   const use = async (m: ModelView) => {
     clear(m.id);
     const res = await bridge.use(m.id);
-    if (res.ok) setStatus(fill(t.status.nowUsing, { name: m.name }));
+    if (res.ok) setStatus({ text: fill(t.status.nowUsing, { name: m.name }), intent: 'success' });
     else fail(m.id, { kind: 'use' });
   };
 
@@ -94,7 +94,7 @@ export function ModelsPage({ headingRef }: PageProps) {
     setConfirming(null);
     clear(m.id);
     const res = await bridge.remove(m.id);
-    if (res.ok) setStatus(fill(t.status.deleted, { name: m.name }));
+    if (res.ok) setStatus({ text: fill(t.status.deleted, { name: m.name }), intent: 'success' });
     else fail(m.id, { kind: 'delete' });
   };
 
@@ -106,7 +106,7 @@ export function ModelsPage({ headingRef }: PageProps) {
       <PageHeader title={st.pages.models} description={t.description} headingRef={headingRef} />
       <div className={s.banners}>
         {loadFailed ? <StatusBanner intent="error">{t.loadFailed}</StatusBanner> : null}
-        {status !== '' ? <StatusBanner intent="success">{status}</StatusBanner> : null}
+        {status !== null ? <StatusBanner intent={status.intent}>{status.text}</StatusBanner> : null}
       </div>
       <ul className={s.list} aria-label={t.listLabel}>
         {shown.map((m) => {
