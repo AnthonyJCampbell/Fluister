@@ -116,39 +116,6 @@ export function overlap(regions: readonly Range[], from: number, to: number): nu
   return n;
 }
 
-/**
- * Live segmentation off (§4.4.2 step 3): the whole recording with every silence (outside the padded speech regions)
- * longer than `maxSilence` shortened to `maxSilence`. The kept part of a long silence is taken from its middle, so
- * the padding around speech stays whole.
- */
-export function shortenSilences(samples: Int16Array, speech: readonly Range[], maxSilence: number): Int16Array {
-  const keep: Range[] = [];
-  let pos = 0;
-  const silence = (start: number, end: number) => {
-    if (end - start <= maxSilence) keep.push({ start, end });
-    else {
-      const mid = start + Math.floor((end - start - maxSilence) / 2);
-      keep.push({ start: mid, end: mid + maxSilence });
-    }
-  };
-  for (const r of speech) {
-    if (r.start > pos) silence(pos, r.start);
-    keep.push({ start: Math.max(r.start, pos), end: r.end });
-    pos = Math.max(pos, r.end);
-  }
-  if (pos < samples.length) silence(pos, samples.length);
-  let size = 0;
-  for (const k of keep) size += Math.max(0, k.end - k.start);
-  const out = new Int16Array(size);
-  let at = 0;
-  for (const k of keep) {
-    if (k.end <= k.start) continue;
-    out.set(samples.subarray(k.start, k.end), at);
-    at += k.end - k.start;
-  }
-  return out;
-}
-
 function clamp(x: number, lo: number, hi: number): number {
   return x < lo ? lo : x > hi ? hi : x;
 }

@@ -47,6 +47,25 @@ function events(t: Timeline): { events: VadEvent[]; totalMs: number } {
   return { events: out, totalMs: at + t.tailMs };
 }
 
+/**
+ * Speech as the fake VAD reports it (10 ms windows, a window is speech when its peak reaches 1000; gaps shorter than
+ * its 300 ms minimum silence stay inside the region). Exact, so 241 ms of speech counts as the 250 ms it is reported as.
+ */
+function vadSpeechMs(samples: Int16Array): number {
+  const win = msToSamples(10);
+  const regions: [number, number][] = [];
+  for (let w = 0; w * win < samples.length; w++) {
+    let peak = 0;
+    for (let i = w * win; i < Math.min(samples.length, (w + 1) * win); i++)
+      peak = Math.max(peak, Math.abs(samples[i]!));
+    if (peak < 1000) continue;
+    const last = regions[regions.length - 1];
+    if (last !== undefined && w * 10 - last[1] < 300) last[1] = (w + 1) * 10;
+    else regions.push([w * 10, (w + 1) * 10]);
+  }
+  return regions.reduce((n, [from, to]) => n + to - from, 0);
+}
+
 describe('Segmenter properties', () => {
   it('segments tile the recording: none empty, none over 28 s, whatever the batching and the quiet spot', () => {
     fc.assert(
@@ -57,7 +76,7 @@ describe('Segmenter properties', () => {
         (t, batch, q) => {
           const { events: evs, totalMs } = events(t);
           const total = msToSamples(totalMs);
-          const seg = new Segmenter(PIPELINE, true, (from, to) => from + Math.floor(q * (to - from)));
+          const seg = new Segmenter(PIPELINE, (from, to) => from + Math.floor(q * (to - from)));
           for (let i = 0; i < evs.length; i += batch) {
             const chunk = evs.slice(i, i + batch);
             seg.advance(chunk, msToSamples(chunk[chunk.length - 1]!.atMs));
@@ -84,6 +103,26 @@ describe('Segmenter properties', () => {
 });
 
 describe('Transcriber properties', () => {
+  it('pinned: 241 ms of speech is 250 ms to the 10 ms VAD, so it passes the pre-check and is transcribed', async () => {
+    const samples = new Int16Array(msToSamples(200 + 241 + 10));
+    samples.fill(1500, msToSamples(200), msToSamples(441));
+    expect(vadSpeechMs(samples)).toBe(250);
+    const engine = new ToneEngine();
+    const tr = createTranscriber({
+      engine,
+      vad: new FakeVad(),
+      clock: new FakeClock(),
+      logger: new FakeLogger(),
+      model: () => ({ id: 'm', rtf: 0.1 }),
+      autoFallback: () => 'en',
+    });
+    tr.begin('p', { language: 'en', quality: 'fast', live: true });
+    await Promise.resolve();
+    tr.push(samples);
+    expect((await tr.finish(new AbortController().signal)).ok).toBe(true);
+    expect(engine.calls.length).toBe(1);
+  });
+
   it('every sample of speech reaches the engine exactly once, in order; no engine input exceeds 28 s', async () => {
     await fc.assert(
       fc.asyncProperty(shortTimeline, fc.integer({ min: 1, max: 10 }), async (t, frameTenths) => {
@@ -115,7 +154,7 @@ describe('Transcriber properties', () => {
         }
         const result = await tr.finish(new AbortController().signal);
         const speechIn = samples.filter((x) => x !== 0);
-        if (speechIn.length < msToSamples(PIPELINE.minSpeechMs)) {
+        if (vadSpeechMs(samples) < PIPELINE.minSpeechMs) {
           expect(result).toEqual({ ok: false, error: 'no_speech' });
           return;
         }
@@ -130,6 +169,48 @@ describe('Transcriber properties', () => {
         expect(firstDiff).toBe(-1);
       }),
       { numRuns: 20 },
+    );
+  }, 60_000);
+});
+
+describe('Transcriber properties, VAD off (D22)', () => {
+  it('every sample reaches the engine exactly once, in order; no engine input exceeds 28 s', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.integer({ min: 1, max: 75_000 }),
+        fc.integer({ min: 1, max: 10 }),
+        fc.boolean(),
+        async (ms, frameTenths, live) => {
+          const samples = new Int16Array(msToSamples(ms));
+          for (let i = 0; i < samples.length; i++) samples[i] = (i % 2 === 0 ? 1 : -1) * (1000 + (i % 20_000));
+          const engine = new ToneEngine();
+          const tr = createTranscriber({
+            engine,
+            vad: null,
+            clock: new FakeClock(),
+            logger: new FakeLogger(),
+            model: () => ({ id: 'm', rtf: 0.1 }),
+            autoFallback: () => 'en',
+          });
+          tr.begin('p', { language: 'en', quality: 'fast', live });
+          const frame = msToSamples(frameTenths * 1000);
+          for (let i = 0; i < samples.length; i += frame) {
+            tr.push(samples.slice(i, i + frame));
+            await new Promise((r) => setImmediate(r));
+          }
+          const result = await tr.finish(new AbortController().signal);
+          if (ms < PIPELINE.minSpeechMs) return expect(result).toEqual({ ok: false, error: 'no_speech' });
+          let at = 0;
+          let wrong = 0;
+          for (const c of engine.calls) {
+            expect(c.samples.length).toBeLessThanOrEqual(MAX);
+            for (const x of c.samples) if (x !== samples[at++]) wrong++;
+          }
+          expect(at).toBe(samples.length);
+          expect(wrong).toBe(0);
+        },
+      ),
+      { numRuns: 10 },
     );
   }, 60_000);
 });

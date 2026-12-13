@@ -20,8 +20,8 @@ function quiet(answer?: (from: number, to: number) => number) {
 }
 
 /** Feeds the events with the position after each one, then the final position; returns the cuts in ms. */
-function run(events: VadEvent[], totalMs: number, live = true, q = quiet()): number[] {
-  const seg = new Segmenter(PIPELINE, live, q.fn);
+function run(events: VadEvent[], totalMs: number, q = quiet()): number[] {
+  const seg = new Segmenter(PIPELINE, q.fn);
   for (const ev of events) seg.advance([ev], S(ev.atMs));
   seg.advance([], S(totalMs));
   return seg.cuts.map((c) => c / 16);
@@ -121,24 +121,23 @@ const rows: Row[] = [
     cutsMs: [28_000],
   },
   {
-    name: 'live segmentation off: never cuts',
-    events: [start(0), end(3000), start(4000)],
-    totalMs: 60_000,
-    cutsMs: [],
+    name: 'no VAD events at all: only the cap cuts, at the quietest stretch',
+    events: [],
+    totalMs: 70_000,
+    cutsMs: [28_000, 56_000],
   },
 ];
 
 describe('Segmenter cut rules (§4.4.2)', () => {
   for (const row of rows) {
     it(row.name, () => {
-      const live = !row.name.startsWith('live segmentation off');
-      expect(run(row.events, row.totalMs, live)).toEqual(row.cutsMs);
+      expect(run(row.events, row.totalMs)).toEqual(row.cutsMs);
     });
   }
 
   it('asks for the quietest stretch inside the last 3 s before the cap and cuts there', () => {
     const q = quiet(() => S(26_500));
-    expect(run([start(0)], 29_000, true, q)).toEqual([26_500]);
+    expect(run([start(0)], 29_000, q)).toEqual([26_500]);
     expect(q.calls[0]).toEqual([S(25_000), S(28_000)]);
   });
 
@@ -147,7 +146,6 @@ describe('Segmenter cut rules (§4.4.2)', () => {
       run(
         [start(0)],
         29_000,
-        true,
         quiet(() => S(40_000)),
       ),
     ).toEqual([28_000]);
@@ -155,7 +153,6 @@ describe('Segmenter cut rules (§4.4.2)', () => {
       run(
         [start(0)],
         29_000,
-        true,
         quiet(() => -5),
       )[0],
     ).toBe(1 / 16);
@@ -167,7 +164,6 @@ describe('Segmenter cut rules (§4.4.2)', () => {
       run(
         [start(0), end(27_800)],
         29_000,
-        true,
         quiet(() => S(27_900)),
       ),
     ).toEqual([27_900]);
@@ -179,13 +175,13 @@ describe('Segmenter cut rules (§4.4.2)', () => {
 
   it('events arriving in one batch give the same cuts as one at a time', () => {
     const events = [start(0), end(3000), start(4000), end(7500), start(8200), end(11_400)];
-    const seg = new Segmenter(PIPELINE, true, quiet().fn);
+    const seg = new Segmenter(PIPELINE, quiet().fn);
     seg.advance(events, S(12_000));
     expect(seg.cuts.map((c) => c / 16)).toEqual([3200, 7700, 11_600]);
   });
 
   it('tolerates a stray end, a repeated start and events behind the position', () => {
-    const seg = new Segmenter(PIPELINE, true, quiet().fn);
+    const seg = new Segmenter(PIPELINE, quiet().fn);
     seg.advance([end(100), start(0), start(500)], S(1000)); // start(0) lies behind the stray end: taken as 100 ms
     expect(seg.regions()).toEqual([{ start: S(100), end: S(1000) }]);
     seg.advance([end(800)], S(1200)); // behind the position (VAD latency): taken at its own time
@@ -196,7 +192,7 @@ describe('Segmenter cut rules (§4.4.2)', () => {
   });
 
   it('reports speech regions, including an open one up to the current position', () => {
-    const seg = new Segmenter(PIPELINE, false, quiet().fn);
+    const seg = new Segmenter(PIPELINE, quiet().fn);
     seg.advance([start(100), end(600), start(1000)], S(1500));
     expect(seg.regions()).toEqual([
       { start: S(100), end: S(600) },
@@ -209,9 +205,7 @@ describe('Segmenter cut rules (§4.4.2)', () => {
   it('cuts at the quietest 100 ms of real audio', () => {
     const audio = new Int16Array(S(30_000)).fill(8000);
     audio.fill(10, S(26_000), S(26_100)); // the quiet spot
-    const seg = new Segmenter(PIPELINE, true, (from, to) =>
-      quietestCut(audio, from, to, S(PIPELINE.quietWindowMs), S(10)),
-    );
+    const seg = new Segmenter(PIPELINE, (from, to) => quietestCut(audio, from, to, S(PIPELINE.quietWindowMs), S(10)));
     seg.advance([start(0)], S(30_000));
     expect(seg.cuts[0]).toBe(S(26_050));
   });

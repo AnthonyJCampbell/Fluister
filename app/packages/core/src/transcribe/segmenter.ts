@@ -1,4 +1,4 @@
-// SPEC §4.4.2 step 3, live segmentation: where to cut the recording while the user is still speaking.
+// SPEC §4.4.2 step 3 (D22): where to cut the recording, always; the pipeline decides when the segments go to the engine.
 // Pure logic: it sees VAD events and how far the VAD has got, and asks a callback for the quietest stretch when it
 // must cut without a pause. Cuts tile the recording: segment i is `[cut(i-1), cut(i))`, the tail `[last cut, end)`.
 import type { VadEvent } from '../contracts/ports';
@@ -37,7 +37,6 @@ export class Segmenter {
 
   constructor(
     params: SegmenterParams,
-    private readonly live: boolean,
     private readonly quietest: QuietestCut,
   ) {
     this.pause = msToSamples(params.livePauseMs);
@@ -103,7 +102,6 @@ export class Segmenter {
   }
 
   private checkUntil(t: number, made: number[]): void {
-    if (!this.live) return;
     for (;;) {
       const cut = this.lastCut;
       const capAt = cut + this.max;

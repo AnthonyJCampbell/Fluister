@@ -1,6 +1,6 @@
 // S30: sample-level helpers of the pipeline (SPEC §4.4.2).
 import { describe, expect, it } from 'vitest';
-import { overlap, padRegions, peakDbfs, quietestCut, SampleBuffer, shortenSilences } from './audio';
+import { overlap, padRegions, peakDbfs, quietestCut, SampleBuffer } from './audio';
 
 describe('SampleBuffer', () => {
   it('grows, slices, tracks the peak and clears', () => {
@@ -73,35 +73,5 @@ describe('padRegions and overlap', () => {
     ];
     expect(overlap(r, 50, 250)).toBe(100);
     expect(overlap(r, 100, 200)).toBe(0);
-  });
-});
-
-describe('shortenSilences', () => {
-  const sig = Int16Array.from({ length: 100 }, (_, i) => i);
-
-  it('keeps short silences and the middle of long ones', () => {
-    const out = shortenSilences(sig, [{ start: 40, end: 50 }], 10);
-    // leading 0–40 → 15–25, speech 40–50, trailing 50–100 → 70–80
-    expect(Array.from(out)).toEqual([
-      ...Array.from({ length: 10 }, (_, i) => 15 + i),
-      ...Array.from({ length: 10 }, (_, i) => 40 + i),
-      ...Array.from({ length: 10 }, (_, i) => 70 + i),
-    ]);
-    expect(shortenSilences(sig, [{ start: 5, end: 95 }], 10)).toEqual(sig);
-  });
-
-  it('handles no speech, speech to the end and overlapping regions', () => {
-    expect(shortenSilences(sig, [], 10).length).toBe(10);
-    expect(shortenSilences(sig, [{ start: 0, end: 100 }], 10)).toEqual(sig);
-    expect(
-      shortenSilences(
-        sig,
-        [
-          { start: 0, end: 60 },
-          { start: 50, end: 100 },
-        ],
-        10,
-      ),
-    ).toEqual(sig);
   });
 });
