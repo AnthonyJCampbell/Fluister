@@ -21,7 +21,7 @@ export function GeneralPage({ state, headingRef }: PageProps) {
   // The row the problem belongs to: its banner shows under that row.
   const [problemId, setProblemId] = useState<Hotkey | null>(null);
   const [lastTried, setLastTried] = useState<KeyCombo | null>(null);
-  const buttonRefs = useRef<Partial<Record<Hotkey, HTMLButtonElement | null>>>({});
+  const buttonRefs = useRef<Partial<Record<Hotkey, HTMLElement | null>>>({});
   const clearProblem = (): void => {
     setProblem(null);
     setProblemId(null);
