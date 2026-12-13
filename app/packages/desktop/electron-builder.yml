@@ -66,11 +66,11 @@ nsis:
   shortcutName: Fluister
   uninstallDisplayName: Fluister
   artifactName: Fluister-Setup-${version}.${ext}
-  include: build/installer/installer.nsh
+  include: ../../build/installer/installer.nsh
 
 # About > Licences data (scripts/licences.mjs writes it before packaging).
 extraResources:
-  - from: build/installer/licences.json
+  - from: ../../build/installer/licences.json
     to: licences.json
 
 mac:
