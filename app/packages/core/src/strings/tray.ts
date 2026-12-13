@@ -19,6 +19,7 @@ export const tray = {
   languages: { en: 'English', nl: 'Nederlands', auto: 'Auto' },
   model: 'Model',
   noModels: 'No models installed',
+  history: 'History…',
   settings: 'Settings…',
   openLogFolder: 'Open log folder',
   quit: 'Quit Fluister',

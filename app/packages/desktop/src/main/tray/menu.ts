@@ -15,6 +15,8 @@ export interface TrayModel {
 
 export interface TrayActions {
   openSettings(): void;
+  /** Opens Settings on the History page (S22). Optional until the page is connected. */
+  openHistory?(): void;
   copyLast(): void;
   setLanguage(language: Language): void;
   setModel(id: string): void;
@@ -72,6 +74,10 @@ export function trayMenu(model: TrayModel, actions: TrayActions): TrayItem[] {
             })),
     },
     { id: 'sep-2', type: 'separator' },
+    // Until the History page is wired (S22's last step) the action is absent and so is the item.
+    ...(actions.openHistory === undefined
+      ? []
+      : [{ id: 'history', label: text.history, click: actions.openHistory } satisfies TrayItem]),
     { id: 'settings', label: text.settings, click: actions.openSettings },
     { id: 'openLogFolder', label: text.openLogFolder, click: actions.openLogFolder },
     { id: 'quit', label: text.quit, click: actions.quit },
