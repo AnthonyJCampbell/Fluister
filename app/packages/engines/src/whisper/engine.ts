@@ -28,7 +28,7 @@ import {
   parseVersion,
   saysModelFailed,
 } from './parse';
-import { CWD_METHOD, type CwdMethod, engineEnv, processLaunch, spawnOptions } from './process';
+import { engineEnv, isPathSupported, processLaunch, spawnOptions } from './process';
 import { freeLoopbackPort, type HttpAnswer, postInference, ServerRequestError, serverReady } from './server-client';
 import { encodeWav } from './wav';
 
@@ -55,7 +55,6 @@ export interface WhisperEngineOptions {
   /** Required in cli mode. */
   audioFiles?: AudioFiles;
   threads?: number;
-  cwdMethod?: CwdMethod;
   /** The environment to start from (GGML_* is always removed). Default: process.env. */
   env?: Readonly<Record<string, string | undefined>>;
   /** Tests start a fake engine through this. */
@@ -153,7 +152,6 @@ export class WhisperEngine implements SpeechEngine {
   private readonly timers: Timers;
   private readonly env: Record<string, string>;
   private readonly threads: number;
-  private readonly cwdMethod: CwdMethod;
 
   constructor(private readonly options: WhisperEngineOptions) {
     this.spawnFn = options.spawn ?? ((file, args, o) => nodeSpawn(file, args, o));
@@ -163,7 +161,6 @@ export class WhisperEngine implements SpeechEngine {
     };
     this.env = engineEnv(options.env ?? process.env);
     this.threads = options.threads ?? WHISPER_THREADS;
-    this.cwdMethod = options.cwdMethod ?? CWD_METHOD;
     if (options.mode === 'cli' && options.audioFiles === undefined) throw new Error('cli mode needs audioFiles');
   }
 
@@ -175,10 +172,12 @@ export class WhisperEngine implements SpeechEngine {
     if (bins.length !== 1) return { ok: false, error: 'model_invalid' };
     const modelPath = this.options.resolveFile(model, bins[0]!);
     if (modelPath === null || !isFile(modelPath)) return { ok: false, error: 'model_invalid' };
+    // D33: whisper.cpp cannot open a path outside printable ASCII; refuse it before anything starts.
+    if (!isPathSupported(modelPath)) return { ok: false, error: 'path_unsupported' };
     if (!this.exe(this.options.mode === 'server' ? 'whisper-server.exe' : 'whisper-cli.exe').ok) {
       return { ok: false, error: 'engine_missing' };
     }
-    const launch = processLaunch(this.options.engineDir, modelPath, this.cwdMethod);
+    const launch = processLaunch(this.options.engineDir, modelPath);
     const loaded: LoadedModel = { modelPath, ...launch };
     this.model = loaded;
     if (this.options.mode === 'cli') return { ok: true, value: undefined };

@@ -1,29 +1,20 @@
-// How the engine processes start (SPEC §4.4.3): by absolute path, `shell: false`, every GGML_* variable removed from
-// the environment, never `detached`, no console window.
-//
-// The working directory and the model argument come from one function, processLaunch(), because SPEC and S1a
-// disagree (Spec question 1 in PR #84; #42):
-//   - 'engine-folder' (SPEC §4.4.3 Process line): cwd = the engine folder, `-m` = the model's absolute path.
-//     whisper.cpp reads its arguments in the system code page, so a model path with non-ASCII characters (the user
-//     name is in %LOCALAPPDATA%) crashes it (S1a: exit 0xC0000409), and 8.3 short names are off on the demo laptop.
-//   - 'model-folder' (S1a's working method, the non-ASCII bullet's TBD): cwd = the model's folder, `-m` = the bare
-//     file name, which is ASCII for every catalogue model. Windows still loads the backend DLLs from the exe's folder.
+// How the engine processes start (SPEC §4.4.3, §2 rule 6, D33): by absolute path, `shell: false`, every GGML_*
+// variable removed from the environment, never `detached`, no console window, and always with the engine folder as the
+// working directory. ggml looks for its backend DLLs (ggml-cpu-*.dll) in the working directory too, so a working
+// directory anywhere else (such as the user-writable models folder) would let a planted DLL run inside the engine.
+// `-m` gets the model's absolute path. whisper.cpp reads its arguments in the system code page, so it cannot open a
+// path with characters outside printable ASCII (S1a: it crashes, exit 0xC0000409; 8.3 short names are off on the demo
+// laptop). D33: the engine refuses such a path with `path_unsupported` before starting whisper.cpp.
 import type { SpawnOptions } from 'node:child_process';
-import path from 'node:path';
 
-export type CwdMethod = 'model-folder' | 'engine-folder';
+/** Working directory and `-m` for a model: the engine folder and the model's absolute path. */
+export function processLaunch(engineDir: string, modelPath: string): { cwd: string; modelArg: string } {
+  return { cwd: engineDir, modelArg: modelPath };
+}
 
-/** The method in use. Changing the answer to the Spec question is this one line. */
-export const CWD_METHOD: CwdMethod = 'model-folder';
-
-export function processLaunch(
-  engineDir: string,
-  modelPath: string,
-  method: CwdMethod = CWD_METHOD,
-): { cwd: string; modelArg: string } {
-  return method === 'model-folder'
-    ? { cwd: path.dirname(modelPath), modelArg: path.basename(modelPath) }
-    : { cwd: engineDir, modelArg: modelPath };
+/** True when every character of `p` is printable ASCII (space to '~'), the only paths whisper.cpp can open (D33). */
+export function isPathSupported(p: string): boolean {
+  return /^[\x20-\x7E]+$/.test(p);
 }
 
 /** The environment without any GGML_* variable (case-insensitive: Windows variable names are). */

@@ -1,16 +1,16 @@
 // SLICES S11 (test:engine): the real whisper.cpp (pinned b5907 BLAS) on fixtures. jfk.wav with base-q5_1 within the
 // manifest WER; the private recordings with small-q5_1 when both are on this machine (§8.3; base misses the Dutch
-// limit, S1a). Also: a non-ASCII model folder with both cwd methods (Spec question 1), the cli fallback with a
-// non-ASCII audio folder, and how quickly the warm server takes the next request after a cancel.
+// limit, S1a). Also (D33): a non-ASCII model path is refused before anything starts, a ggml-cpu DLL planted in the
+// models folder is never loaded, the cli fallback with a non-ASCII audio folder, and how quickly the warm server takes the next request after a cancel.
 import { linkSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn as nodeSpawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import type { InstalledModel, Pcm, TranscribeOptions } from '@fluister/core/contracts/engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ENVIRONMENT_SKIPPED, getClip, requireClip } from '../../../../test-support/fixtures';
 import { readWav16k, wordErrorRate } from '../vad/engine-files.test-util';
-import { type AudioFiles, WhisperEngine } from './engine';
-import type { CwdMethod } from './process';
+import { type AudioFiles, type SpawnFn, WhisperEngine } from './engine';
 import { cachedEngineDir, cachedWhisperModel } from './real-engine.test-util';
 
 const engineDir = cachedEngineDir();
@@ -36,12 +36,11 @@ function need<T>(ctx: { skip(note?: string): void }, value: T | null, what: stri
   return value;
 }
 
-function serverEngine(model: { root: string }, cwdMethod?: CwdMethod): WhisperEngine {
+function serverEngine(model: { root: string }): WhisperEngine {
   return new WhisperEngine({
     mode: 'server',
     engineDir: engineDir!,
     resolveFile: (_m: InstalledModel, f: string) => path.join(model.root, f),
-    ...(cwdMethod ? { cwdMethod } : {}),
   });
 }
 
@@ -160,10 +159,10 @@ describe('whisper engine (real, small-q5_1) on the private recordings', () => {
   }
 });
 
-describe('non-ASCII paths (folder "Zoë ünï", Spec question 1)', () => {
-  /** base-q5_1 in <tmp>/Zoë ünï/models/base-q5_1/ (a hard link where the volume allows, else a copy). */
-  function nonAsciiModel(): { root: string; model: InstalledModel } {
-    const root = path.join(tmp, 'Zoë ünï', 'models');
+describe('model paths and the engine folder (D33, rule 6)', () => {
+  /** base-q5_1 in <tmp>/<folder>/models/base-q5_1/ (a hard link where the volume allows, else a copy). */
+  function modelIn(folder: string): { root: string; dir: string; model: InstalledModel } {
+    const root = path.join(tmp, folder, 'models');
     const dir = path.join(root, 'base-q5_1');
     mkdirSync(dir, { recursive: true });
     const dest = path.join(dir, 'ggml-base-q5_1.bin');
@@ -176,44 +175,79 @@ describe('non-ASCII paths (folder "Zoë ünï", Spec question 1)', () => {
         // already there from an earlier test
       }
     }
-    return { root, model: base!.model };
+    return { root, dir, model: base!.model };
   }
 
-  it('model-folder method (S1a): loads and transcribes from a non-ASCII model folder', async (ctx) => {
+  /** node's spawn, counting the starts and keeping each process's stderr. */
+  function tappedSpawn(): { spawn: SpawnFn; starts: () => number; stderr: () => string } {
+    let n = 0;
+    let err = '';
+    return {
+      spawn: (file, args, o) => {
+        n++;
+        const child = nodeSpawn(file, args, o);
+        child.stderr?.on('data', (d: Buffer) => (err += d.toString('utf8')));
+        return child;
+      },
+      starts: () => n,
+      stderr: () => err,
+    };
+  }
+
+  it('refuses a non-ASCII model path with path_unsupported and starts no process', async (ctx) => {
     need(ctx, engineDir !== null && base !== null ? true : null, 'whisper engine or base-q5_1');
-    const m = nonAsciiModel();
-    const e = serverEngine(m, 'model-folder');
+    const m = modelIn('Zoë ünï');
+    for (const mode of ['server', 'cli'] as const) {
+      const tap = tappedSpawn();
+      const audioFiles: AudioFiles = { withFile: () => Promise.reject(new Error('not used')) };
+      const e = new WhisperEngine({
+        mode,
+        engineDir: engineDir!,
+        resolveFile: (_m, f) => path.join(m.root, f),
+        audioFiles,
+        spawn: tap.spawn,
+      });
+      try {
+        expect(await e.load(m.model), mode).toEqual({ ok: false, error: 'path_unsupported' });
+        expect(tap.starts(), mode).toBe(0);
+      } finally {
+        await e.dispose();
+      }
+    }
+  }, 60_000);
+
+  it('never loads a ggml-cpu DLL planted in the models folder (cwd is the engine folder)', async (ctx) => {
+    need(ctx, engineDir !== null && base !== null ? true : null, 'whisper engine or base-q5_1');
+    const m = modelIn('planted');
+    const dlls = readdirSync(engineDir!).filter((f) => /^ggml-cpu-.*\.dll$/i.test(f));
+    expect(dlls.length).toBeGreaterThan(0);
+    for (const dll of dlls) copyFileSync(path.join(engineDir!, dll), path.join(m.dir, dll));
+    copyFileSync(path.join(engineDir!, dlls[0]!), path.join(m.root, dlls[0]!));
+    const tap = tappedSpawn();
+    const e = new WhisperEngine({
+      mode: 'server',
+      engineDir: engineDir!,
+      resolveFile: (_m, f) => path.join(m.root, f),
+      spawn: tap.spawn,
+    });
     try {
       expect(await e.load(m.model)).toEqual({ ok: true, value: undefined });
-      const clip = getClip('jfk');
-      const r = await e.transcribe(
-        { samples: readWav16k(requireClip(ctx, 'jfk')), sampleRate: 16000 },
-        opts(),
-        never(),
-      );
-      expect(r.ok && wordErrorRate(clip.expectedText, text(r.value.segments))).toBeLessThanOrEqual(clip.maxWer);
+      const loaded = tap
+        .stderr()
+        .split(/\r?\n/)
+        .filter((l) => l.includes('loaded CPU backend from'));
+      expect(loaded.length).toBeGreaterThan(0);
+      const fromModels = loaded.filter((l) => l.toLowerCase().includes(path.join(tmp, 'planted').toLowerCase()));
+      expect(fromModels).toEqual([]);
+      for (const l of loaded) expect(l.toLowerCase()).toContain(engineDir!.toLowerCase());
     } finally {
       await e.dispose();
     }
   }, 180_000);
 
-  it('engine-folder method (SPEC text): whisper.cpp cannot open a non-ASCII model path, so load fails', async (ctx) => {
+  it('cli fallback: a non-ASCII audio folder works; cwd stays the engine folder; the audio file is deleted', async (ctx) => {
     need(ctx, engineDir !== null && base !== null ? true : null, 'whisper engine or base-q5_1');
-    const m = nonAsciiModel();
-    const e = serverEngine(m, 'engine-folder');
-    try {
-      const r = await e.load(m.model);
-      console.log(`engine-folder method with a non-ASCII model path: ${JSON.stringify(r)}`);
-      // If a later whisper.cpp reads its arguments as UTF-8, this flips, and the Spec question can be closed either way.
-      expect(r.ok).toBe(false);
-    } finally {
-      await e.dispose();
-    }
-  }, 180_000);
-
-  it('cli fallback: a non-ASCII audio folder and model folder work; the audio file is deleted', async (ctx) => {
-    need(ctx, engineDir !== null && base !== null ? true : null, 'whisper engine or base-q5_1');
-    const m = nonAsciiModel();
+    const m = modelIn('ascii-models');
     const audioDir = path.join(tmp, 'Zoë ünï', 'audio');
     mkdirSync(audioDir, { recursive: true });
     let n = 0;

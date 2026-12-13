@@ -47,20 +47,29 @@ describe('Whisper engine, server mode (fake whisper-server)', () => {
     const starts = rig.starts();
     expect(starts).toHaveLength(1);
     const s = starts[0]!;
-    // S1a's method (Spec question 1): cwd = the model's folder, -m = the bare file name.
-    expect(path.resolve(s.cwd).toLowerCase()).toBe(path.resolve(rig.modelDir).toLowerCase());
-    expect(flag(s.argv, '-m')).toBe('ggml-base-q5_1.bin');
+    // D33, rule 6: cwd = the engine folder (never the user-writable models folder), -m = the absolute model path.
+    expect(path.resolve(s.cwd).toLowerCase()).toBe(path.resolve(rig.engineDir).toLowerCase());
+    expect(flag(s.argv, '-m')).toBe(rig.modelFile);
     expect(s.modelFound).toBe(true);
     expect(flag(s.argv, '--host')).toBe('127.0.0.1');
     expect(s.argv).toContain('-nlp');
     expect(s.ggmlVars).toEqual([]);
   });
 
-  it('with the engine-folder method: cwd = the engine folder, -m = the absolute model path', async () => {
-    await serverEngine({ cwdMethod: 'engine-folder' });
-    const s = rig.starts()[0]!;
-    expect(path.resolve(s.cwd).toLowerCase()).toBe(path.resolve(rig.engineDir).toLowerCase());
-    expect(flag(s.argv, '-m')).toBe(rig.modelFile);
+  it('refuses a model path outside printable ASCII with path_unsupported, and starts nothing (D33)', async () => {
+    const zoe = makeRig('Zoë ünï');
+    try {
+      for (const mode of ['server', 'cli'] as const) {
+        const e = new WhisperEngine(zoe.options({ mode }));
+        expect(await e.load(zoe.model), mode).toEqual({ ok: false, error: 'path_unsupported' });
+        expect(await e.transcribe(speech, opts(), never())).toEqual({ ok: false, error: 'model_invalid' });
+        await e.dispose();
+      }
+      expect(zoe.starts()).toHaveLength(0);
+      expect(zoe.cliRuns()).toHaveLength(0);
+    } finally {
+      zoe.cleanup();
+    }
   });
 
   it('always passes the language, and posts the audio as WAV', async () => {
@@ -271,8 +280,8 @@ describe('Whisper engine, cli fallback (fake-whisper.mjs)', () => {
     const runs = rig.cliRuns();
     expect(runs.map((r) => flag(r.argv, '-l'))).toEqual(['en', 'nl', 'auto']);
     for (const r of runs) {
-      expect(path.resolve(r.cwd).toLowerCase()).toBe(path.resolve(rig.modelDir).toLowerCase());
-      expect(flag(r.argv, '-m')).toBe('ggml-base-q5_1.bin');
+      expect(path.resolve(r.cwd).toLowerCase()).toBe(path.resolve(rig.engineDir).toLowerCase());
+      expect(flag(r.argv, '-m')).toBe(rig.modelFile);
       expect(r.ggmlVars).toEqual([]);
     }
     expect(rig.starts()).toHaveLength(0);
