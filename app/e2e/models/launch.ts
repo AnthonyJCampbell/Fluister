@@ -10,10 +10,12 @@ import { DESKTOP_DIR } from '../../test-support/paths';
 
 interface Harness {
   settings(): Settings;
-  downloads(): string[];
+  requests(): string[];
+  setMode(id: string, mode: 'ok' | 'wrong' | 'error'): void;
   progress(id: string, fraction: number): void;
   finish(id: string): void;
-  fail(id: string, error: 'unknown_model' | 'download_failed' | 'hash_mismatch' | 'disk_full' | 'cancelled'): void;
+  leftovers(id: string): string[];
+  setDiskFull(id: string | null): void;
   setRemoveError(e: 'io' | null): void;
   setActivateFails(f: boolean): void;
 }

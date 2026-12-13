@@ -1,4 +1,4 @@
-// S20 Done when: every state of SPEC §5.4 for the Models page through a steerable fake model store, the measured
+// S20 Done when: every state of SPEC §5.4 for the Models page through the real model store against a local HTTP server, the measured
 // speed, and axe in light, dark and forced colours. The real window, preload and IPC sit in between.
 import { expect, test } from '@playwright/test';
 import { messages } from '../../packages/core/src/strings/messages';
@@ -33,44 +33,79 @@ test('the list shows size, labels and measured speed; large models hide behind S
   await expect(row('Large')).toContainText('1.6 GB');
 });
 
-test('download: percent and megabytes, then verifying, then ready; Cancel returns to Download', async () => {
+// A model downloaded for real: the server sends every byte, the real store checks the hash and renames the file.
+const install = async (name: string, id: string) => {
+  await s.call('finish', id);
+  await button(name, t.actions.download).click();
+  await expect(button(name, t.actions.use)).toBeVisible();
+};
+
+test('download: percent and megabytes, then verifying, then ready; Cancel returns to Download and leaves no file', async () => {
   await button('Small', t.actions.download).click();
   await expect(button('Small', t.actions.cancel)).toBeVisible();
   await s.call('progress', 'small', 0.5);
   await expect(row('Small')).toContainText('50%');
-  await expect(row('Small')).toContainText('91 MB of 181 MB');
-  await s.call('progress', 'small', 0.999);
+  await expect(row('Small')).toContainText('2 MB of 4 MB');
+  await s.call('progress', 'small', 0.9999);
   await expect(row('Small')).toContainText(t.verifying);
+  // Watch the page for a "Download" button reappearing between the end of the progress and "Use" (C3).
+  await s.page.evaluate(() => {
+    const w = window as unknown as { __sawDownload: boolean };
+    w.__sawDownload = false;
+    new MutationObserver(() => {
+      if (document.querySelector('button[aria-label="Download Small"]')) w.__sawDownload = true;
+    }).observe(document.body, { subtree: true, childList: true, attributes: true });
+  });
   await s.call('finish', 'small');
   await expect(row('Small')).toContainText(t.labels.ready);
-  await expect(s.page.getByRole('status').filter({ hasText: 'Small is ready.' })).toBeVisible();
+  await expect(button('Small', t.actions.use)).toBeVisible();
+  expect(await s.page.evaluate(() => (window as unknown as { __sawDownload: boolean }).__sawDownload)).toBe(false);
+  await expect(button('Small', t.actions.download)).toHaveCount(0);
+  const ready = s.page.getByRole('status').filter({ hasText: 'Small is ready.' });
+  await expect(ready).toBeVisible();
+  const successIcon = await ready.locator('svg path').first().getAttribute('d');
 
   await button('Tiny', t.actions.download).click();
+  await s.call('progress', 'tiny', 0.5);
+  await expect(row('Tiny')).toContainText('50%');
   await button('Tiny', t.actions.cancel).click();
   await expect(button('Tiny', t.actions.download)).toBeVisible();
+  await expect.poll(() => s.call('leftovers', 'tiny')).toEqual([]);
+  // C2: the cancel message is information, not a success: a different icon from the "ready" one.
+  const cancelled = s.page.getByRole('status').filter({ hasText: t.failed.cancelled });
+  await expect(cancelled).toBeVisible();
+  await expect(s.page.getByRole('status').filter({ hasText: 'is ready.' })).toHaveCount(0);
+  expect(await cancelled.locator('svg path').first().getAttribute('d')).not.toBe(successIcon);
 });
 
-test('failed downloads say why, offer Retry, and a retry can succeed', async () => {
+test('failed downloads say why, leave no file, offer Retry, and a retry can succeed', async () => {
+  await s.call('setDiskFull', 'tiny');
+  await s.call('finish', 'tiny');
   await button('Tiny', t.actions.download).click();
-  await s.call('fail', 'tiny', 'disk_full');
   await expect(s.page.getByRole('alert')).toHaveText(messages.disk_full);
   await expect(button('Tiny', t.actions.retry)).toBeVisible();
+  await expect.poll(() => s.call('leftovers', 'tiny')).toEqual([]);
+
+  await s.call('setDiskFull', null);
+  await s.call('setMode', 'tiny', 'wrong');
   await button('Tiny', t.actions.retry).click();
-  await expect(s.page.getByRole('alert')).toHaveCount(0);
-  await s.call('fail', 'tiny', 'hash_mismatch');
   await expect(s.page.getByRole('alert')).toHaveText(messages.hash_mismatch);
+  await expect.poll(() => s.call('leftovers', 'tiny')).toEqual([]);
+  await expect(button('Tiny', t.actions.retry)).toBeVisible();
+
+  await s.call('setMode', 'tiny', 'error');
   await button('Tiny', t.actions.retry).click();
-  await s.call('fail', 'tiny', 'download_failed');
   await expect(s.page.getByRole('alert')).toHaveText(messages.download_failed);
+
+  await s.call('setMode', 'tiny', 'ok');
   await button('Tiny', t.actions.retry).click();
-  await s.call('finish', 'tiny');
   await expect(row('Tiny')).toContainText(t.labels.ready);
   await expect(s.page.getByRole('alert')).toHaveCount(0);
+  expect(await s.call('requests')).toEqual(['tiny', 'tiny', 'tiny', 'tiny']);
 });
 
 test('Use makes a ready model the active one; an engine that will not start says so', async () => {
-  await button('Tiny', t.actions.download).click();
-  await s.call('finish', 'tiny');
+  await install('Tiny', 'tiny');
   await s.call('setActivateFails', true);
   await button('Tiny', t.actions.use).click();
   await expect(s.page.getByRole('alert')).toHaveText(t.failed.use);
@@ -83,8 +118,7 @@ test('Use makes a ready model the active one; an engine that will not start says
 });
 
 test('Delete asks first; built-in and active models cannot be deleted', async () => {
-  await button('Tiny', t.actions.download).click();
-  await s.call('finish', 'tiny');
+  await install('Tiny', 'tiny');
   await expect(button('Parakeet', t.actions.delete)).toHaveCount(0);
   await button('Tiny', t.actions.delete).click();
   await s.page.getByRole('button', { name: t.confirmDelete.cancel }).click();
@@ -98,9 +132,9 @@ test('Delete asks first; built-in and active models cannot be deleted', async ()
   await button('Tiny', t.actions.delete).click();
   await s.page.getByRole('button', { name: t.confirmDelete.confirm, exact: true }).click();
   await expect(row('Tiny')).toContainText(t.labels.notDownloaded);
+  expect(await s.call('leftovers', 'tiny')).toEqual([]);
 
-  await button('Small', t.actions.download).click();
-  await s.call('finish', 'small');
+  await install('Small', 'small');
   await button('Small', t.actions.use).click();
   await expect(button('Small', t.actions.delete)).toHaveCount(0);
 });
@@ -115,8 +149,9 @@ for (const mode of modes) {
   test(`${mode.name}: zero axe violations with a download running and a failure shown`, async () => {
     await button('Small', t.actions.download).click();
     await s.call('progress', 'small', 0.4);
+    await s.call('setDiskFull', 'tiny');
+    await s.call('finish', 'tiny');
     await button('Tiny', t.actions.download).click();
-    await s.call('fail', 'tiny', 'disk_full');
     await expect(s.page.getByRole('alert')).toBeVisible();
     await s.page.emulateMedia(mode.media);
     await expect(s.page.locator('html')).toHaveAttribute(
