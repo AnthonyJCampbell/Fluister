@@ -65,7 +65,9 @@ test('turned off and unavailable show their texts and no list', async () => {
   await expect(h.page.getByText(/No dictations yet/)).toHaveCount(0);
   await expect(h.page.getByRole('button', { name: t.clearAll })).toBeDisabled();
   await h.close();
-  h = await launchHistory([entry(1, 'kept in memory')], { available: false });
+  h = await launchHistory([entry(1, 'kept in memory')]);
+  await h.call('setAvailable', false);
+  await h.call('add', entry(2, 'added after'));
   await expect(h.page.getByText(messageText('history_unavailable'))).toBeVisible();
   await expect(h.page.getByText('kept in memory')).toBeVisible();
   await expect(h.page.getByRole('button', { name: t.clearAll })).toBeEnabled();
