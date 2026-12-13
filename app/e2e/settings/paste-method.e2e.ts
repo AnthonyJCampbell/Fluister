@@ -2,7 +2,8 @@
 // settings.e2e.ts: the in-memory store sits behind the real window, IPC and preload; each test reads it back.
 import { expect, test } from '@playwright/test';
 import { settings as t } from '../../packages/core/src/strings/settings';
-import { pasteStrings as p } from '../../packages/desktop/src/settings/pages/text/strings';
+
+const p = t.text.paste;
 import { launchSettings, type LaunchedSettings } from './launch';
 
 let s: LaunchedSettings;

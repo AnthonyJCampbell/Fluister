@@ -3,11 +3,11 @@
 import { Select, Slider, Switch } from '@fluentui/react-components';
 import { settings as t } from '@fluister/core/strings/settings';
 import { PageHeader, SettingRow, StatusBanner } from '../../../ui';
-import { pasteStrings as p } from './strings';
 import { DELAY_MAX, DELAY_MIN, DELAY_STEP, PASTE_METHODS, showsDelay, type SettableMethod } from './paste-options';
 import type { PageProps } from '../types';
 
 export function TextPage({ state, headingRef }: PageProps) {
+  const p = t.text.paste;
   const { settings, update, saveFailed } = state;
   if (settings === null) return null;
   const rows = [
@@ -81,7 +81,7 @@ export function TextPage({ state, headingRef }: PageProps) {
                 value={settings.paste.restoreDelayMs}
                 onChange={(_e, d) => void update({ paste: { restoreDelayMs: d.value } })}
               />
-              <span>{p.delayValue(settings.paste.restoreDelayMs)}</span>
+              <span>{p.delayValue.replace('{ms}', String(settings.paste.restoreDelayMs))}</span>
             </>
           )}
         </SettingRow>
