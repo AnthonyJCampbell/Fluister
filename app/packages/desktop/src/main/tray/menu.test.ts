@@ -33,6 +33,24 @@ describe('tray menu (§5.3)', () => {
     ]);
   });
 
+  it('shows History… between Model and Settings… once openHistory is given, and it opens History', () => {
+    const a = { ...actions(), openHistory: vi.fn() };
+    const items = trayMenu(base, a);
+    const labels = items.flatMap((i) => (i.type === 'separator' ? [] : [i.label]));
+    expect(labels).toEqual([
+      'Ready',
+      'Copy last dictation',
+      'Language',
+      'Model',
+      'History…',
+      'Settings…',
+      'Open log folder',
+      'Quit Fluister',
+    ]);
+    items.find((i) => i.id === 'history')!.click!();
+    expect(a.openHistory).toHaveBeenCalledOnce();
+  });
+
   it('the status line is disabled and follows the state', () => {
     const status = trayMenu({ ...base, status: 'recording' }, actions())[0]!;
     expect(status).toMatchObject({ label: 'Recording…', enabled: false });

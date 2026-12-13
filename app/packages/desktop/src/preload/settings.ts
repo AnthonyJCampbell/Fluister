@@ -63,5 +63,16 @@ contextBridge.exposeInMainWorld('fluisterSettings', {
       return () => void ipcRenderer.removeListener('models:changed', on);
     },
   },
+  history: {
+    list: (): Promise<unknown> => ipcRenderer.invoke('history:list'),
+    copy: (id: string): Promise<unknown> => ipcRenderer.invoke('history:copy', { id }),
+    delete: (id: string): Promise<unknown> => ipcRenderer.invoke('history:delete', { id }),
+    clear: (): Promise<unknown> => ipcRenderer.invoke('history:clear'),
+    onChanged(listener: () => void): () => void {
+      const on = () => listener();
+      ipcRenderer.on('history:changed', on);
+      return () => void ipcRenderer.removeListener('history:changed', on);
+    },
+  },
   openExternal: (link: 'privacyMicrophone'): Promise<boolean> => ipcRenderer.invoke('app:openExternal', { link }),
 });

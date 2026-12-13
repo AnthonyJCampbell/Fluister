@@ -107,7 +107,7 @@ let settingsWindow: SettingsWindow | null = null;
 let windowContext: WindowContext | null = null;
 
 /** Opens the Settings window (SPEC §5.4), created on first use, on the given page. */
-function openSettings(page: 'models' | 'general'): void {
+function openSettings(page: 'models' | 'general' | 'history'): void {
   const deps = running?.settingsDeps;
   if (deps === undefined || windowContext === null) return;
   settingsWindow ??= createSettingsWindow(windowContext, {
@@ -185,6 +185,7 @@ async function start(): Promise<void> {
     }),
     actions: {
       openSettings: () => openSettings('general'),
+      openHistory: () => openSettings('history'),
       copyLast: () => void running?.app.copyLast(),
       setLanguage: (l: Language) => void running?.app.setLanguage(l).then(() => tray?.refresh()),
       setModel: (id) => void running?.app.setModel(id).then(() => tray?.refresh()),

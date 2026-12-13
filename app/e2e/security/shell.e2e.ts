@@ -42,12 +42,13 @@ test('starts with the tray and no application menu, and quits from the tray', as
       (_e, hook) => (globalThis as unknown as Record<string, { trayItems(): string[] }>)[hook]!.trayItems(),
       HOOK,
     );
-    // S16 replaced the placeholder tray with the menu of SPEC §5.3 (History… arrives with S22).
+    // S16 replaced the placeholder tray with the menu of SPEC §5.3 (S22 added History…).
     expect(items).toEqual([
       'Ready',
       'Copy last dictation',
       'Language',
       'Model',
+      'History…',
       'Settings…',
       'Open log folder',
       'Quit Fluister',

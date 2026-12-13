@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { InstalledModel } from '@fluister/core/contracts/engine';
 import type { MessageCode } from '@fluister/core/contracts/errors';
 import type { CatalogEntry } from '@fluister/core/contracts/catalog';
+import type { HistoryStore } from '@fluister/core/contracts/stores';
 import { FileHistoryStore } from '@fluister/core/history/store';
 import type { FlushableLogger } from '@fluister/core/log/index';
 import { createModelStore, parseCatalog } from '@fluister/core/models/index';
@@ -144,6 +145,9 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
     audioFiles: createAudioFolder({ audioDir: paths.audioDir, newId: () => crypto.randomUUID() }),
   });
 
+  // The History page (S22) lists the same store the dictation machine writes to, and hears about every change.
+  const historyListeners = new Set<() => void>();
+  let historyStore: HistoryStore | null = null;
   const idleListeners = new Set<(idle: boolean) => void>();
   let overlay: ReturnType<typeof createOverlay> | null = null;
   let stopMeter = (): void => undefined;
@@ -157,8 +161,13 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
     clock: systemClock,
     logger,
     settings,
-    history: (limit) =>
-      new FileHistoryStore(new NodeFileStore(paths.userDataV2), new SafeStorageCrypto(safeStorage), limit),
+    history: (limit) => {
+      historyStore = notifying(
+        new FileHistoryStore(new NodeFileStore(paths.userDataV2), new SafeStorageCrypto(safeStorage), limit),
+        () => historyListeners.forEach((cb) => cb()),
+      );
+      return historyStore;
+    },
     overlay: (overlay = createOverlay(ctx, { position: () => settings.get().overlay.position })),
     findModel: async (id) => {
       const entry = catalog.find((e) => e.id === id);
@@ -244,6 +253,15 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
       }
     },
     capabilities: () => platform.hotkeys.capabilities(),
+    history: {
+      store: historyStore!,
+      limit: () => settings.get().history.limit,
+      copyText: (text) => platform.paste.copy(text, { clipboardHistory: settings.get().paste.clipboardHistory }),
+      onChanged: (cb) => {
+        historyListeners.add(cb);
+        return () => void historyListeners.delete(cb);
+      },
+    },
     models: {
       store: models,
       activeId: () => settings.get().speech.model,
@@ -270,5 +288,23 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
       await platform.paste.idle();
       overlay?.dispose();
     },
+  };
+}
+
+/** A store that calls `changed` after every successful change, so open pages refresh. */
+function notifying(inner: HistoryStore, changed: () => void): HistoryStore {
+  const after = async <T extends { ok: boolean }>(run: Promise<T>): Promise<T> => {
+    const result = await run;
+    if (result.ok) changed();
+    return result;
+  };
+  return {
+    load: () => inner.load(),
+    available: () => inner.available(),
+    list: () => inner.list(),
+    add: (entry) => after(inner.add(entry)),
+    remove: (id) => after(inner.remove(id)),
+    clear: () => after(inner.clear()),
+    setLimit: (limit) => after(inner.setLimit(limit)),
   };
 }
