@@ -4,6 +4,7 @@
 import { ClipboardItem, clipboard } from 'electron';
 import { clipboardSequenceNumber } from '../win32/clipboard';
 import { sendChord } from '../win32/input';
+import { typeText } from './type-text';
 import { createWindowsPaste, type WindowsPaste } from './deliver';
 import type { ClipboardEntry, ClipboardPort, KeySender, WindowsPasteDeps } from './ports';
 
@@ -29,7 +30,7 @@ export const electronClipboard: ClipboardPort = {
   sequenceNumber: clipboardSequenceNumber,
 };
 
-export const win32Keys: KeySender = { send: sendChord };
+export const win32Keys: KeySender = { send: sendChord, typeText };
 
 /** `Platform['paste']` for Windows. S16 passes S12's focus, lock and modifier checks and the logger. */
 export function createSystemPaste(deps: Pick<WindowsPasteDeps, 'checks' | 'logger'>): WindowsPaste {
