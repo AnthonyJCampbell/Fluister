@@ -336,7 +336,8 @@ before any `await`. Timers come from the injected `Clock`.
 | recording | Esc | | idle | `recorder.cancel`; message `cancelled` |
 | recording | mic lost | ≥ tap threshold recorded | transcribing | stop; notice `mic_lost` |
 | recording | mic lost | less recorded | idle | `recorder.cancel`; `mic_lost` |
-| recording | suspend or lock | | idle | `recorder.cancel` |
+| recording | suspend | | idle | `recorder.cancel` |
+| recording | lock | | transcribing | stop; deliver this dictation with `copyOnly` (D34); ignore the next dictate up |
 | transcribing | dictate down | | transcribing | overlay `busy` (no cue) |
 | transcribing | stop returned `no_audio`, or pre-check found silence | | idle | `no_speech` (engine not started) |
 | transcribing | Esc or suspend | | idle | abort engine; `cancelled` |
@@ -368,7 +369,10 @@ choosing Sleep still suspends (rows above).
 returns the earlier segments' text with `cutShort` set to that error, and the rest of the audio is discarded;
 the text is delivered as usual, then `transcribe_partial` shows. If no segment finished, it is an engine error
 (table).
-Lock during transcribing does not cancel: delivery finds the session locked and copies instead.
+**Screen lock.** A lock never cancels a dictation (D34). During recording it stops the recording as a dictate press
+would, and what was said is transcribed as usual; that dictation is then delivered with `copyOnly`, so the text goes
+to the clipboard and into history and is never pasted, even if the session is unlocked again by then. During
+transcribing, delivery finds the session locked and copies instead.
 Esc is registered only while recording or transcribing (it is taken from other apps for that time).
 
 **Everything else is ignored.** Any (state, event) pair not in the table, and any event that carries an older

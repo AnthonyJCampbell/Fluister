@@ -379,9 +379,12 @@ Sonnet for the rest; AUTOPILOT.md §5).
   same result as before on the existing fixtures; a fake engine failing on segment 3 of 5 gives the text of
   segments 1–2 with `cutShort`, then `transcribe_partial`; `keep-awake.test.ts` (fake `powerSaveBlocker`) shows a
   blocker held exactly while the state is not idle, in the right mode; the overlay shows 1:00:00 at one hour;
-  `cap_warning` appears nowhere. Coverage stays ≥ 90/85.
+  `cap_warning` appears nowhere; a lock while recording goes to transcribing and the dictation is delivered with
+  `copyOnly` even when the fake session is unlocked by delivery time, while suspend while recording still cancels.
+  Coverage stays ≥ 90/85.
 - **Manual:** S32.md: a 15-minute dictation that ends with 4 minutes of silence (stops by itself at about 3 minutes
-  of silence, all text delivered, the screen stayed on); the overlay timer past 10:00.
+  of silence, all text delivered, the screen stayed on); the overlay timer past 10:00; a 5-minute dictation ended by
+  Win+L: after unlocking, the text is on the clipboard and in History, and nothing was pasted.
 - **Where:** local. **Needs:** S30b (same `core/src/transcribe/**`); after S11 and before S25 in `app.ts`. **~3 h.**
   **Review:** full.
 
