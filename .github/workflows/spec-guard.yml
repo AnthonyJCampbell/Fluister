@@ -1,6 +1,8 @@
 # AGENTS.md §5: a PR that changes the spec, the agents' rules or (once S3 is merged) the contracts needs one of the
 # labels spec, spec-clarification or process (PM.md §2 says who may use which). A tripwire, not a lock: the reviewer
 # checks it too. Separate from ci.yml so that label changes re-run this check without cancelling verify.
+# The labels are read from the PR when the check runs, not from the event that started it: a re-run replays the
+# event as it was, so a check that started before a label was added would otherwise fail on every re-run.
 name: spec-guard
 
 on:
@@ -9,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: spec-guard-${{ github.event.pull_request.number }}
@@ -29,7 +32,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           protected='^(docs/v2/(SPEC|SLICES|AGENTS|PM|REVIEW|AUTOPILOT)\.md|\.claude/|tools/autopilot/'
@@ -47,7 +51,9 @@ jobs:
           fi
           echo "Protected files changed:"
           printf '%s\n' "$hits" | sed 's/^/  /'
-          labels="$(printf '%s' "$LABELS_JSON" | jq -r '.[]')"
+          # The PR's labels now (see the top of this file). If GitHub can't be reached, the check fails.
+          labels="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.labels[].name')"
+          echo "Labels now: $(printf '%s' "$labels" | tr '\n' ' ')"
           if printf '%s\n' "$labels" | grep -qxE 'spec|spec-clarification|process'; then
             echo "Allowed by label."
             exit 0
