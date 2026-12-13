@@ -81,7 +81,17 @@ describe('Transcriber: live segmentation on and off', () => {
     expect(live.result).toEqual({ ok: true, value: { text: LONG_TEXT, language: 'en' } });
     expect(off.result).toEqual(live.result);
     expect(live.engine.calls.length).toBeGreaterThan(1);
-    expect(off.engine.calls.length).toBe(1);
+    expect(off.engine.calls.length).toBe(live.engine.calls.length);
+  });
+
+  it('off: the same segments as live, but nothing reaches the engine before release (D22)', async () => {
+    const live = await dictate(LONG, { live: true });
+    const off = await dictate(LONG, { live: false });
+    expect(off.callsBeforeFinish).toBe(0);
+    expect(off.engine.calls.length).toBeGreaterThan(1);
+    expect(off.engine.calls.map((c) => Array.from(c.samples))).toEqual(
+      live.engine.calls.map((c) => Array.from(c.samples)),
+    );
   });
 
   it('live: the engine already works while recording; only the tail is left at release', async () => {
@@ -108,25 +118,23 @@ describe('Transcriber: live segmentation on and off', () => {
     expect(r.engine.calls.length).toBe(2); // first speech, then the tail; the silent 28 s in between is skipped
   });
 
-  it('off: silences longer than 1 s are shortened to 1 s', async () => {
-    const pieces: Piece[] = [
-      [1000, 3000],
-      [5000, 0],
-      [1000, 4000],
-    ];
-    const r = await dictate(pieces, { live: false });
-    // padded speech 0–1.2 s and 5.8–7 s; the 4.6 s silence between becomes 1 s
-    expect(r.engine.calls[0]!.samples.length).toBe((1200 + 1000 + 1200) * SPM);
-    expect(r.result).toEqual({ ok: true, value: { text: 'w3 w4', language: 'en' } });
+  it('without VAD: only the 28 s rule cuts; a 70 s recording gives segments of at most 28 s', async () => {
+    const pieces: Piece[] = [...words(amps(175, 2))]; // 70 s of speech
+    const r = await dictate(pieces, { live: true, vad: null });
+    expect(r.engine.calls.length).toBe(3);
+    for (const c of r.engine.calls) expect(c.samples.length).toBeLessThanOrEqual(28_000 * SPM);
+    expect(r.engine.calls.reduce((n, c) => n + c.samples.length, 0)).toBe(audio(pieces).length);
+    expect(r.callsBeforeFinish).toBe(0);
+    expect(r.result.ok).toBe(true);
+    expect(r.logger.events('transcription_started')[0]!.fields.liveSegments).toBe(false);
   });
 
-  it('without VAD: live is off, the whole recording goes to the engine as it is', async () => {
+  it('without VAD: a recording under 28 s is one segment, silence included', async () => {
     const pieces: Piece[] = [...words([2000, 3000]), [5000, 0], ...words([4000])];
     const r = await dictate(pieces, { live: true, vad: null });
     expect(r.engine.calls.length).toBe(1);
     expect(r.engine.calls[0]!.samples.length).toBe(audio(pieces).length);
     expect(r.result).toEqual({ ok: true, value: { text: 'w2 w3 w4', language: 'en' } });
-    expect(r.logger.events('transcription_started')[0]!.fields.liveSegments).toBe(false);
   });
 
   it('a VAD that fails to start: logged, and the recording is transcribed without it', async () => {

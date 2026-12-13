@@ -37,7 +37,7 @@ function vadModel(ctx: { skip(note?: string): void }): string {
 async function stream(model: string, audio: Int16Array) {
   const vad = new SherpaVad({ sherpa: loadSherpa<SherpaVadModule>(), model });
   const s = await vad.createStream();
-  const segmenter = new Segmenter(PIPELINE, true, (_from, to) => to);
+  const segmenter = new Segmenter(PIPELINE, (_from, to) => to);
   const events: VadEvent[] = [];
   const cuts: number[] = [];
   for (let at = 0; at < audio.length; at += FRAME) {

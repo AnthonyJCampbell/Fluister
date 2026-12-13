@@ -6,7 +6,7 @@ import type { EngineError, Segment, SpeechEngine, Transcript } from '../contract
 import type { Clock, Logger, Transcriber, Vad, VadStream } from '../contracts/ports';
 import type { Language, Result } from '../contracts/types';
 import { PIPELINE } from '../settings/defaults';
-import { msToSamples, padRegions, peakDbfs, SampleBuffer, samplesToMs, shortenSilences, quietestCut } from './audio';
+import { msToSamples, peakDbfs, SampleBuffer, samplesToMs, quietestCut } from './audio';
 import { SerialQueue, type QueueEvents, type QueueTask } from './queue';
 import { Segmenter } from './segmenter';
 import { VadGain } from './vad-gain';
@@ -29,7 +29,7 @@ export interface FilterOutput {
 
 export interface TranscriberDeps {
   engine: SpeechEngine;
-  /** null when silence filtering is off (setting `audio.vad`): no live cuts, no silence shortening. */
+  /** null when silence filtering is off (setting `audio.vad`): only the 28 s rule cuts (D22). */
   vad: Vad | null;
   clock: Clock;
   logger: Logger;
@@ -112,9 +112,7 @@ class Session {
   ) {
     const window = msToSamples(params.quietWindowMs);
     const step = msToSamples(QUIET_STEP_MS);
-    this.segmenter = new Segmenter(params, live, (from, to) =>
-      quietestCut(this.buffer.view(0, to), from, to, window, step),
-    );
+    this.segmenter = new Segmenter(params, (from, to) => quietestCut(this.buffer.view(0, to), from, to, window, step));
     this.queue = new SerialQueue<SegmentResult>(clock, params.noProgressTimeoutMs, events);
   }
 }
@@ -177,6 +175,7 @@ class Pipeline implements Transcriber {
     s.buffer.append(samples);
     for (const x of samples) s.sumSquares += x * x;
     if (s.stream !== null) this.feedVad(s);
+    else if (this.deps.vad === null) this.cutWithoutVad(s);
   }
 
   async finish(signal: AbortSignal, onProgress?: (fraction: number) => void): Promise<FinishResult> {
@@ -220,7 +219,6 @@ class Pipeline implements Transcriber {
 
     // Pre-checks (step 4).
     const audioMs = samplesToMs(total);
-    const speech = useVad ? s.segmenter.regions() : [{ start: 0, end: total }];
     const speechMs = useVad ? samplesToMs(s.segmenter.speechIn(0, total)) : null;
     const levels = {
       speechMs: speechMs === null ? null : Math.round(speechMs),
@@ -243,13 +241,9 @@ class Pipeline implements Transcriber {
     }
     this.release(s);
 
-    // The tail (live) or the whole recording (live off).
-    const padded = padRegions(speech, msToSamples(this.p.vadPaddingMs), total);
-    if (s.live && useVad) this.enqueue(s, s.segmenter.lastCut, total);
-    else {
-      const all = s.buffer.view(0, total);
-      this.addJob(s, useVad ? shortenSilences(all, padded, msToSamples(this.p.maxSilenceMs)) : all.slice());
-    }
+    // The tail; with live segmentation off, also every segment held back so far (D22).
+    if (!useVad) this.cutWithoutVad(s);
+    this.enqueue(s, s.segmenter.lastCut, total, useVad);
     s.buffer.clear();
 
     // Forecast (step 7).
@@ -295,14 +289,20 @@ class Pipeline implements Transcriber {
     s.vadPos = total;
     const before = s.segmenter.lastCut;
     this.enqueueCuts(s, before, s.segmenter.advance(events, total));
-    if (!s.released && this.passesPreChecks(s)) this.release(s);
+    if (s.live && !s.released && this.passesPreChecks(s)) this.release(s);
+  }
+
+  /** No VAD: nothing but the 28 s rule cuts (at the quietest 100 ms of raw level); every segment holds audio. */
+  private cutWithoutVad(s: Session): void {
+    const before = s.segmenter.lastCut;
+    this.enqueueCuts(s, before, s.segmenter.advance([], s.buffer.length), false);
   }
 
   /** Queues the segments between `before` (the last cut until now) and each new cut. */
-  private enqueueCuts(s: Session, before: number, cuts: readonly number[]): void {
+  private enqueueCuts(s: Session, before: number, cuts: readonly number[], useVad = true): void {
     let from = before;
     for (const cut of cuts) {
-      this.enqueue(s, from, cut);
+      this.enqueue(s, from, cut, useVad);
       from = cut;
     }
   }
@@ -325,8 +325,8 @@ class Pipeline implements Transcriber {
   }
 
   /** Queues `[from, to)` as a segment unless it holds no speech (silence makes engines invent text). */
-  private enqueue(s: Session, from: number, to: number): void {
-    if (to <= from || s.segmenter.speechIn(from, to) === 0) return;
+  private enqueue(s: Session, from: number, to: number, useVad = true): void {
+    if (to <= from || (useVad && s.segmenter.speechIn(from, to) === 0)) return;
     this.addJob(s, s.buffer.slice(from, to));
   }
 
