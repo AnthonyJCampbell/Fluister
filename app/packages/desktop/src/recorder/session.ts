@@ -1,7 +1,7 @@
 // The recorder page's logic (SPEC §4.3, rule §2.3): opens the microphone per dictation, feeds the always-running worklet,
 // forwards first sample, frames and levels to main, and closes the microphone on stop, cancel or loss.
 // Browser APIs come in as dependencies (recorder.ts passes the real ones), so this runs in unit tests.
-import { chooseDevice, listInputs, openChosen } from './device-choice';
+import { activeDevicePresent, chooseDevice, listInputs, openChosen } from './device-choice';
 import { int16PeakDbfs } from './levels';
 import { SAMPLE_RATE } from './pcm';
 import type { FromWorklet, ToWorklet } from './protocol';
@@ -10,7 +10,7 @@ export interface TrackLike {
   readonly readyState: string;
   readonly label: string;
   stop(): void;
-  getSettings(): { sampleRate?: number; channelCount?: number };
+  getSettings(): { sampleRate?: number; channelCount?: number; deviceId?: string; groupId?: string };
   addEventListener(type: 'ended', fn: () => void): void;
 }
 export interface StreamLike {
@@ -48,7 +48,9 @@ export interface SessionDeps {
   bridge: SessionBridge;
   /** getUserMedia for this device id, or the system default for null. */
   openMic(deviceId: string | null): Promise<StreamLike>;
-  enumerate(): Promise<readonly { kind: string; deviceId: string; label: string }[]>;
+  enumerate(): Promise<readonly { kind: string; deviceId: string; label: string; groupId?: string }[]>;
+  /** `navigator.mediaDevices` 'devicechange': registered once (D31). */
+  onDeviceChange(fn: () => void): void;
   /** Connects the stream to the worklet; returns the disconnect. */
   connect(stream: StreamLike): () => void;
   post(msg: ToWorklet): void;
@@ -84,7 +86,9 @@ export class RecorderSession {
   private gen = 0;
   private current: Active | null = null;
 
-  constructor(private readonly deps: SessionDeps) {}
+  constructor(private readonly deps: SessionDeps) {
+    deps.onDeviceChange(() => void this.checkDevice());
+  }
 
   async start(dictationId: string, device: { id: string | null; label: string | null }): Promise<void> {
     const { deps } = this;
@@ -230,6 +234,9 @@ export class RecorderSession {
         trackSampleRate: settings.sampleRate ?? null,
         trackChannels: settings.channelCount ?? null,
       });
+    } else if (msg.type === 'zeros') {
+      // D31: the track is alive but delivers exact zeros (a Bluetooth microphone put away, #69).
+      this.lose(a);
     } else if (msg.type === 'frame') {
       a.samples += msg.pcm.length;
       a.peakDbfs = Math.max(a.peakDbfs, int16PeakDbfs(msg.pcm));
@@ -245,6 +252,25 @@ export class RecorderSession {
   }
 
   private readonly pendingEnded = new Map<number, () => void>();
+
+  /**
+   * D31: a device came or went. If the active dictation's device is no longer listed, it is lost. When the list
+   * cannot tell (enumerate fails, or neither a real id nor a group to match), nothing happens: the zeros rule and the
+   * track's own `ended` still catch a microphone that is gone.
+   */
+  private async checkDevice(): Promise<void> {
+    const a = this.current;
+    if (a === null || a.stream === null || a.cancelled || a.ended) return;
+    const settings = a.stream.getTracks()[0]?.getSettings() ?? {};
+    let list: readonly { kind: string; deviceId: string; groupId?: string }[];
+    try {
+      list = await this.deps.enumerate();
+    } catch {
+      return;
+    }
+    const inputs = list.filter((d) => d.kind === 'audioinput');
+    if (activeDevicePresent(settings, inputs) === false) this.lose(a);
+  }
 
   /** The microphone was unplugged or taken away: keep what was recorded, tell main, wait for its stop. */
   private lose(a: Active): void {
