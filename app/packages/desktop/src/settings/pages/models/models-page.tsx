@@ -74,6 +74,8 @@ export function ModelsPage({ headingRef }: PageProps) {
     clear(m.id);
     setProgress((prev) => ({ ...prev, [m.id]: { id: m.id, phase: 'downloading', fraction: 0 } }));
     const res = await bridge.download(m.id);
+    // Refresh first, so the row never shows "Download" between the end of the progress and the new list.
+    if (res.ok) await refresh();
     setProgress((prev) => {
       const { [m.id]: _done, ...rest } = prev;
       return rest;
