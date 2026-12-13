@@ -47,8 +47,8 @@ Each rule has a test (§8.4, §8.5). A pull request that weakens one is rejected
    history of its own. Every clipboard write Fluister makes excludes itself from cloud clipboard. Whether a write
    of dictated text may appear in the local Windows clipboard history (Win+V) follows `paste.clipboardHistory`
    (default on); the write that restores the user's previous content never does (§4.7).
-3. **Audio.** Audio stays in memory: main keeps the frames of the current dictation only and drops them on every
-   outcome (success, empty, error, timeout, cancel). Audio touches the disk only if an engine mode needs a file
+3. **Audio.** Audio stays in memory: main keeps only the frames of the current dictation that it still needs
+   (§4.4.2 step 1) and drops them on every outcome (success, empty, error, timeout, cancel). Audio touches the disk only if an engine mode needs a file
    (the whisper-cli fallback): then in the dictation's own folder (§3.6), deleted in a `finally`; on start-up
    that audio folder is emptied.
    The microphone is open only while recording, and for the level meter while the Settings window's Microphone
@@ -198,8 +198,9 @@ interface Transcriber {
   begin(dictationId: string, options: { language: Language; quality: 'fast' | 'accurate'; live: boolean }): void;
   push(samples: Int16Array): void;
   finish(signal: AbortSignal, onProgress?: (fraction: number) => void):
-    Promise<Result<{ text: string; language: string }, 'no_speech' | EngineError>>;
+    Promise<Result<{ text: string; language: string; cutShort: EngineError | null }, 'no_speech' | EngineError>>;
   abort(): void;
+  lastSpeechAt(): number | null;   // Clock time of the last frame heard as speech; null before any (§4.1)
 }
 interface Clock { now(): number; setTimeout(fn: () => void, ms: number): () => void }
 interface FileStore {             // paths are relative to a root the adapter owns
@@ -331,16 +332,16 @@ before any `await`. Timers come from the injected `Clock`.
 | recording | dictate down (toggle) | < 250 ms since start | recording | ignore (key bounce) |
 | recording | dictate down (toggle) | otherwise | transcribing | stop |
 | recording | dictate up (toggle), dictate down (hold) | | recording | ignore |
-| recording | 9:30 elapsed | | recording | overlay `cap_warning` |
-| recording | 10:00 elapsed | | transcribing | stop; ignore the next dictate up |
+| recording | silence stop (nothing heard as speech for 3 min) | | transcribing | stop; notice `silence_stop`; ignore the next dictate up |
 | recording | Esc | | idle | `recorder.cancel`; message `cancelled` |
 | recording | mic lost | ≥ tap threshold recorded | transcribing | stop; notice `mic_lost` |
 | recording | mic lost | less recorded | idle | `recorder.cancel`; `mic_lost` |
-| recording | suspend or lock | | idle | `recorder.cancel` |
+| recording | suspend | | idle | `recorder.cancel` |
+| recording | lock | | transcribing | stop; deliver this dictation with `copyOnly` (D34); ignore the next dictate up |
 | transcribing | dictate down | | transcribing | overlay `busy` (no cue) |
 | transcribing | stop returned `no_audio`, or pre-check found silence | | idle | `no_speech` (engine not started) |
 | transcribing | Esc or suspend | | idle | abort engine; `cancelled` |
-| transcribing | text ready | non-empty after §4.5–4.6 | delivering | unregister Esc |
+| transcribing | text ready | non-empty after §4.5–4.6 | delivering | unregister Esc; if `cutShort`, notice `transcribe_partial` after the delivery message |
 | transcribing | text ready | empty | idle | `no_speech` |
 | transcribing | engine error | | idle | `transcribe_timeout` (timeout, no_progress); `engine_failed` (engine_missing, model_invalid); `whisper_path_unsupported` (path_unsupported); `transcribe_failed` (crashed) |
 | delivering | deliver ok | | idle | overlay `done` 1.5 s; history add; keep as last dictation |
@@ -355,7 +356,23 @@ engine may already be working on finished segments.
 "engine error" below are its results; Esc and suspend call `transcriber.abort()`.
 On a deliver error the machine itself calls `paste.copy` (both rows above). Leaving **transcribing** by any path
 discards the dictation's audio.
-Lock during transcribing does not cancel: delivery finds the session locked and copies instead.
+**No length limit** (D34). A dictation runs until the user stops it, the microphone is lost, or **silence stop**:
+every 5 s the machine reads `transcriber.lastSpeechAt()`, and once nothing has been heard as speech for 3 minutes
+(counted from the first frame if nothing has been heard yet), it stops as above, so what was said is transcribed
+and delivered as usual. Speech is what the VAD hears; with silence filtering off, a frame peaking at or above
+−50 dBFS.
+**Staying awake.** While recording, the app holds Electron's `powerSaveBlocker` in `prevent-display-sleep` mode,
+so Windows' idle timers neither sleep the laptop nor turn off and lock the screen mid-dictation; while
+transcribing and delivering it holds `prevent-app-suspension`. Both are released in idle. Closing the lid or
+choosing Sleep still suspends (rows above).
+**Cut short.** If a segment fails (`timeout`, `no_progress`, `crashed`) after earlier segments finished, `finish`
+returns the earlier segments' text with `cutShort` set to that error, and the rest of the audio is discarded;
+the text is delivered as usual, then `transcribe_partial` shows. If no segment finished, it is an engine error
+(table).
+**Screen lock.** A lock never cancels a dictation (D34). During recording it stops the recording as a dictate press
+would, and what was said is transcribed as usual; that dictation is then delivered with `copyOnly`, so the text goes
+to the clipboard and into history and is never pasted, even if the session is unlocked again by then. During
+transcribing, delivery finds the session locked and copies instead.
 Esc is registered only while recording or transcribing (it is taken from other apps for that time).
 
 **Everything else is ignored.** Any (state, event) pair not in the table, and any event that carries an older
@@ -364,7 +381,9 @@ transcribing or delivering), is ignored and logged at debug level. Suspend durin
 
 **Invariants (fast-check, model-based):** at most one recording at a time; every path back to idle has
 discarded the dictation's audio; at most one `deliver` and one `copy` per dictation; Esc is registered exactly
-when the state is recording or transcribing; no transcript text ever reaches the Logger.
+when the state is recording or transcribing; a power blocker is held exactly when the state is not idle; a
+cut-short dictation delivers the segments before the first failure, in order, and nothing after it; no transcript
+text ever reaches the Logger.
 
 ### 4.2 Shortcut
 
@@ -394,7 +413,7 @@ when the state is recording or transcribing; no transcript text ever reaches the
   16000 with a 48 kHz microphone; should it ever not, the worklet resamples to 16 kHz itself);
   an AudioWorklet loaded from `app://` converts to 16-bit PCM.
 - The renderer posts PCM frames (16 kHz, mono, 16-bit) about every 100 ms to main, which passes them to the
-  transcriber (§4.4.2) and keeps them in memory for the current dictation only.
+  transcriber (§4.4.2), which keeps in memory only what it still needs for the current dictation (step 1).
 - Between dictations the `AudioContext` and its worklet stay running **without** a microphone stream, so that
   only opening the microphone remains at key-down (S1b measured 0.8 to 3.8 s to the first frame when the context
   is suspended and resumed, and 150 to 460 ms for `getUserMedia` alone). The tracks still stop after every
@@ -402,7 +421,8 @@ when the state is recording or transcribing; no transcript text ever reaches the
   open the microphone natively instead of through `getUserMedia` if that is what it takes (D23).
 - Levels: peak dBFS per frame, at most 30 per second, for the overlay waveform and the Microphone page meter.
 - Device choice: by stored id, then by stored label, then the system default with notice `mic_fallback`.
-- Maximum length 10 minutes (§4.1).
+- No maximum length (D34); a dictation in which nothing is heard as speech for 3 minutes stops by itself
+  (silence stop, §4.1).
 - Lost microphone: the recorder emits `lost` when the active track ends, when a `devicechange` event removes the
   active device, or when the active track has delivered exact digital zeros for about 1.5 s (S14b sets the value,
   at most 2 s), whichever comes first (D31). Quiet audio that is not exactly zero never counts as lost.
@@ -449,6 +469,12 @@ works offline.
 #### 4.4.2 Pipeline (`core/src/transcribe`, the same for every engine)
 
 1. **Audio stays in memory** (rule §2.3): the recorder streams 16 kHz mono 16-bit frames to main (§4.3).
+   **Memory stays flat however long the dictation** (D34), as long as the engine keeps up (§7): with live
+   segmentation, a segment's audio is released once its transcript is final (after any language re-run, step 6),
+   and audio the segmenter has moved past without a segment is released too, so only the open segment and the
+   queue are held. The pre-checks (step 4) and the raw-level cut use running totals (peak, sum of squares, speech
+   ms), not the stored audio. With live segmentation off, the audio waits in memory until release (about 115 MB
+   per hour of recording): the cost of that setting.
 2. **Voice activity detection** runs on the frames as they arrive: Silero VAD through sherpa-onnx, in the main
    process (D29: the `VadStream` contract is synchronous, so it cannot sit behind a process boundary), shared by both
    engines. Speech regions are padded by 200 ms on each side.
@@ -693,7 +719,7 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 - Placed on the display nearest the pointer at dictation start. Bottom centre: 16 DIP above the work area's
   bottom. Near pointer: 20 DIP below the pointer, kept inside the work area. Re-placed on display changes.
 - Size 260 × 52 DIP; errors 360 wide, up to 3 lines. 1 px solid border. Root has `role="status"`.
-- Every state has text: "Recording 0:12" + waveform + EN/NL/AUTO badge, "Writing…" (with percent when known),
+- Every state has text: "Recording 0:12" (m:ss; h:mm:ss from one hour on) + waveform + EN/NL/AUTO badge, "Writing…" (with percent when known),
   "Done", the copied message, errors, hints. Done shows 1.5 s; errors 6 s or until the next dictation.
 - Animations ≤ 150 ms, none under reduced motion. Forced colours use system colours (CanvasText, Highlight).
 - Out of scope: exclusive full-screen games.
@@ -756,10 +782,11 @@ Core emits codes; desktop renders the text.
 | `tap_hint` | Hold the shortcut while you speak. |
 | `busy` | Still writing the last one… |
 | `cancelled` | Cancelled. |
-| `cap_warning` | Stops in 0:30 |
 | `long_forecast` | This will take about {minutes} min. |
 | `transcribe_timeout` | That took too long. The recording was deleted – try again or pick a faster model. |
 | `transcribe_failed` | Couldn't write that down. The recording was deleted. |
+| `transcribe_partial` | The last part couldn't be written down. |
+| `silence_stop` | Stopped: nothing heard for 3 minutes. |
 | `engine_failed` | The speech engine didn't start. The log folder has details. |
 | `whisper_path_unsupported` | Whisper can't run on this PC: the Windows user folder has letters like é or ü. Use a Parakeet model instead. |
 | `done` | Done |
@@ -804,7 +831,8 @@ waitModifiersMs; restore = restored, skipped_changed, skipped_large or none), `d
 | 5 s dictation, default model: key release → Ctrl+V sent | goal ≤ 1.0 s median; limit 1.5 s median, 2.0 s p95 |
 | 30 s dictation, default model | ≤ 2.0 s median |
 | 60 s dictation with pauses, live segmentation on | ≤ 2.0 s median after release |
-| 10 min dictation | the engine keeps up while speaking; ≤ 3 s after release |
+| 10 min dictation (a test length, not a limit: D34) | the engine keeps up while speaking; ≤ 3 s after release |
+| 60 min dictation, live segmentation on | memory flat: main's heap within 50 MB of a 1 min dictation's; ≤ 3 s after release |
 | other models | measured and shown on the Models page; "slow" above 3 s for a 5 s dictation |
 | key-down → first audio frame | goal ≤ 200 ms; ≤ 400 ms only if S14 shows that this is the floor (D23) |
 | key release → overlay shows "Writing…" | ≤ 100 ms |
