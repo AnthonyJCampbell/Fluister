@@ -74,6 +74,56 @@ const LONG: Piece[] = [
 ];
 const LONG_TEXT = [...amps(10, 2), ...amps(12, 3), ...amps(4, 5), ...amps(6, 2)].map(word).join(' ');
 
+/** Room tone: low-level deterministic noise (not digital zeros), `amp` peak. */
+function roomTone(ms: number, amp: number): Int16Array {
+  const out = new Int16Array(ms * SPM);
+  let x = 12345;
+  for (let i = 0; i < out.length; i++) {
+    x = (x * 1103515245 + 12345) & 0x7fffffff;
+    out[i] = Math.round(((x % 2001) - 1000) * (amp / 1000));
+  }
+  return out;
+}
+
+describe('Transcriber: continuing silence after speech', () => {
+  it('cuts live 500 ms into a pause that never ends, and does not send the room tone', async () => {
+    for (const amp of [10, 20, 30]) {
+      const s = setup({ live: true });
+      s.begin();
+      await tick();
+      await s.record(audio(words(amps(10, 2)))); // about 4 s of speech
+      await s.record(roomTone(12_000, amp));
+      expect(s.engine.calls.length).toBe(1); // queued before release
+      const result = await s.finish();
+      expect(result.ok).toBe(true);
+      expect(s.engine.calls.length).toBe(1); // nothing but room tone is left for release
+      // padded speech only: well under the 16 s recording
+      expect(s.engine.calls[0]!.samples.length).toBeLessThanOrEqual(5_200 * SPM);
+    }
+  });
+});
+
+describe('Transcriber: silence at the edges of a segment is not sent', () => {
+  it('a click in the room tone: the tail is the click with its padding, not 9 s of room tone', async () => {
+    const parts = [audio(words(amps(10, 2))), roomTone(6000, 20), audio([[300, 3000]]), roomTone(3000, 20)];
+    const input = new Int16Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) {
+      input.set(p, at);
+      at += p.length;
+    }
+    const s = setup({ live: true });
+    s.begin();
+    await tick();
+    await s.record(input);
+    expect(s.engine.calls.length).toBe(1);
+    const result = await s.finish();
+    expect(result.ok).toBe(true);
+    expect(s.engine.calls.length).toBe(2);
+    expect(s.engine.calls[1]!.samples.length).toBeLessThanOrEqual((200 + 300 + 200 + 10) * SPM);
+  });
+});
+
 describe('Transcriber: live segmentation on and off', () => {
   it('gives the same text for the same audio', async () => {
     const live = await dictate(LONG, { live: true });
@@ -621,7 +671,9 @@ describe('Transcriber: the VAD hears a gained copy (D30)', () => {
       sent.set(c.samples, at);
       at += c.samples.length;
     }
-    expect(sent).toEqual(input);
+    // Silence at the edges of a segment is not sent (#113); every sample of sound is, unchanged and in order.
+    expect(sent.length).toBeLessThanOrEqual(input.length);
+    expect(sent.filter((x) => x !== 0)).toEqual(input.filter((x) => x !== 0));
   });
 
   it('logs speechMs, rmsDbfs and vadGainDb', async () => {

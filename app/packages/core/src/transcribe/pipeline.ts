@@ -327,6 +327,14 @@ class Pipeline implements Transcriber {
   /** Queues `[from, to)` as a segment unless it holds no speech (silence makes engines invent text). */
   private enqueue(s: Session, from: number, to: number, useVad = true): void {
     if (to <= from || (useVad && s.segmenter.speechIn(from, to) === 0)) return;
+    if (useVad) {
+      // Silence at the edges is not sent (#113): a pause that runs on until release would otherwise ride along with
+      // the segment. The speech keeps its 200 ms padding on each side; the cut points themselves do not move.
+      const pad = msToSamples(this.p.vadPaddingMs);
+      const inside = s.segmenter.regions().filter((r) => r.end > from && r.start < to);
+      from = Math.max(from, inside[0]!.start - pad);
+      to = Math.min(to, inside[inside.length - 1]!.end + pad);
+    }
     this.addJob(s, s.buffer.slice(from, to));
   }
 
