@@ -333,12 +333,15 @@ Sonnet for the rest; AUTOPILOT.md §5).
   in the registry), a11y included. **Where:** local. **Needs:** S9, S18. **~2 h.**
 
 ### S21. Installer
-- **Owns:** NSIS settings in `desktop/electron-builder.yml`, `app/build/installer/**`,
+- **Owns:** NSIS settings and `win.icon` in `desktop/electron-builder.yml`, `app/build/installer/**`,
   `app/scripts/{dist,licences}.mjs`, `app/README.md`, About › Licences data.
 - **Goal:** NSIS per-user installer with both engines, built-in models, the VC++ runtime decision (§11), start-menu
   entry, launch at sign-in, uninstall keeping data; licence list (incl. Parakeet's CC-BY-4.0 attribution);
-  `app/README.md` (install, use, known limits incl. clipboard formats that cannot be restored).
-- **Done when:** `installer.local.test.ts` (silent install to a temp folder, start, self-tests, uninstall).
+  `app/README.md` (install, use, known limits incl. clipboard formats that cannot be restored); the Fluister icon on
+  the exe, the installer and the uninstaller (§9).
+- **Done when:** `installer.local.test.ts` (silent install to a temp folder, start, self-tests, uninstall); a
+  packaged test that `Fluister.exe` and the installer carry the icon from `assets/brand/app.ico` (not Electron's)
+  and that the exe's version info says Fluister.
   **Manual:** S21.md (install, dictate, uninstall). **Where:** local. **Needs:** S15. **~2 h.**
 
 ### Follow-ups from the first dictation (S16 demo check, 2026-12-12)
@@ -360,6 +363,58 @@ Sonnet for the rest; AUTOPILOT.md §5).
 - **Manual:** none of its own; Anthony's next dictations, with the new log fields as evidence.
 - **Where:** local. **Needs:** S24, S30. **~2 h.** **Review:** full. Runs before S30b (both own
   `core/src/transcribe/**`).
+
+### S32. No length cap (D34)
+- **Owns:** `core/src/transcribe/**` (after S30b), `core/src/dictation/machine.ts`, `core/src/settings/defaults.ts`
+  (`DICTATION_TIMING`: drop `maxRecordingMs` and the warning, add the silence stop), `core/src/contracts/ports.ts`
+  (`Transcriber`: `lastSpeechAt`, `cutShort`) and `core/src/contracts/fakes/transcriber.ts`,
+  `core/src/strings/messages.ts` (drop `cap_warning`; add `silence_stop`, `transcribe_partial`) with the matching rows
+  in `core/src/strings/strings.test.ts` and `core/src/dictation/machine.table.test.ts`, `desktop/src/overlay/**` and
+  `desktop/src/shared/ipc/overlay.ts` (timer format, no `cap_warning`), a new `desktop/src/main/adapters/keep-awake.ts`,
+  and `desktop/src/main/app.ts` only to hold and release it.
+- **Goal:** §4.1, §4.3, §4.4.2 step 1, §5.2 and §5.7 as amended by D34: no maximum length; silence stop after
+  3 minutes without speech; memory that stays flat with live segmentation; a failure in a later segment still
+  delivers the earlier text; the laptop stays awake while recording.
+- **Done when:** `machine.table.test.ts` covers the new rows with a fake clock (silence stop at 3:00 and not at
+  2:59; speech at 2:59 restarts the count; 60 minutes of steady speech never stops; hold mode ignores the next
+  dictate up); a pipeline test pushes 60 minutes of synthetic speech with pauses, live on, and the audio held never
+  exceeds the open segment plus the queue (and is released after each final transcript); the pre-checks give the
+  same result as before on the existing fixtures; a fake engine failing on segment 3 of 5 gives the text of
+  segments 1–2 with `cutShort`, then `transcribe_partial`; `keep-awake.test.ts` (fake `powerSaveBlocker`) shows a
+  blocker held exactly while the state is not idle, in the right mode; the overlay shows 1:00:00 at one hour;
+  `cap_warning` appears nowhere; a lock while recording goes to transcribing and the dictation is delivered with
+  `copyOnly` even when the fake session is unlocked by delivery time, while suspend while recording still cancels.
+  Coverage stays ≥ 90/85.
+- **Manual:** S32.md: a 15-minute dictation that ends with 4 minutes of silence (stops by itself at about 3 minutes
+  of silence, all text delivered, the screen stayed on); the overlay timer past 10:00; a 5-minute dictation ended by
+  Win+L: after unlocking, the text is on the clipboard and in History, and nothing was pasted.
+- **Where:** local. **Needs:** S30b (same `core/src/transcribe/**`); after S11 and before S25 in `app.ts`. **~3 h.**
+  **Review:** full.
+
+### S33. Recovery recording (D35)
+- **Owns:** `core/src/recovery/**` (new), `desktop/src/main/adapters/recovery-store.ts` (new),
+  `core/src/contracts/ports.ts` (`RecoveryStore`) and its fake in `core/src/contracts/fakes/`,
+  `core/src/dictation/machine.ts`, `core/src/strings/messages.ts` and `core/src/strings/recovery.ts` with the
+  matching rows in `strings.test.ts` and `machine.table.test.ts`, `app/e2e/dictation/privacy.e2e.ts` (§8.5 as
+  amended: checks added, none removed), and, only to connect it: `desktop/src/main/app.ts`,
+  `desktop/src/main/lifecycle/real-app.ts` (the store, the start-up offer, the hourly expiry) and `main/tray/**`
+  (the Retry item).
+- **Goal:** §2 rule 3, §4.1, §4.11, §4.12, §5.3, §5.7 and §8.5 as amended by D35: the encrypted recovery
+  recording, retry from the tray, the offer after a crash, and the 24-hour expiry.
+- **Done when:** `recovery-store.test.ts` (real files, fake `safeStorage`): chunks round-trip; a file cut
+  mid-chunk reads back to the last whole chunk; a wrong key fails; the file never holds the known PCM pattern; a
+  write error gives `backup_failed` and the dictation goes on. `machine.table.test.ts`: deleted on deliver, Esc,
+  empty and Quit (a lock while recording: deleted after its copy); kept on engine error, timeout, cut short and
+  suspend; the retry row; at most one kept; the
+  24-hour expiry on a fake clock. A retry after a cut-short dictation sends only the missing segments to a fake
+  engine and delivers only their text. Start-up: a planted recording younger than 24 hours gives the offer, an
+  older one is deleted, Discard deletes, Transcribe copies. `privacy.e2e.ts` as in §8.5. Coverage stays ≥ 90/85.
+- **Manual:** S33.md: kill the engine during a transcription (`recording_kept`; Retry from the tray pastes the
+  text); kill the app while recording (the offer at the next start; Transcribe copies the text); afterwards the
+  audio folder is empty.
+- **Where:** local. **Needs:** the spec PR for D35 merged; S32 (cut short, segments; the same machine and pipeline
+  lines). In `app.ts`, `real-app.ts` and `main/tray/**`, one writer at a time, after S32 and S22. **~4 h.**
+  **Review:** full.
 
 ### S14b. Fast microphone start in the app (#72), and a lost Bluetooth microphone (#69)
 - **Owns:** S14's files (`desktop/src/recorder/**`, `desktop/src/preload/recorder.ts`,
@@ -392,13 +447,33 @@ Sonnet for the rest; AUTOPILOT.md §5).
   Esc closes it.
 - **Manual:** S10.md step 4 again. **Where:** local. **Needs:** S10. **~1 h.** **Review:** light. Before S18.
 
+### S34. Visual checks (D37)
+- **Owns:** `app/e2e/visual/**` (new: the tests and their baseline images), `app/playwright.visual.config.ts`
+  (new), `app/scripts/visual-accept.mjs` (new) and its unit test, `app/scripts/test-e2e.mjs` only to run the
+  visual configuration after the e2e suite when `CI=true`, and `app/package.json` only for the `test:visual` and
+  `visual:accept` scripts.
+- **Goal:** §8.7: screenshot checks of the gallery (every component and state) in light, dark and high contrast,
+  the Welcome window, each Settings page, and the overlay's states if its harness allows; stable pictures (fixed
+  size and scale, no animation or caret, fixed data, the rest masked) and one tolerance in one place; baselines
+  made on the Windows CI runner; `visual:accept` copies the actual images from a downloaded `test-reports-e2e`
+  artifact into the baseline folder. No new dependency and no change under `.github/`.
+- **Done when:** on CI the end-to-end stage runs the visual suite after the e2e suite and is green with the
+  committed baselines, on two runs of the same commit; the pull request links one CI run of a throwaway commit
+  that changed one colour token and failed with a diff image in `test-reports-e2e` (proof that the check sees a
+  real change); `visual-accept.test.ts` shows that only actual images are copied, to the right baseline names, and
+  anything else is refused; locally `npm run test:e2e` says the visual checks run on CI only, and `npm run
+  test:visual` writes the screenshots to `test-results/visual-local/` without comparing; the baselines total
+  under 5 MB; fewer than 10 tests per file.
+- **Where:** local + Windows CI. **Needs:** S10, S18, S19, S20, S22, S23 (the screens it captures). Before the UI
+  polish slice (#109), so that slice's pull request shows its changes as diffs. **~3 h.** **Review:** light.
+
 ## Phase 4: more features (in this order)
 
 | Slice | Goal | Owns (besides its own new files) | Needs |
 |---|---|---|---|
 | S22 | History page (§4.8 UI), tray History… | `settings/pages/history/**`, `ipc/history.ts` (main + shared), `strings/history.ts`, `main/tray/**`; only to connect the page: its entry in `settings/pages/registry.ts`, `preload/settings.ts`, `main/settings-window.ts`, `lifecycle/real-app.ts` (the history store), and `desktop/src/main/main.ts` only to open the History page from the tray (`openHistory`, and `'history'` in `openSettings`'s page type) | S5, S18 |
 | S23 | Paste method + delay on the Text page; `type` method | `platform/src/windows/paste/**`, `settings/pages/text/**`; and `core/src/strings/settings.ts` only for the Text page's paste strings (§5.7) | S13, S18 |
-| S25 | Paste-last and cycle-language shortcuts | `settings/pages/general/**`, `main/tray/**`, `main/app.ts` | S16, S18 |
+| S25 | Paste-last and cycle-language shortcuts | `settings/pages/general.tsx` (or `general/**` if split, without a registry change), `main/tray/**`, `main/app.ts`; `core/src/strings/settings.ts` only for the General page's shortcut strings (§5.7); `lifecycle/real-app.ts` only so `applyShortcut` and `resumeShortcuts` handle `pasteLast` and `cycleLanguage` | S16, S18 |
 | S26 | Download resume (Range + sidecar) and free-space check before download | `core/src/models/**` | S9, S20 |
 
 ## Phase 5: Swift app and macOS
@@ -422,8 +497,8 @@ Push as wide as the dependency graph and the laptop allow.
 | 3 | S30b, S12, S13, S14, then S17, S24 | local, three at a time; critical ones first |
 | 4 | S16 | the first working app, Parakeet only (D27) |
 | 4b | S30c, S14b, S10b, then S30b | follow-ups from the S16 demo check; S30c before S30b (same files); S10b before S18 |
-| 5 | S11, S15, S18, S22, S23, S25, S27 | S11 after the S1a bench; S15 after S11; S22, S23, S25 wait for S18 |
-| 6 | S19, S20, S21, S26, S28 | |
+| 5 | S11, S15, S18, S22, S23, S25, S27, S32, S33 | S11 after the S1a bench; S15 after S11; S22, S23, S25 wait for S18; S32 after S30b (same files) and before S25 in `app.ts`; S33 after S32 |
+| 6 | S19, S20, S21, S26, S28, S34 | S34 before the UI polish slice (#109) |
 
 **Critical path:** S2 → S3 → S9 → S24 → S16 ≈ 14 agent hours. The S1a bench gates S11 and the final default, not
 the first working app (D27). S16a moves the first end-to-end run from S16 into Phase 1. Local work is the bottleneck (four cores, three local agents); cloud work is not.
