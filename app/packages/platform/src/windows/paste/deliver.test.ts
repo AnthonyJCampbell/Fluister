@@ -57,8 +57,14 @@ function setup(opts: { modifiersDownForMs?: number } = {}) {
   clipboard.content.set('text/html', `<b>${USER_MARKER}</b>`);
   const sent: KeyChord[] = [];
   const timeline: string[] = [];
-  const keys: KeySender & { result: boolean } = {
+  const keys: KeySender & { result: boolean; typed: string[]; typeText(text: string): boolean } = {
     result: true,
+    typed: [],
+    typeText(text: string) {
+      this.typed.push(text);
+      timeline.push('keys:type');
+      return this.result;
+    },
     send(chord) {
       sent.push(chord);
       timeline.push(`keys:${chord}`);
@@ -122,15 +128,14 @@ const isDwordZero = (e: ClipboardEntry) =>
 const lastDelivery = (logger: FakeLogger) => logger.events('delivery').at(-1)?.fields;
 
 describe('Windows paste: methods', () => {
-  it('offers clipboard, shiftInsert and copyOnly (type comes with S23)', () => {
-    expect(setup().paste.methods()).toEqual(['clipboard', 'shiftInsert', 'copyOnly']);
+  it('offers clipboard, shiftInsert, type and copyOnly', () => {
+    expect(setup().paste.methods()).toEqual(['clipboard', 'shiftInsert', 'type', 'copyOnly']);
   });
 });
 
 describe('Windows paste: refusals that never touch the clipboard (§4.7 step 2)', () => {
   const cases: [string, (s: ReturnType<typeof setup>) => PasteOptions, string][] = [
     ['copyOnly', () => options({ method: 'copyOnly' }), 'unsupported'],
-    ['type (not offered until S23)', () => options({ method: 'type' }), 'unsupported'],
     ['no expected target', () => options({ expectedTarget: null }), 'no_target'],
     [
       'another window in front',
@@ -534,5 +539,53 @@ describe('Windows paste: privacy (rule §2.1)', () => {
     expect(fields).not.toContain(USER_MARKER);
     // Error records keep the error object; the Logger (S4) writes only its code, name and stack for foreign errors.
     expect(s.logger.events().every((e) => e.name === 'delivery')).toBe(true);
+  });
+});
+
+describe('Windows paste: type method (§4.7 step 5)', () => {
+  const typeOpts = (over: Partial<PasteOptions> = {}) => options({ method: 'type', ...over });
+
+  it('types the text and never reads, writes or restores the clipboard', async () => {
+    const s = setup();
+    const r = await s.paste.deliver(MARKER, typeOpts());
+    expect(r).toEqual({ ok: true, value: undefined });
+    expect(s.keys.typed).toEqual([MARKER]);
+    expect(s.sent).toEqual([]);
+    expect(s.clipboard.reads).toBe(0);
+    expect(s.clipboard.writes).toEqual([]);
+    expect(s.clipboard.content.get('text/plain')).toBe(USER_MARKER);
+    expect(s.sleeps).not.toContain(500);
+    expect(lastDelivery(s.logger)).toMatchObject({ method: 'type', result: 'pasted', restore: 'none' });
+  });
+
+  it('refuses without typing when another window is in front', async () => {
+    const s = setup();
+    s.control.foreground = { handle: 'hwnd-2', elevated: false };
+    const r = await s.paste.deliver(MARKER, typeOpts());
+    expect(r).toEqual({ ok: false, error: 'target_changed' });
+    expect(s.keys.typed).toEqual([]);
+  });
+
+  it('refuses without a target, and when modifiers stay down', async () => {
+    const a = setup();
+    expect(await a.paste.deliver(MARKER, typeOpts({ expectedTarget: null }))).toEqual({
+      ok: false,
+      error: 'no_target',
+    });
+    const b = setup({ modifiersDownForMs: MODIFIER_WAIT_MS + 500 });
+    expect(await b.paste.deliver(MARKER, typeOpts())).toEqual({ ok: false, error: 'modifiers_held' });
+    expect(b.keys.typed).toEqual([]);
+  });
+
+  it('reports inject_failed when SendInput inserts nothing', async () => {
+    const s = setup();
+    s.keys.result = false;
+    expect(await s.paste.deliver(MARKER, typeOpts())).toEqual({ ok: false, error: 'inject_failed' });
+  });
+
+  it('does not keep or log the text', async () => {
+    const s = setup();
+    await s.paste.deliver(MARKER, typeOpts());
+    expect(JSON.stringify(s.logger.events('delivery'))).not.toContain(MARKER);
   });
 });

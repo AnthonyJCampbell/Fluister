@@ -18,8 +18,7 @@ export const MODIFIER_POLL_MS = 10;
 export const WRITE_ATTEMPTS = 3;
 export const WRITE_RETRY_MS = 30;
 
-/** S23 adds `type`. */
-const METHODS: readonly PasteMethod[] = ['clipboard', 'shiftInsert', 'copyOnly'];
+const METHODS: readonly PasteMethod[] = ['clipboard', 'shiftInsert', 'type', 'copyOnly'];
 const CHORD: Partial<Record<PasteMethod, KeyChord>> = { clipboard: 'ctrlV', shiftInsert: 'shiftInsert' };
 
 /** The `restore` field of the `delivery` log event (§6). */
@@ -99,8 +98,9 @@ export function createWindowsPaste(deps: WindowsPasteDeps): WindowsPaste {
 
   async function run(text: string, options: PasteOptions): Promise<Outcome> {
     // Step 2: refuse without touching the clipboard.
+    const typing = options.method === 'type';
     const chord = CHORD[options.method];
-    if (chord === undefined) return fail('unsupported');
+    if (chord === undefined && !typing) return fail('unsupported');
     const expected = options.expectedTarget;
     if (expected === null) return fail('no_target');
     const refused = await refusal(expected);
@@ -112,6 +112,29 @@ export function createWindowsPaste(deps: WindowsPasteDeps): WindowsPaste {
     // The wait can take a second: the keys must not follow the focus to another window.
     const refusedAfterWait = await refusal(expected);
     if (refusedAfterWait !== null) return fail(refusedAfterWait, 'none', mods.ms);
+
+    // Step 5 (type): the keys carry the text itself, so there is no clipboard to snapshot, write or restore.
+    if (typing) {
+      let refusedBeforeTyping: PasteError | null;
+      try {
+        refusedBeforeTyping = await refusal(expected);
+      } catch (err) {
+        logger.error('internal', err);
+        refusedBeforeTyping = 'inject_failed';
+      }
+      if (refusedBeforeTyping !== null) return fail(refusedBeforeTyping, 'none', mods.ms);
+      let typed: boolean;
+      try {
+        typed = keys.typeText?.(text) ?? false;
+      } catch (err) {
+        logger.error('internal', err);
+        typed = false;
+      }
+      return typed
+        ? { result: { ok: true, value: undefined }, restore: 'none', waitModifiersMs: mods.ms }
+        : fail('inject_failed', 'none', mods.ms);
+    }
+    if (chord === undefined) return fail('unsupported');
 
     // Step 4: snapshot (memory only), our text with its opt-outs in one write, the keys, then restore.
     let snapshot: ClipboardEntry[] | null;
