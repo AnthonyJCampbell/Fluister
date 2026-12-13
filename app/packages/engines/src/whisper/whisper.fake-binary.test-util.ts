@@ -4,7 +4,17 @@
 //   - fake-whisper.mjs (app/fixtures, SPEC §8.3) for whisper-cli, and a cli that prints garbage;
 //   - an engine folder with placeholder exes, a spawn function that runs the fakes under Node, and an audio folder.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -122,10 +132,16 @@ export interface Rig {
 
 export function makeRig(modelFolderName = 'base-q5_1'): Rig {
   const root = mkdtempSync(path.join(os.tmpdir(), 'fluister-whisper-'));
+  // The engine folder is reached through a link (a junction on Windows, which needs no admin rights), like macOS's
+  // /var -> /private/var temp folder (#108): a child reports its cwd with the link resolved or not, so tests compare
+  // paths with samePath().
+  const realEngineDir = path.join(root, 'engine-real');
   const engineDir = path.join(root, 'resources', 'whisper');
   const modelDir = path.join(root, 'models', modelFolderName);
   const audioDir = path.join(root, 'audio');
-  mkdirSync(engineDir, { recursive: true });
+  mkdirSync(realEngineDir, { recursive: true });
+  mkdirSync(path.dirname(engineDir), { recursive: true });
+  symlinkSync(realEngineDir, engineDir, process.platform === 'win32' ? 'junction' : 'dir');
   mkdirSync(modelDir, { recursive: true });
   mkdirSync(audioDir, { recursive: true });
   for (const exe of ['whisper-server.exe', 'whisper-cli.exe']) writeFileSync(path.join(engineDir, exe), 'MZ');
@@ -217,6 +233,15 @@ export function makeRig(modelFolderName = 'base-q5_1'): Rig {
     },
     cleanup: () => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
   };
+}
+
+/** Whether two paths name the same folder: links resolved on both sides; case-insensitive on Windows (#108). */
+export function samePath(a: string, b: string): boolean {
+  const norm = (p: string) => {
+    const r = realpathSync.native(path.resolve(p));
+    return process.platform === 'win32' ? r.toLowerCase() : r;
+  };
+  return norm(a) === norm(b);
 }
 
 /** Whether a process id still runs. */
