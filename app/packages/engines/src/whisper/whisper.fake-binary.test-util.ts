@@ -201,10 +201,17 @@ export function makeRig(modelFolderName = 'base-q5_1'): Rig {
     modelFile,
     model: { id: modelFolderName, engine: 'whisper', files: [`${modelFolderName}/ggml-base-q5_1.bin`], builtIn: false },
     control: (c) => writeFileSync(controlFile, JSON.stringify(c)),
-    starts: () => lines<{ kind: string }>(serverLog).filter((l): l is FakeStart => l.kind === 'start'),
+    starts: () =>
+      lines<{ kind: string }>(serverLog)
+        .filter((l): l is FakeStart => l.kind === 'start')
+        .map((l) => ({ ...l, cwd: asMacReports(l.cwd) })),
     requests: () => lines<{ kind: string }>(serverLog).filter((l): l is FakeRequest => l.kind === 'request'),
     closedRequests: () => lines<{ kind: string }>(serverLog).filter((l) => l.kind === 'closed').length,
-    cliRuns: () => lines(cliLog),
+    cliRuns: () =>
+      lines<{ argv: string[]; cwd: string; ggmlVars: string[] }>(cliLog).map((l) => ({
+        ...l,
+        cwd: asMacReports(l.cwd),
+      })),
     useGarbageCli: (on) => {
       garbage = on;
     },
@@ -233,6 +240,18 @@ export function makeRig(modelFolderName = 'base-q5_1'): Rig {
     },
     cleanup: () => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
   };
+}
+
+/**
+ * A child's cwd as macOS reports it: with links resolved (getcwd gives /private/var/... for a cwd under /var). Windows
+ * gives back the link path itself, so without this the Windows run could not catch a plain string compare (#108).
+ */
+function asMacReports(cwd: string): string {
+  try {
+    return realpathSync.native(cwd);
+  } catch {
+    return cwd; // the folder is already gone
+  }
 }
 
 /** Whether two paths name the same folder: links resolved on both sides; case-insensitive on Windows (#108). */
