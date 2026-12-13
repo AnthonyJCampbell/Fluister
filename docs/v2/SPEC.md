@@ -1055,5 +1055,5 @@ input source on macOS, and macOS 15 rejects Option-only shortcuts.
 | Default shortcut, Esc behaviour, clipboard raw formats, 16 kHz AudioContext, worklet from `app://`, Smart App Control (UNVERIFIED claims in §3.4, §4.3, §4.7) | S1b |
 | ~~Licences marked UNVERIFIED (§9)~~ resolved by S21, D36 | S21 |
 | Catalogue commit and hashes | S9 |
-| VC++ runtime for other machines (app-local DLLs or `vc_redist`) | S21 |
+| VC++ runtime for other machines: v2.0 checks and shows a message with the link (D36); app-local DLLs later | later |
 | macOS default shortcut | S29 |

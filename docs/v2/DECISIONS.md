@@ -150,3 +150,8 @@ Agents append only for a TBD they own (AGENTS.md §5).
   MIT licence (Copyright (c) 2020-present Silero Team), checked 2026-12-13; the Hugging Face mirror `csukuangfj/vad`
   that the pinned file comes from declares no licence of its own, so About › Licences cites the upstream licence.
   Parakeet's card says cc-by-4.0 (checked the same day) and is listed with its attribution. (SPEC §9, §11)
+  Also decided 2026-12-13 (Anthony, asked whether v2.0 should only check for the VC++ runtime and show a message with
+  Microsoft's link, never blocking; his answer: "Do whatever you think is best."): for v2.0 the installer checks for
+  the x64 runtime and shows a message with the download link, never blocking and never in silent mode. Why: the
+  redistributable installer needs administrator rights, which the per-user install avoids, and the demo laptop has the
+  runtime. App-local DLLs stay an open item in SPEC §11.

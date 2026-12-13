@@ -114,7 +114,9 @@ it('installs silently to a temp folder, starts, passes the self-tests, and unins
     await gone;
 
     // Stand in for the app's "launch at login" value; uninstall must remove it.
-    expect(spawnSync('reg.exe', ['add', RUN_KEY, '/v', 'Fluister', '/d', exe, '/f'], { stdio: 'ignore' }).status).toBe(0);
+    expect(spawnSync('reg.exe', ['add', RUN_KEY, '/v', 'Fluister', '/d', exe, '/f'], { stdio: 'ignore' }).status).toBe(
+      0,
+    );
 
     // `_?=` keeps the uninstaller in place and waits for it (without it, it copies itself away and returns at once).
     const un = spawnSync(path.join(installDir, 'Uninstall Fluister.exe'), ['/S', `_?=${installDir}`], {
@@ -146,7 +148,7 @@ it('installs silently to a temp folder, starts, passes the self-tests, and unins
   }
 }, 300_000);
 
-it('electron-builder.yml keeps the person\'s data on uninstall and installs per user', async () => {
+it("electron-builder.yml keeps the person's data on uninstall and installs per user", async () => {
   const yml = await readFile(path.join(DESKTOP_DIR, 'electron-builder.yml'), 'utf8');
   expect(yml).toMatch(/deleteAppDataOnUninstall:\s*false/);
   expect(yml).toMatch(/perMachine:\s*false/);

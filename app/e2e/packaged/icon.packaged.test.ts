@@ -44,7 +44,8 @@ function versionInfo(file: string): { ProductName: string; FileDescription: stri
   return JSON.parse(r.stdout) as { ProductName: string; FileDescription: string };
 }
 
-it.skipIf(!win)('Fluister.exe carries the Fluister icon and says Fluister in its version info', () => {
+it('Fluister.exe carries the Fluister icon and says Fluister in its version info', (ctx) => {
+  if (!win) return ctx.skip();
   const exe = packagedExePath();
   if (!existsSync(exe)) throw new Error(`no packaged app at ${exe}: run npm run build:dir first`);
   expect(iconHash(exe)).toBe(iconHash(ICO));
@@ -53,8 +54,11 @@ it.skipIf(!win)('Fluister.exe carries the Fluister icon and says Fluister in its
   expect(info.FileDescription).toBe('Fluister');
 });
 
-it.skipIf(!win)('the installer carries the Fluister icon (when npm run dist has built one)', (ctx) => {
-  const name = existsSync(RELEASE_DIR) ? readdirSync(RELEASE_DIR).find((n) => /^Fluister-Setup-.*\.exe$/.test(n)) : undefined;
+it('the installer carries the Fluister icon (when npm run dist has built one)', (ctx) => {
+  if (!win) return ctx.skip();
+  const name = existsSync(RELEASE_DIR)
+    ? readdirSync(RELEASE_DIR).find((n) => /^Fluister-Setup-.*\.exe$/.test(n))
+    : undefined;
   if (name === undefined) {
     console.warn('SKIPPED: no installer in the release folder (npm run dist builds it).');
     return ctx.skip();
