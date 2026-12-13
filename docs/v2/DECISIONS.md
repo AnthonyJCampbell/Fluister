@@ -126,8 +126,10 @@ Agents append only for a TBD they own (AGENTS.md §5).
   protected is now covered another way: memory stays flat with live segmentation (audio released per segment);
   the screen is kept awake while recording, so idle sleep and the idle lock do not cancel a long dictation; a
   failure in a later segment still delivers the earlier text (`transcribe_partial`). Cost: with live
-  segmentation off, memory grows by about 115 MB per hour of recording. (SPEC §4.1, §4.3, §4.4.2, §5.2, §5.7, §7;
-  slice S32)
+  segmentation off, memory grows by about 115 MB per hour of recording. A screen lock during recording no longer
+  cancels: it stops the recording, the text is transcribed and delivered by copy (clipboard and history), never
+  pasted (Anthony chose option (b) on #92: "treating it as a trigger for the mic to stop and transcription to
+  start"). Suspend during recording still cancels. (SPEC §4.1, §4.3, §4.4.2, §5.2, §5.7, §7; slice S32)
 - D35 (2026-12-13, Anthony): **hard rule 3 changes**: a dictation's audio is also kept on disk, encrypted, until it
   is delivered (the recovery recording). It is deleted at once on delivery, cancel or an empty result, and kept
   for at most 24 hours after an engine failure, a crash or a suspend, so it can be transcribed again (Retry in

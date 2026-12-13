@@ -348,7 +348,7 @@ before any `await`. Timers come from the injected `Clock`.
 | recording | mic lost | ≥ tap threshold recorded | transcribing | stop; notice `mic_lost` |
 | recording | mic lost | less recorded | idle | `recorder.cancel`; `mic_lost` |
 | recording | suspend | | idle | stop the recorder; recovery recording kept (§4.12) |
-| recording | lock | | idle | `recorder.cancel`; recovery recording deleted |
+| recording | lock | | transcribing | stop; deliver this dictation with `copyOnly` (D34); ignore the next dictate up |
 | transcribing | dictate down | | transcribing | overlay `busy` (no cue) |
 | transcribing | stop returned `no_audio`, or pre-check found silence | | idle | `no_speech` (engine not started) |
 | transcribing | Esc | | idle | abort engine; `cancelled`; recovery recording deleted |
@@ -385,7 +385,10 @@ choosing Sleep still suspends (rows above).
 returns the earlier segments' text with `cutShort` set to that error, and the rest of the audio is discarded;
 the text is delivered as usual, then `transcribe_partial` shows. If no segment finished, it is an engine error
 (table).
-Lock during transcribing does not cancel: delivery finds the session locked and copies instead.
+**Screen lock.** A lock never cancels a dictation (D34). During recording it stops the recording as a dictate press
+would, and what was said is transcribed as usual; that dictation is then delivered with `copyOnly`, so the text goes
+to the clipboard and into history and is never pasted, even if the session is unlocked again by then. During
+transcribing, delivery finds the session locked and copies instead.
 Esc is registered only while recording or transcribing (it is taken from other apps for that time).
 
 **Everything else is ignored.** Any (state, event) pair not in the table, and any event that carries an older
@@ -723,7 +726,8 @@ delivered.
   (DPAPI, as history, §4.8); each chunk is sealed with its own nonce, so a crash loses at most the last second.
   Never plain PCM, never `.wav`.
 - **Deleted at once** when the dictation is delivered (pasted, copied, or `copy_failed`: the text is then in
-  history), cancelled (Esc, Quit, a lock), or found empty (`no_speech`).
+  history), cancelled (Esc, Quit), or found empty (`no_speech`). A lock is not a cancel (D34): its dictation is
+  delivered by copy, and the recording is deleted then.
 - **Kept** after an engine error or timeout, after a cut-short dictation (§4.1), and when a suspend ends the
   recording or the transcription. After an error, a timeout or a cut short, `recording_kept` shows after the
   message.
