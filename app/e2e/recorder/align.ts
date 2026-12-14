@@ -111,7 +111,9 @@ export function matchFixture(
   return {
     matched: found.length / blocks,
     lengthError:
-      Math.max(...found.map((f) => Math.abs(f.lag - first.lag))) + lostAtStart(recording, fixture, first) + lostAtEnd(recording, fixture, last),
+      Math.max(...found.map((f) => Math.abs(f.lag - first.lag))) +
+      lostAtStart(recording, fixture, first) +
+      lostAtEnd(recording, fixture, last),
     blocks,
     firstMatched: first.i < END_BLOCKS,
     lastMatched: last.i >= blocks - END_BLOCKS,
