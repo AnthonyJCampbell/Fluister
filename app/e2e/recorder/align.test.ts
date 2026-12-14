@@ -191,6 +191,20 @@ describe('matchFixture at the ends (#122)', { timeout: 30_000 }, () => {
     expect(passes(m)).toBe(false);
   });
 
+  it('140 ms inserted at fixture sample 40000 and 140 ms lost at 120000 fails: the lag steps up and back', () => {
+    const raw = concat([
+      noise(3_000),
+      fixture.subarray(0, 40_000),
+      new Int16Array(2_240),
+      fixture.subarray(40_000, 120_000),
+      fixture.subarray(120_000 + 2_240),
+      noise(RATE, 2),
+    ]);
+    const m = matchFixture(raw, fixture, RATE);
+    expect(m.lengthError).toBeGreaterThan(RATE / 10);
+    expect(passes(m)).toBe(false);
+  });
+
   it.each([1_760, 2_400])('%i samples (110 / 150 ms) lost at the start fail on the ±100 ms length budget', (n) => {
     const raw = concat([noise(3_000), fixture.subarray(0, onset), fixture.subarray(onset + n), noise(RATE, 2)]);
     const m = matchFixture(raw, fixture, RATE);

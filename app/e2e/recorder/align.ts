@@ -76,9 +76,10 @@ const END_BLOCKS = 3;
  * - `matched`: the share of voiced blocks that correlate above 0.9 where they were found.
  * - `firstMatched` / `lastMatched`: whether one of the first / last three voiced blocks was found (an insert may spoil
  *   the block it lands in; more missing at an end means audio was lost there).
- * - `lengthError`: how far the fixture's length in the recording differs from the fixture, in samples: the lag change
- *   from the first to the last block found, plus any speech missing before the first or after the last one (where the
- *   speech starts and ends in the recording, against the fixture). Inserted and lost audio both count, at the ends too.
+ * - `lengthError`: how far the fixture's length in the recording differs from the fixture, in samples: the largest
+ *   lag change from the first block found to any other, plus any speech missing before the first or after the last one
+ *   (where the speech starts and ends in the recording, against the fixture). A step in the lag counts whether audio
+ *   was inserted or lost, even when a later step undoes it; audio missing at the ends counts through the second term.
  */
 export function matchFixture(
   recording: Int16Array,
@@ -110,7 +111,7 @@ export function matchFixture(
   return {
     matched: found.length / blocks,
     lengthError:
-      Math.abs(last.lag - first.lag) + lostAtStart(recording, fixture, first) + lostAtEnd(recording, fixture, last),
+      Math.max(...found.map((f) => Math.abs(f.lag - first.lag))) + lostAtStart(recording, fixture, first) + lostAtEnd(recording, fixture, last),
     blocks,
     firstMatched: first.i < END_BLOCKS,
     lastMatched: last.i >= blocks - END_BLOCKS,
