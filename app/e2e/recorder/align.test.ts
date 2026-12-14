@@ -48,7 +48,8 @@ function lose(at: number, n: number): Int16Array {
   return concat([noise(3_000), fixture.subarray(0, at), fixture.subarray(at + n), noise(RATE, 2)]);
 }
 
-describe('matchFixture (issue 101)', () => {
+// Pure computation (each matchFixture runs ~200 block searches): seconds under coverage in a full parallel run.
+describe('matchFixture (issue 101)', { timeout: 30_000 }, () => {
   it('a clean recording: every voiced block found, no length error', () => {
     const m = matchFixture(record([]), fixture, RATE);
     expect(m.blocks).toBeGreaterThan(100);
@@ -78,10 +79,13 @@ describe('matchFixture (issue 101)', () => {
     expect(m.lengthError).toBeGreaterThan(RATE / 10);
   });
 
-  it('lost audio counts too: 60 ms lost is a 60 ms length error; 120 ms lost breaks the budget', () => {
+  it('lost audio counts too: 60 ms (960 samples) lost in the middle is a 60 ms length error', () => {
     const small = matchFixture(lose(5 * RATE, 960), fixture, RATE);
     expect(small.matched).toBeGreaterThanOrEqual(0.95);
     expect(small.lengthError).toBe(960);
+  });
+
+  it('120 ms (1920 samples) lost in the middle breaks the ±100 ms budget', () => {
     const big = matchFixture(lose(5 * RATE, 1_920), fixture, RATE);
     expect(big.lengthError).toBe(1_920);
     expect(big.lengthError).toBeGreaterThan(RATE / 10);
@@ -127,5 +131,84 @@ describe('matchFixture (issue 101)', () => {
     );
     expect(m.firstMatched).toBe(true);
     expect(m.lastMatched).toBe(true);
+  });
+});
+
+describe('matchFixture at the ends (#122)', { timeout: 30_000 }, () => {
+  /** Where the fixture's speech starts and ends (5 % of its peak), and its first and last voiced 50 ms blocks. */
+  let peakAbs = 0;
+  for (const v of fixture) peakAbs = Math.max(peakAbs, Math.abs(v));
+  let onset = 0;
+  while (Math.abs(fixture[onset]!) <= 0.05 * peakAbs) onset++;
+  const FIRST_VOICED = 4_800; // 4800–5600 holds the onset (5210)
+  const LAST_VOICED = fixture.length - 800;
+
+  const passes = (m: ReturnType<typeof matchFixture>) =>
+    m.matched >= 0.95 && m.lengthError <= RATE / 10 && m.firstMatched && m.lastMatched;
+
+  it('the voiced blocks and the speech onset are where these tests expect them', () => {
+    expect(onset).toBeGreaterThan(FIRST_VOICED);
+    expect(onset).toBeLessThan(FIRST_VOICED + 800);
+  });
+
+  it('a 10 ms insert inside the first voiced block (fixture sample 5400) passes', () => {
+    const m = matchFixture(record([[FIRST_VOICED + 600, 160]]), fixture, RATE);
+    expect(m.firstMatched).toBe(true);
+    expect(m.lengthError).toBeLessThanOrEqual(160);
+    expect(passes(m)).toBe(true);
+  });
+
+  it('a 10 ms insert inside the last voiced block (400 samples before the end) passes', () => {
+    const m = matchFixture(record([[LAST_VOICED + 400, 160]]), fixture, RATE);
+    expect(m.lastMatched).toBe(true);
+    expect(m.lengthError).toBeLessThanOrEqual(160);
+    expect(passes(m)).toBe(true);
+  });
+
+  it('10 ms inserts inside both the first and the last voiced block pass', () => {
+    const m = matchFixture(
+      record([
+        [FIRST_VOICED + 600, 160],
+        [LAST_VOICED + 400, 160],
+      ]),
+      fixture,
+      RATE,
+    );
+    expect(passes(m)).toBe(true);
+  });
+
+  it('200 ms (3200 samples) lost at the start of the speech fails: none of the first three voiced blocks is there', () => {
+    const raw = concat([noise(3_000), fixture.subarray(0, onset), fixture.subarray(onset + 3_200), noise(RATE, 2)]);
+    const m = matchFixture(raw, fixture, RATE);
+    expect(m.firstMatched).toBe(false);
+    expect(passes(m)).toBe(false);
+  });
+
+  it('200 ms (3200 samples) lost at the end fails: none of the last three voiced blocks is there', () => {
+    const raw = concat([noise(3_000), fixture.subarray(0, fixture.length - 3_200), noise(RATE, 2)]);
+    const m = matchFixture(raw, fixture, RATE);
+    expect(m.lastMatched).toBe(false);
+    expect(passes(m)).toBe(false);
+  });
+
+  it.each([1_760, 2_400])('%i samples (110 / 150 ms) lost at the start fail on the ±100 ms length budget', (n) => {
+    const raw = concat([noise(3_000), fixture.subarray(0, onset), fixture.subarray(onset + n), noise(RATE, 2)]);
+    const m = matchFixture(raw, fixture, RATE);
+    expect(m.lengthError).toBeGreaterThanOrEqual(n - 16);
+    expect(m.lengthError).toBeGreaterThan(RATE / 10);
+  });
+
+  it.each([1_760, 2_400])('%i samples (110 / 150 ms) lost at the end fail on the ±100 ms length budget', (n) => {
+    const raw = concat([noise(3_000), fixture.subarray(0, fixture.length - n), noise(RATE, 2)]);
+    const m = matchFixture(raw, fixture, RATE);
+    expect(m.lengthError).toBeGreaterThanOrEqual(n - 16);
+    expect(m.lengthError).toBeGreaterThan(RATE / 10);
+  });
+
+  it('60 ms (960 samples) lost at the start is a 60 ms length error, inside the budget', () => {
+    const raw = concat([noise(3_000), fixture.subarray(0, onset), fixture.subarray(onset + 960), noise(RATE, 2)]);
+    const m = matchFixture(raw, fixture, RATE);
+    expect(m.lengthError).toBeGreaterThanOrEqual(960 - 16);
+    expect(m.lengthError).toBeLessThanOrEqual(RATE / 10);
   });
 });

@@ -65,54 +65,100 @@ const BLOCK = 800;
  * step that breaks the budget is still followed and reported in lengthError. */
 const STEP = 2400;
 
+/** How many voiced blocks at each end may miss (150 ms): a 10 ms insert can spoil the one it lands in (#122). */
+const END_BLOCKS = 3;
+
 /**
  * Follows a fixture through a recording in 50 ms blocks, for the recorder e2e tests. Each voiced block of the fixture
  * is found near the previous block's position, so silence Chromium inserts when its capture FIFO runs dry (whole 10 ms
  * buffers, seen under load: #101) or audio that went missing shows up as a step in the lag instead of spoiling the
- * comparison. `matched`: the share of voiced blocks that correlate above 0.9 where they were found. `lengthError`:
- * how far the fixture's length in the recording differs from the fixture, in samples (last voiced block's lag minus
- * the first one's), so inserted and lost audio both count against the length budget. The length only runs between the
- * first and last blocks that matched, so audio lost at either end would not show in it: `firstMatched` and
- * `lastMatched` say whether the fixture's first and last voiced blocks were found, and tests must assert both.
+ * comparison.
+ * - `matched`: the share of voiced blocks that correlate above 0.9 where they were found.
+ * - `firstMatched` / `lastMatched`: whether one of the first / last three voiced blocks was found (an insert may spoil
+ *   the block it lands in; more missing at an end means audio was lost there).
+ * - `lengthError`: how far the fixture's length in the recording differs from the fixture, in samples: the lag change
+ *   from the first to the last block found, plus any speech missing before the first or after the last one (where the
+ *   speech starts and ends in the recording, against the fixture). Inserted and lost audio both count, at the ends too.
  */
 export function matchFixture(
   recording: Int16Array,
   fixture: Int16Array,
   rate = 16_000,
 ): { matched: number; lengthError: number; blocks: number; firstMatched: boolean; lastMatched: boolean } {
-  const start = findOffset(recording, fixture, 3 * rate, rate);
-  let lag = start;
-  let first: number | null = null;
-  let last = start;
-  let blocks = 0;
-  let good = 0;
-  let firstMatched = false;
-  let lastMatched = false;
-  for (let k = 0; k + BLOCK <= fixture.length; k += BLOCK) {
-    if (!voiced(fixture, k, BLOCK)) continue;
-    blocks++;
+  const voicedAt: number[] = [];
+  for (let k = 0; k + BLOCK <= fixture.length; k += BLOCK) if (voiced(fixture, k, BLOCK)) voicedAt.push(k);
+  let lag = findOffset(recording, fixture, 3 * rate, rate);
+  const found: { i: number; k: number; lag: number }[] = [];
+  voicedAt.forEach((k, i) => {
     // Where the previous block was found, give or take a few samples; only if the block is not there, the wide search.
     let [best, bestLag] = search(recording, fixture, k, lag - 3, lag + 3, 1);
     if (best <= 0.95) {
       const [, wideLag] = search(recording, fixture, k, lag - STEP, lag + STEP, 2);
       [best, bestLag] = search(recording, fixture, k, wideLag - 2, wideLag + 2, 1);
     }
-    lastMatched = best > 0.9;
-    if (blocks === 1) firstMatched = lastMatched;
-    if (lastMatched) {
-      good++;
+    if (best > 0.9) {
       lag = bestLag;
-      first ??= bestLag;
-      last = bestLag;
+      found.push({ i, k, lag: bestLag });
     }
+  });
+  const blocks = voicedAt.length;
+  const first = found[0];
+  const last = found.at(-1);
+  if (first === undefined || last === undefined) {
+    return { matched: 0, lengthError: Infinity, blocks, firstMatched: false, lastMatched: false };
   }
   return {
-    matched: blocks === 0 ? 0 : good / blocks,
-    lengthError: Math.abs(last - (first ?? last)),
+    matched: found.length / blocks,
+    lengthError:
+      Math.abs(last.lag - first.lag) + lostAtStart(recording, fixture, first) + lostAtEnd(recording, fixture, last),
     blocks,
-    firstMatched,
-    lastMatched,
+    firstMatched: first.i < END_BLOCKS,
+    lastMatched: last.i >= blocks - END_BLOCKS,
   };
+}
+
+/** Speech counts as starting/ending where it first/last passes 5 % of the fixture's peak (scaled to the recording). */
+const LOUD = 0.05;
+
+function peak(samples: Int16Array): number {
+  let m = 0;
+  for (const v of samples) m = Math.max(m, Math.abs(v));
+  return m;
+}
+
+function rms(samples: Int16Array, at: number, n: number): number {
+  let v = 0;
+  for (let i = 0; i < n; i++) v += samples[at + i]! ** 2;
+  return Math.sqrt(v / n);
+}
+
+/** The recording's loudness threshold: the fixture's, scaled by how loud block `b` is in the recording. */
+function threshold(recording: Int16Array, fixture: Int16Array, b: { k: number; lag: number }): number {
+  return LOUD * peak(fixture) * (rms(recording, b.k + b.lag, BLOCK) / rms(fixture, b.k, BLOCK));
+}
+
+/** Samples of speech missing before the first block found: where the speech starts in the recording, against the fixture. */
+function lostAtStart(recording: Int16Array, fixture: Int16Array, first: { k: number; lag: number }): number {
+  const t = LOUD * peak(fixture);
+  let f0 = 0;
+  while (f0 < fixture.length && Math.abs(fixture[f0]!) <= t) f0++;
+  const expected = f0 + first.lag; // where the fixture's speech starts if nothing before `first` was lost
+  const tr = threshold(recording, fixture, first);
+  let o = Math.max(0, expected - STEP);
+  while (o < recording.length && Math.abs(recording[o]!) <= tr) o++;
+  return Math.max(0, o - expected);
+}
+
+/** Samples of speech missing after the last block found: where the speech ends in the recording, against the fixture. */
+function lostAtEnd(recording: Int16Array, fixture: Int16Array, last: { k: number; lag: number }): number {
+  const t = LOUD * peak(fixture);
+  let fe = fixture.length - 1;
+  while (fe > 0 && Math.abs(fixture[fe]!) <= t) fe--;
+  const expected = fe + last.lag; // where the fixture's speech ends if nothing after `last` was lost
+  const tr = threshold(recording, fixture, last);
+  let o = Math.min(recording.length - 1, expected + STEP);
+  while (o > 0 && Math.abs(recording[o]!) <= tr) o--;
+  return Math.max(0, expected - o);
 }
 
 /** The best correlation of fixture block `k` in `recording` for lags from..to (every `step`), and its lag. */
