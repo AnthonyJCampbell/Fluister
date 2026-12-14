@@ -52,7 +52,7 @@ test('a 48 kHz AudioContext still records: 16 kHz frames of 100 ms, the fixture 
   expect(m.blocks).toBeGreaterThan(100);
   expect(m.matched).toBeGreaterThanOrEqual(0.95);
   expect(m.lengthError).toBeLessThanOrEqual(RATE / 10);
-  // Loss at either end does not show in lengthError: the first and last voiced blocks must be found.
+  // One of the first and one of the last three voiced blocks must be found; speech missing past them counts in lengthError.
   expect(m.firstMatched).toBe(true);
   expect(m.lastMatched).toBe(true);
   expect(await r.call('pasted')).toBe(1);
