@@ -243,7 +243,7 @@ class Pipeline implements Transcriber {
 
     // The tail; with live segmentation off, also every segment held back so far (D22).
     if (!useVad) this.cutWithoutVad(s);
-    this.enqueue(s, s.segmenter.lastCut, total, useVad);
+    this.enqueue(s, s.segmenter.lastCut, total, useVad, true);
     s.buffer.clear();
 
     // Forecast (step 7).
@@ -325,8 +325,14 @@ class Pipeline implements Transcriber {
   }
 
   /** Queues `[from, to)` as a segment unless it holds no speech (silence makes engines invent text). */
-  private enqueue(s: Session, from: number, to: number, useVad = true): void {
+  private enqueue(s: Session, from: number, to: number, useVad = true, tail = false): void {
     if (to <= from || (useVad && s.segmenter.speechIn(from, to) === 0)) return;
+    if (useVad && tail) {
+      // The recording's last segment: a pause that runs on until release does not ride along (#113). Only its end
+      // moves, to 500 ms after the last speech; where any segment starts is never changed.
+      const regions = s.segmenter.regions().filter((r) => r.end > from && r.start < to);
+      to = Math.min(to, regions[regions.length - 1]!.end + msToSamples(this.p.livePauseMs));
+    }
     this.addJob(s, s.buffer.slice(from, to));
   }
 
