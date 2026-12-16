@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogEntry } from '../contracts/catalog';
+import { FileError } from '../contracts/ports';
 import { FakeHasher, FakeHttp, MemoryFileStore, sha256Hex } from '../contracts/fakes';
 import { downloadEntry, freeSpaceMargin, type DownloadDeps } from './download';
 
@@ -258,6 +259,26 @@ describe('downloadEntry', () => {
       expect((await run(deps)).res).toEqual({ ok: false, error: 'disk_full' });
       expect(files.paths()).toEqual([]);
       expect(http.requests).toEqual([]);
+    });
+    it('free space counts the bytes of the part on disk: the exact fit passes, one byte less does not', async () => {
+      const exact = held + missing + margin;
+      const ok = await seeded(exact);
+      expect((await run(ok.deps)).res.ok).toBe(true);
+      // Without counting the part the fit would need 400 bytes more; so one byte less must fail.
+      const short = await seeded(exact - 1);
+      expect((await run(short.deps)).res).toEqual({ ok: false, error: 'disk_full' });
+    });
+    it('free space passes but a write fills the disk → disk_full, and the folder is cleaned up', async () => {
+      const { files, http, deps } = setup();
+      files.freeSpace = async () => null; // the volume cannot say, so the up-front check lets it through
+      const append = files.append.bind(files);
+      let n = 0;
+      files.append = async (path, data) => {
+        if (++n === 3) throw new FileError('disk_full');
+        await append(path, data);
+      };
+      expect((await run(deps)).res).toEqual({ ok: false, error: 'disk_full' });
+      expect(files.paths()).toEqual([]);
     });
   });
   it('a VAD entry succeeds with null', async () => {
