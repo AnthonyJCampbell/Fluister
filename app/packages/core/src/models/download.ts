@@ -161,7 +161,9 @@ export async function downloadEntry(
     }
   } catch (e) {
     if (isAbort(e) || opts.signal.aborted) return fail('cancelled');
-    if (e instanceof FileError) return fail(e.code === 'disk_full' ? 'disk_full' : 'download_failed', true);
+    // A write that fails (full disk, I/O error) is not an interruption of the transfer: the folder goes, so a
+    // failed download never leaves space-eating parts behind. Only a lost connection keeps them for a resume.
+    if (e instanceof FileError) return fail(e.code === 'disk_full' ? 'disk_full' : 'download_failed');
     return fail('download_failed', true);
   }
   opts.onProgress(1);

@@ -78,19 +78,31 @@ export function createHttp(options: HttpAdapterOptions = {}): Http {
   };
 }
 
-async function* body(
+/** Locks the stream right away: an unread, unlocked response body can be cancelled by the runtime when the response
+ * object is garbage collected, which ended a download with zero bytes whenever the caller was slow to start reading. */
+function body(
   stream: ReadableStream<Uint8Array>,
+  total: number | null,
+  onBytes: (n: number, total: number | null) => void,
+): AsyncGenerator<Uint8Array> {
+  return read(stream.getReader(), total, onBytes);
+}
+
+async function* read(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
   total: number | null,
   onBytes: (n: number, total: number | null) => void,
 ): AsyncGenerator<Uint8Array> {
   let received = 0;
   try {
-    for await (const chunk of stream) {
-      received += chunk.length;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.length;
       onBytes(received, total);
-      yield chunk;
+      yield value;
     }
   } finally {
-    await stream.cancel().catch(() => undefined);
+    await reader.cancel().catch(() => undefined);
   }
 }
