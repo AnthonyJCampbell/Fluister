@@ -155,3 +155,9 @@ Agents append only for a TBD they own (AGENTS.md §5).
   the x64 runtime and shows a message with the download link, never blocking and never in silent mode. Why: the
   redistributable installer needs administrator rights, which the per-user install avoids, and the demo laptop has the
   runtime. App-local DLLs stay an open item in SPEC §11.
+- D38 (proposed 2026-12-13, for Anthony): the `Http` port can resume. `Http.get` takes an optional `from` byte
+  offset and its result says whether the server sent the rest (206) or the whole file (200). Why: S26 resumes
+  model downloads (hundreds of MB) after a network failure, a quit or a crash, and the frozen port (S3) could only
+  fetch whole files. The only caller is the model download, so the change stays small: the port, its fake, the
+  desktop adapter and their tests. Cost: one more branch in the download code; the integrity rule is unchanged
+  (the whole file is hashed). (SPEC §3.3, §4.9; slice S26)
