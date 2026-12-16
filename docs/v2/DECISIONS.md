@@ -146,6 +146,15 @@ Agents append only for a TBD they own (AGENTS.md §5).
   shows every component and state. Cost: baseline images in the repository (under 5 MB) and a longer end-to-end
   stage; an intentional UI change must update its baselines and explain them. (D36 is kept for S21's licence
   decision.) (SPEC §8.2, §8.7, §9; slice S34)
+- D36 (2026-12-13, S21): Silero VAD is MIT. Why: the upstream repository snakers4/silero-vad has a LICENSE file with the
+  MIT licence (Copyright (c) 2020-present Silero Team), checked 2026-12-13; the Hugging Face mirror `csukuangfj/vad`
+  that the pinned file comes from declares no licence of its own, so About › Licences cites the upstream licence.
+  Parakeet's card says cc-by-4.0 (checked the same day) and is listed with its attribution. (SPEC §9, §11)
+  Also decided 2026-12-13 (Anthony, asked whether v2.0 should only check for the VC++ runtime and show a message with
+  Microsoft's link, never blocking; his answer: "Do whatever you think is best."): for v2.0 the installer checks for
+  the x64 runtime and shows a message with the download link, never blocking and never in silent mode. Why: the
+  redistributable installer needs administrator rights, which the per-user install avoids, and the demo laptop has the
+  runtime. App-local DLLs stay an open item in SPEC §11.
 - D38 (proposed 2026-12-13, for Anthony): the `Http` port can resume. `Http.get` takes an optional `from` byte
   offset and its result says whether the server sent the rest (206) or the whole file (200). Why: S26 resumes
   model downloads (hundreds of MB) after a network failure, a quit or a crash, and the frozen port (S3) could only
