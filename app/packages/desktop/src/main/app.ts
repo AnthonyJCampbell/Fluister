@@ -12,7 +12,7 @@ import type { Platform } from '@fluister/core/contracts/platform';
 import type { Clock, Recorder, Transcriber, Vad } from '@fluister/core/contracts/ports';
 import type { HistoryStore, SettingsStore } from '@fluister/core/contracts/stores';
 import type { HistoryLimit } from '@fluister/core/contracts/history';
-import type { HotkeyId, Language, Result } from '@fluister/core/contracts/types';
+import type { HotkeyId, KeyCombo, Language, Result } from '@fluister/core/contracts/types';
 import { createDictationMachine, type DictationEffect, type DictationMachine } from '@fluister/core/dictation/index';
 import type { FlushableLogger } from '@fluister/core/log/index';
 import { CANCEL_COMBO, DICTATION_TIMING } from '@fluister/core/settings/defaults';
@@ -101,6 +101,17 @@ export interface FluisterApp {
   language(): Language;
   setLanguage(language: Language): Promise<void>;
   setModel(id: string): Promise<void>;
+  /** Paste-last shortcut (S25): delivers the last dictation like a dictation would. Ignored unless idle or if none is kept. */
+  pasteLast(): Promise<void>;
+  /** Cycle-language shortcut (S25): English → Nederlands → Auto → English. */
+  cycleLanguage(): Promise<void>;
+  /** Registers `pasteLast` and `cycleLanguage` from the settings, and unregisters those set to null. */
+  registerOptionalShortcuts(): void;
+  /** Settings › General: registers one combo (null clears it). On failure the previous combo stays registered. */
+  applyOptionalShortcut(
+    id: 'pasteLast' | 'cycleLanguage',
+    combo: KeyCombo | null,
+  ): Result<void, 'in_use' | 'invalid' | 'permission'>;
   /** The id of the model the engine has loaded, or the selected one if none is installed. */
   modelId(): string;
   power(event: PowerEvent): void;
@@ -133,6 +144,8 @@ const ERROR_CODES: ReadonlySet<MessageCode> = new Set<MessageCode>([
   'hotkey_in_use',
 ]);
 
+/** Same combo regardless of modifier order. */
+export const comboKey = (c: KeyCombo): string => [...c.mods].sort().join('+') + '+' + c.key;
 export const comboText = (combo: { mods: readonly string[]; key: string }): string =>
   [...combo.mods, combo.key].join('+');
 
@@ -353,14 +366,65 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
     else hotkeyFailed('dictate', registered.error);
   }
   function hotkeyFailed(id: HotkeyId, error: string): void {
-    const text = id === 'cancel' ? comboText(CANCEL_COMBO) : comboText(deps.settings.get().shortcut.combo);
+    const optional = id === 'pasteLast' || id === 'cycleLanguage' ? deps.settings.get().shortcut[id] : null;
+    const text =
+      id === 'cancel'
+        ? comboText(CANCEL_COMBO)
+        : optional !== null
+          ? comboText(optional)
+          : comboText(deps.settings.get().shortcut.combo);
     logger.event('hotkey_failed', { id, combo: text, error });
-    if (id !== 'dictate') return;
+    if (id === 'cancel') return; // Esc belongs to the machine, which reports its own failure
     // §4.2: the app keeps running, says so and opens Settings › General (once the Settings window exists, S18).
     message('hotkey_in_use', DICTATION_TIMING.errorShowMs, { shortcut: text }, { cue: false });
     deps.openSettings?.('general');
   }
   registerDictate();
+
+  // ---- paste last and cycle language (S25) ----
+  const LANGUAGE_CYCLE: readonly Language[] = ['en', 'nl', 'auto'];
+  async function pasteLast(): Promise<void> {
+    // Not during a dictation (delivery owns the clipboard); nothing kept: do nothing, no message (SPEC §4.9).
+    const text = running.lastDictation();
+    if (text === null || running.state() !== 'idle') return;
+    const { method, restoreDelayMs } = deps.settings.get().paste;
+    // The same delivery path as a dictation, with the clipboard-history setting added. The target is whatever
+    // is focused when the shortcut is pressed; none (no window, locked screen) means the text is copied instead.
+    const target = await platform.focus.foregroundTarget();
+    const r = await machinePlatform.paste.deliver(text, { method, restoreDelayMs, expectedTarget: target });
+    logger.event('delivery', {
+      dictationId: null,
+      method,
+      result: r.ok ? 'pasted' : 'error',
+      error: r.ok ? null : r.error,
+    });
+    if (r.ok || running.state() !== 'idle') return;
+    // Unsafe to paste (elevated target, locked session…): same fallback as a dictation, the text goes to the clipboard.
+    const copied = await machinePlatform.paste.copy(text);
+    if (running.state() !== 'idle') return;
+    if (copied.ok) message('copied', DICTATION_TIMING.copiedShowMs, undefined, { cue: false });
+    else message('copy_failed', DICTATION_TIMING.errorShowMs);
+  }
+  async function cycleLanguage(): Promise<void> {
+    const at = LANGUAGE_CYCLE.indexOf(deps.settings.get().speech.language);
+    const next = LANGUAGE_CYCLE[(at + 1) % LANGUAGE_CYCLE.length]!;
+    await deps.settings.update({ speech: { language: next } });
+  }
+  const optionalHandlers = {
+    pasteLast: { down: () => void pasteLast(), up: () => undefined },
+    cycleLanguage: { down: () => void cycleLanguage(), up: () => undefined },
+  } as const;
+  function registerOptionalShortcuts(): void {
+    for (const id of ['pasteLast', 'cycleLanguage'] as const) {
+      const combo = deps.settings.get().shortcut[id];
+      platform.hotkeys.unregister(id);
+      if (combo === null) continue;
+      const r = platform.hotkeys.register(id, combo, optionalHandlers[id]);
+      if (r.ok) logger.event('hotkey_registered', { id, combo: comboText(combo) });
+      else hotkeyFailed(id, r.error);
+    }
+  }
+  registerOptionalShortcuts();
 
   let quitting: Promise<void> | null = null;
 
@@ -378,6 +442,27 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
       else message('copy_failed', DICTATION_TIMING.errorShowMs);
     },
     language: () => deps.settings.get().speech.language,
+    pasteLast,
+    cycleLanguage,
+    registerOptionalShortcuts,
+    applyOptionalShortcut(id, combo) {
+      if (combo === null) {
+        platform.hotkeys.unregister(id);
+        return { ok: true, value: undefined };
+      }
+      // Compared by value: during capture unregisterAll has emptied the platform's own bindings.
+      const { shortcut } = deps.settings.get();
+      const other = id === 'pasteLast' ? shortcut.cycleLanguage : shortcut.pasteLast;
+      const key = comboKey(combo);
+      if (comboKey(shortcut.combo) === key || (other !== null && comboKey(other) === key)) {
+        return { ok: false, error: 'in_use' };
+      }
+      const previous = shortcut[id];
+      platform.hotkeys.unregister(id);
+      const r = platform.hotkeys.register(id, combo, optionalHandlers[id]);
+      if (!r.ok && previous !== null) platform.hotkeys.register(id, previous, optionalHandlers[id]);
+      return r;
+    },
     async setLanguage(language) {
       await deps.settings.update({ speech: { language } });
     },
@@ -395,6 +480,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
         if (again === undefined) {
           platform.hotkeys.unregister('dictate');
           registerDictate();
+          registerOptionalShortcuts();
           return;
         }
         for (const [id, r] of again) if (!r.ok) hotkeyFailed(id, r.error);

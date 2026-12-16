@@ -225,8 +225,9 @@ interface RecoveryStore {          // §4.12: the encrypted recovery recording; 
   kept(): Promise<{ dictationId: string; startedAt: number; ms: number } | null>;
   read(dictationId: string): AsyncIterable<Int16Array>;
 }
-interface Http { get(url: string, opts: { signal: AbortSignal; onBytes(n: number, total: number | null): void }):
-  Promise<Result<AsyncIterable<Uint8Array>, 'network' | 'http_status' | 'redirect_not_https'>> }
+interface Http { get(url: string, opts: { signal: AbortSignal; onBytes(n: number, total: number | null): void;
+  from?: number }): Promise<Result<{ status: 200 | 206; body: AsyncIterable<Uint8Array> },
+  'network' | 'http_status' | 'redirect_not_https'>> }   // from: ask for bytes from this offset (D38)
 interface Logger { event(name: LogEvent, fields?: Record<string, LogValue>): void; error(code: ErrorCode, err?: unknown): void }
 type LogValue = string | number | boolean | null;
 // Also in contracts: Settings type (§4.10; defaults live in settings/defaults.ts, not frozen),
@@ -666,9 +667,15 @@ Applied to the engine's segments, in this order. Every rule has its own test tab
 - **Hashes are never typed by an agent.** `npm run pin:models` reads `lfs.oid` from the Hugging Face API for
   the pinned commit (or downloads and hashes files hosted elsewhere) and writes `catalog.json`. A missing or
   malformed hash fails the tests.
-- Download: write to `<name>.part`, follow only `https:` redirects, verify SHA-256, then rename. Cancel or
-  failure deletes the `.part` file. Hash mismatch → delete and `hash_mismatch`; a full disk → `disk_full`. Resume and a free-space check
-  come in S26; until then an interrupted download is an error and starts over.
+- Download: write to `<name>.part`, follow only `https:` redirects, verify SHA-256, then rename. A cancel by the
+  person deletes the `.part` file. Hash mismatch → delete and `hash_mismatch`; a full disk → `disk_full`.
+  Before a download starts, free space is checked against the file's size (S26).
+- **Resume (S26, D38):** a download cut off by a network failure, a quit or a crash keeps its `.part` file and a
+  sidecar `<name>.part.json` (URL, size and SHA-256 of the pinned catalogue entry). The next attempt asks for the
+  rest with `Http.get(url, { from })`: a 206 answer appends; a 200 answer (the server ignored the range) starts
+  over from the first byte; any other status is `http_status`. A changed pin, or a sidecar that does not match the
+  catalogue entry, deletes both files and starts over. The whole-file SHA-256 check stays as strict as without
+  resume, and a resumed file that fails it is deleted with its sidecar.
 - Built-in models (in `<resources>/models/`) show as "Built-in" and cannot be deleted.
 - Labels: the default model is "Recommended"; models with measured RTF above 0.5 on the demo laptop say
   "Slow on most laptops"; large models are hidden behind "Show all models".
@@ -1034,7 +1041,7 @@ using the fixed phrases from §8.3a. Anthony posts the result as a pull request 
   shows `electron.exe`'s icon and name; that is expected.
 - Windows 11 Smart App Control may block unsigned executables. On the demo laptop it reads as **off**
   (registry value `VerifiedAndReputablePolicyState` = 0 on 2026-12-08, which should mean off; S1b confirms in Windows Security). Build the demo installer on the demo laptop.
-- Licences: whisper.cpp (MIT), Whisper weights (MIT), Silero VAD (MIT, UNVERIFIED), Parakeet (CC-BY-4.0, needs
+- Licences: whisper.cpp (MIT), Whisper weights (MIT), Silero VAD (MIT, verified D36), Parakeet (CC-BY-4.0, needs
   attribution), Electron/Chromium notices. S21 generates the About › Licences list.
 
 ## 10. macOS profile (S29, later)
@@ -1054,7 +1061,7 @@ input source on macOS, and macOS 15 rejects Option-only shortcuts.
 | Parakeet and VAD model sources, sherpa-onnx runner, whether Parakeet can force a language | S1d |
 | GPU builds (optional) | S1c |
 | Default shortcut, Esc behaviour, clipboard raw formats, 16 kHz AudioContext, worklet from `app://`, Smart App Control (UNVERIFIED claims in §3.4, §4.3, §4.7) | S1b |
-| Licences marked UNVERIFIED (§9) | S21 |
+| ~~Licences marked UNVERIFIED (§9)~~ resolved by S21, D36 | S21 |
 | Catalogue commit and hashes | S9 |
-| VC++ runtime for other machines (app-local DLLs or `vc_redist`) | S21 |
+| VC++ runtime for other machines: v2.0 checks and shows a message with the link (D36); app-local DLLs later | later |
 | macOS default shortcut | S29 |
