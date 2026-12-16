@@ -214,6 +214,17 @@ describe('downloadEntry', () => {
       expect(http.froms).toEqual([400, undefined]);
       expect(await partSize(files)).toBe(200);
     });
+    it('a network error on the ranged request keeps the part and sidecar (no restart)', async () => {
+      const { files, http, deps } = setup();
+      drop(http, 400);
+      await run(deps);
+      http.route('https://x.example/a', { error: 'network' });
+      http.froms.length = 0;
+      expect((await run(deps)).res).toEqual({ ok: false, error: 'download_failed' });
+      expect(await partSize(files)).toBe(400);
+      expect(await files.size('multi/a.onnx.part.json')).not.toBeNull();
+      expect(http.froms).toEqual([400]);
+    });
     it('a body that ends early keeps the part; cancel deletes everything', async () => {
       const { files, http, deps } = setup();
       http.route('https://x.example/a', { body: A.slice(0, 500), chunkSize: 100 });

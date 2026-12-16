@@ -123,6 +123,10 @@ export async function downloadEntry(
           ...(offset > 0 ? { from: offset } : {}),
           onBytes: (n) => report(Math.min(base + n, file.size)),
         });
+        if (!res.ok && offset > 0 && res.error !== 'http_status') {
+          // A lost connection (or a refused redirect) is not the server refusing the range: keep part and sidecar.
+          return await fail('download_failed', true);
+        }
         if (!res.ok && offset > 0) {
           // The server refused the range (416, a changed file): start this file over once.
           await restart();
