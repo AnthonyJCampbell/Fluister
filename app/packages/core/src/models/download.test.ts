@@ -281,6 +281,22 @@ describe('downloadEntry', () => {
       expect(files.paths()).toEqual([]);
     });
   });
+  it('a sidecar write that throws releases the response body instead of leaving it unread', async () => {
+    const { files, http, deps } = setup();
+    let body: AsyncIterator<Uint8Array> | undefined;
+    const get = http.get.bind(http);
+    http.get = async (url, opts) => {
+      const r = await get(url, opts);
+      if (r.ok && body === undefined) body = r.value[Symbol.asyncIterator]();
+      return r;
+    };
+    files.writeAtomic = async () => {
+      throw new FileError('io');
+    };
+    expect((await run(deps)).res).toEqual({ ok: false, error: 'download_failed' });
+    expect(body).toBeDefined();
+    expect((await body!.next()).done).toBe(true);
+  });
   it('a VAD entry succeeds with null', async () => {
     const { deps } = setup();
     const { res } = await run(deps, undefined, { ...entry, id: 'vad', engine: 'vad' });

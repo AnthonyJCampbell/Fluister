@@ -143,7 +143,13 @@ export async function downloadEntry(
         }
         if (offset === 0) {
           const side: Sidecar = { url: file.url, size: file.size, sha256: file.sha256 };
-          await files.writeAtomic(sidecarOf(file.name), enc.encode(JSON.stringify(side)));
+          try {
+            await files.writeAtomic(sidecarOf(file.name), enc.encode(JSON.stringify(side)));
+          } catch (e) {
+            // Do not leave the response unread (an unread body is cancelled by GC and can reject later).
+            await res.value[Symbol.asyncIterator]().return?.(undefined);
+            throw e;
+          }
         }
         for await (const chunk of res.value) {
           if (opts.signal.aborted) return await fail('cancelled');
