@@ -136,6 +136,32 @@ describe('FakeHttp', () => {
     await expect(d.ok && collect(d.value)).rejects.toThrow('dropped');
   });
 
+  it('from: serves the rest with status 206 and counts only this response; ignoreRange sends it all with 200', async () => {
+    const body = new Uint8Array([1, 2, 3, 4, 5, 6]);
+    const http = new FakeHttp()
+      .route('https://x/r', { body, chunkSize: 2 })
+      .route('https://x/i', { body, chunkSize: 2, ignoreRange: true });
+    const seen: [number, number | null][] = [];
+    const r = await http.get('https://x/r', { signal: signal(), from: 4, onBytes: (n, t) => seen.push([n, t]) });
+    expect(r.ok && r.value.status).toBe(206);
+    expect(r.ok && (await collect(r.value))).toEqual([5, 6]);
+    expect(seen).toEqual([[2, 2]]);
+    const full = await http.get('https://x/i', { signal: signal(), from: 4, onBytes: () => undefined });
+    expect(full.ok && full.value.status).toBe(200);
+    expect(full.ok && (await collect(full.value))).toEqual([1, 2, 3, 4, 5, 6]);
+    const none = await http.get('https://x/r', { signal: signal(), onBytes: () => undefined });
+    expect(none.ok && none.value.status).toBe(200);
+    expect(http.froms).toEqual([4, 4, undefined]);
+  });
+
+  it('from at or past the end is http_status (like a 416)', async () => {
+    const http = new FakeHttp().route('https://x/r', { body: new Uint8Array(6) });
+    expect(await http.get('https://x/r', { signal: signal(), from: 6, onBytes: () => undefined })).toEqual({
+      ok: false,
+      error: 'http_status',
+    });
+  });
+
   it('stops with an AbortError when aborted', async () => {
     const http = new FakeHttp().route('https://x/ok', { body: new Uint8Array(100), chunkSize: 10 });
     const ac = new AbortController();

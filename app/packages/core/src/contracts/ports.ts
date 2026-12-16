@@ -70,11 +70,16 @@ export interface Crypto {
   encrypt(s: string): Promise<Uint8Array>;
   decrypt(b: Uint8Array): Promise<string>;
 }
+/** The body of a response. `status` is 206 when the server honoured `from` (the body is the rest of the file) and
+ * 200 when it sent the whole file (a server that ignores Range, or `from` absent). */
+export type HttpBody = AsyncIterable<Uint8Array> & { readonly status: 200 | 206 };
 export interface Http {
+  /** `from`: resume at this byte offset (sent as `Range: bytes=<from>-`). `onBytes` counts bytes of this response
+   * only, and `total` is this response's length (the rest of the file after a 206). */
   get(
     url: string,
-    opts: { signal: AbortSignal; onBytes(n: number, total: number | null): void },
-  ): Promise<Result<AsyncIterable<Uint8Array>, 'network' | 'http_status' | 'redirect_not_https'>>;
+    opts: { signal: AbortSignal; from?: number; onBytes(n: number, total: number | null): void },
+  ): Promise<Result<HttpBody, 'network' | 'http_status' | 'redirect_not_https'>>;
 }
 export interface Logger {
   event(name: LogEvent, fields?: Record<string, LogValue>): void;

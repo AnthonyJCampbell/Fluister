@@ -33,6 +33,28 @@ beforeAll(async () => {
     '/wrong': (_req, res) => {
       res.writeHead(200).end(Buffer.from('y'.repeat(PAYLOAD.length)));
     },
+    '/range': (req, res) => {
+      const m = /^bytes=(\d+)-$/.exec(String(req.headers.range ?? ''));
+      if (m === null) {
+        res.writeHead(200, { 'content-length': PAYLOAD.length }).end(PAYLOAD);
+        return;
+      }
+      const from = Number(m[1]);
+      if (from >= PAYLOAD.length) {
+        res.writeHead(416, { 'content-range': `bytes */${PAYLOAD.length}` }).end();
+        return;
+      }
+      const rest = PAYLOAD.subarray(from);
+      res
+        .writeHead(206, {
+          'content-length': rest.length,
+          'content-range': `bytes ${from}-${PAYLOAD.length - 1}/${PAYLOAD.length}`,
+        })
+        .end(rest);
+    },
+    '/badrange': (_req, res) => {
+      res.writeHead(206, { 'content-length': 10, 'content-range': 'bytes 0-9/50000' }).end(PAYLOAD.subarray(0, 10));
+    },
     '/http-redirect': (_req, res) => {
       res.writeHead(302, { location: `${server.url}/ok` }).end();
     },
@@ -68,6 +90,40 @@ describe('http adapter', () => {
     await readAll(res.value);
     expect(seen.length).toBeGreaterThan(1);
     for (let i = 1; i < seen.length; i++) expect(seen[i]!).toBeGreaterThan(seen[i - 1]!);
+  });
+  it('from: sends a Range header and reports 206 with only the rest', async () => {
+    const seen: [number, number | null][] = [];
+    const res = await http().get(`${server.url}/range`, {
+      signal: signal(),
+      from: 30_000,
+      onBytes: (n, t) => seen.push([n, t]),
+    });
+    if (!res.ok) throw new Error('expected ok');
+    expect(res.value.status).toBe(206);
+    expect(await readAll(res.value)).toEqual(PAYLOAD.subarray(30_000));
+    expect(seen.at(-1)).toEqual([20_000, 20_000]);
+  });
+  it('from on a server that ignores Range: status 200 with the whole file', async () => {
+    const res = await http().get(`${server.url}/ok`, { signal: signal(), from: 30_000, onBytes: () => undefined });
+    if (!res.ok) throw new Error('expected ok');
+    expect(res.value.status).toBe(200);
+    expect(await readAll(res.value)).toEqual(PAYLOAD);
+  });
+  it('from at the end → 416 → http_status; a 206 that starts elsewhere is refused', async () => {
+    const at = await http().get(`${server.url}/range`, {
+      signal: signal(),
+      from: PAYLOAD.length,
+      onBytes: () => undefined,
+    });
+    expect(at).toEqual({ ok: false, error: 'http_status' });
+    const bad = await http().get(`${server.url}/badrange`, { signal: signal(), from: 100, onBytes: () => undefined });
+    expect(bad).toEqual({ ok: false, error: 'http_status' });
+  });
+  it('without from there is no Range header and the status is 200', async () => {
+    const res = await http().get(`${server.url}/range`, { signal: signal(), onBytes: () => undefined });
+    if (!res.ok) throw new Error('expected ok');
+    expect(res.value.status).toBe(200);
+    expect(await readAll(res.value)).toEqual(PAYLOAD);
   });
   it('drop: the body stream throws', async () => {
     const res = await http().get(`${server.url}/drop`, { signal: signal(), onBytes: () => undefined });

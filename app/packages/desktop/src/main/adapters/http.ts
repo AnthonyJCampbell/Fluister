@@ -31,7 +31,12 @@ export function createHttp(options: HttpAdapterOptions = {}): Http {
       for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
         let res: Response;
         try {
-          res = await doFetch(current, { redirect: 'manual', signal: opts.signal });
+          const ranged = opts.from !== undefined && opts.from > 0;
+          res = await doFetch(current, {
+            redirect: 'manual',
+            signal: opts.signal,
+            ...(ranged ? { headers: { range: `bytes=${opts.from}-` } } : {}),
+          });
         } catch (e) {
           if (opts.signal.aborted) throw e;
           return { ok: false, error: 'network' };
@@ -54,9 +59,19 @@ export function createHttp(options: HttpAdapterOptions = {}): Http {
           await res.body?.cancel().catch(() => undefined);
           return { ok: false, error: 'http_status' };
         }
+        let status: 200 | 206 = 200;
+        if (res.status === 206) {
+          // A 206 must start where we asked; anything else would corrupt the file, so refuse it.
+          const start = /^bytes (\d+)-/.exec(res.headers.get('content-range') ?? '')?.[1];
+          if (opts.from === undefined || opts.from <= 0 || start === undefined || Number(start) !== opts.from) {
+            await res.body.cancel().catch(() => undefined);
+            return { ok: false, error: 'http_status' };
+          }
+          status = 206;
+        }
         const header = res.headers.get('content-length');
         const total = header !== null && /^\d+$/.test(header) ? Number(header) : null;
-        return { ok: true, value: body(res.body, total, opts.onBytes) };
+        return { ok: true, value: Object.assign(body(res.body, total, opts.onBytes), { status }) };
       }
       return { ok: false, error: 'http_status' };
     },
