@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { Pcm, TranscribeOptions } from '@fluister/core/contracts/engine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WhisperEngine } from './engine';
-import { eventually, isRunning, makeRig, type Rig } from './whisper.fake-binary.test-util';
+import { eventually, isRunning, makeRig, type Rig, samePath } from './whisper.fake-binary.test-util';
 
 const speech: Pcm = {
   samples: Int16Array.from({ length: 16000 }, (_, i) => Math.round(8000 * Math.sin(i / 5))),
@@ -41,6 +41,17 @@ async function serverEngine(extra: Parameters<Rig['options']>[0] = {}) {
   return engine;
 }
 
+describe('samePath (issue 108)', () => {
+  it('treats a linked folder and its target as the same; another folder is not', () => {
+    // As on macOS, where a child reports /private/var/... for a cwd under the /var link.
+    const real = path.join(rig.root, 'engine-real');
+    expect(samePath(real, rig.engineDir)).toBe(true);
+    expect(samePath(rig.engineDir, real)).toBe(true);
+    expect(samePath(rig.engineDir, rig.modelDir)).toBe(false);
+    if (process.platform === 'win32') expect(samePath(real.toUpperCase(), rig.engineDir)).toBe(true);
+  });
+});
+
 describe('Whisper engine, server mode (fake whisper-server)', () => {
   it('starts one warm server with the process rules of §4.4.3', async () => {
     await serverEngine();
@@ -48,7 +59,7 @@ describe('Whisper engine, server mode (fake whisper-server)', () => {
     expect(starts).toHaveLength(1);
     const s = starts[0]!;
     // D33, rule 6: cwd = the engine folder (never the user-writable models folder), -m = the absolute model path.
-    expect(path.resolve(s.cwd).toLowerCase()).toBe(path.resolve(rig.engineDir).toLowerCase());
+    expect(samePath(s.cwd, rig.engineDir), `${s.cwd} is not ${rig.engineDir}`).toBe(true);
     expect(flag(s.argv, '-m')).toBe(rig.modelFile);
     expect(s.modelFound).toBe(true);
     expect(flag(s.argv, '--host')).toBe('127.0.0.1');
@@ -280,7 +291,7 @@ describe('Whisper engine, cli fallback (fake-whisper.mjs)', () => {
     const runs = rig.cliRuns();
     expect(runs.map((r) => flag(r.argv, '-l'))).toEqual(['en', 'nl', 'auto']);
     for (const r of runs) {
-      expect(path.resolve(r.cwd).toLowerCase()).toBe(path.resolve(rig.engineDir).toLowerCase());
+      expect(samePath(r.cwd, rig.engineDir), `${r.cwd} is not ${rig.engineDir}`).toBe(true);
       expect(flag(r.argv, '-m')).toBe(rig.modelFile);
       expect(r.ggmlVars).toEqual([]);
     }

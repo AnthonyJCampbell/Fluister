@@ -74,6 +74,64 @@ const LONG: Piece[] = [
 ];
 const LONG_TEXT = [...amps(10, 2), ...amps(12, 3), ...amps(4, 5), ...amps(6, 2)].map(word).join(' ');
 
+/** Room tone: low-level deterministic noise (not digital zeros), `amp` peak. */
+function roomTone(ms: number, amp: number): Int16Array {
+  const out = new Int16Array(ms * SPM);
+  let x = 12345;
+  for (let i = 0; i < out.length; i++) {
+    x = (x * 1103515245 + 12345) & 0x7fffffff;
+    out[i] = Math.round(((x % 2001) - 1000) * (amp / 1000));
+  }
+  return out;
+}
+
+describe('Transcriber: continuing silence after speech', () => {
+  it('cuts live 500 ms into a pause that never ends, and does not send the room tone', async () => {
+    for (const amp of [10, 20, 30]) {
+      const s = setup({ live: true });
+      s.begin();
+      await tick();
+      const speech = audio(words(amps(10, 2))); // about 4 s of speech
+      const tone = roomTone(12_000, amp);
+      await s.record(speech);
+      await s.record(tone);
+      expect(s.engine.calls.length).toBe(1); // queued before release
+      const result = await s.finish();
+      expect(result.ok).toBe(true);
+      expect(s.engine.calls.length).toBe(1); // nothing but room tone is left for release
+      // the segment is cut where the pause is 500 ms old (3900 ms of speech + 200 ms): exactly that slice of the input
+      const input = new Int16Array(speech.length + tone.length);
+      input.set(speech);
+      input.set(tone, speech.length);
+      expect(s.engine.calls[0]!.samples).toEqual(input.slice(0, 4100 * SPM));
+    }
+  });
+});
+
+describe('Transcriber: silence at the edges of a segment is not sent', () => {
+  it('a click in the room tone: the tail ends 500 ms after the click, the room tone after it is not sent', async () => {
+    const parts = [audio(words(amps(10, 2))), roomTone(6000, 20), audio([[300, 3000]]), roomTone(3000, 20)];
+    const input = new Int16Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) {
+      input.set(p, at);
+      at += p.length;
+    }
+    const s = setup({ live: true });
+    s.begin();
+    await tick();
+    await s.record(input);
+    expect(s.engine.calls.length).toBe(1);
+    const result = await s.finish();
+    expect(result.ok).toBe(true);
+    expect(s.engine.calls.length).toBe(2);
+    // The tail starts at the last cut (4100 ms: 3900 ms of speech + 200 ms), as without the trim, and ends 500 ms after
+    // the click (10 200 ms): not shorter (no speech lost), not longer (the 2.5 s of room tone after it is not sent).
+    const ms = (a: number, b: number) => input.slice(a * SPM, b * SPM);
+    expect(s.engine.calls.map((c) => c.samples)).toEqual([ms(0, 4100), ms(4100, 10_700)]);
+  });
+});
+
 describe('Transcriber: live segmentation on and off', () => {
   it('gives the same text for the same audio', async () => {
     const live = await dictate(LONG, { live: true });
@@ -615,13 +673,11 @@ describe('Transcriber: the VAD hears a gained copy (D30)', () => {
     const r = await dictate(pieces, { live: true });
     expect(r.result.ok).toBe(true);
     expect(r.engine.calls.length).toBe(2);
-    const sent = new Int16Array(r.engine.calls.reduce((n, c) => n + c.samples.length, 0));
-    let at = 0;
-    for (const c of r.engine.calls) {
-      sent.set(c.samples, at);
-      at += c.samples.length;
-    }
-    expect(sent).toEqual(input);
+    // Speech 0..4700 ms, a pause, speech 5600..8700 ms, 200 ms of silence. The pause cut sits 200 ms after the first
+    // speech end (4900), so the segments are [0, 4900) and [4900, end). No boundary moves; the tail would only lose
+    // silence beyond 500 ms after the last speech (there is only 200 ms).
+    const ms = (a: number, b: number) => input.slice(a * SPM, b * SPM);
+    expect(r.engine.calls.map((c) => c.samples)).toEqual([ms(0, 4900), ms(4900, 8900)]);
   });
 
   it('logs speechMs, rmsDbfs and vadGainDb', async () => {
