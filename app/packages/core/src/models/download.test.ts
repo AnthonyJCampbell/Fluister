@@ -269,7 +269,7 @@ describe('downloadEntry', () => {
       expect((await run(short.deps)).res).toEqual({ ok: false, error: 'disk_full' });
     });
     it('free space passes but a write fills the disk → disk_full, and the folder is cleaned up', async () => {
-      const { files, http, deps } = setup();
+      const { files, deps } = setup();
       files.freeSpace = async () => null; // the volume cannot say, so the up-front check lets it through
       const append = files.append.bind(files);
       let n = 0;
