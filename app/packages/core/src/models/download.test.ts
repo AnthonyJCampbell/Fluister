@@ -236,10 +236,28 @@ describe('downloadEntry', () => {
       expect(res).toEqual({ ok: false, error: 'cancelled' });
       expect(files.paths()).toEqual([]);
     });
-    it('free space counts the part already on disk, but the margin still applies', async () => {
-      const { files, deps } = setup(A.length + B.length + 64 * 1024 * 1024 - 1);
+    // A 400-byte part of a.onnx with its sidecar, on a volume of `capacity` bytes in total.
+    const seeded = async (capacity: number) => {
+      const files = new MemoryFileStore({ capacity });
+      await files.writeAtomic('multi/a.onnx.part', A.slice(0, 400));
+      await files.writeAtomic('multi/a.onnx.part.json', sidecarBytes);
+      const http = new FakeHttp()
+        .route('https://x.example/a', { body: A, chunkSize: 100 })
+        .route('https://x.example/b', { body: B, chunkSize: 100 });
+      return { files, http, deps: { files, http, hasher: new FakeHasher() } as DownloadDeps };
+    };
+    const sidecarBytes = enc(
+      JSON.stringify({ url: entry.files[0]!.url, size: A.length, sha256: entry.files[0]!.sha256 }),
+    );
+    // What is still to fetch with 400 bytes on disk, plus the margin, plus what the disk already holds.
+    const margin = freeSpaceMargin(A.length + B.length);
+    const held = 400 + sidecarBytes.length;
+    const missing = A.length + B.length - 400;
+    it('too little free space with a resumable part on disk → disk_full, and the folder is deleted', async () => {
+      const { files, http, deps } = await seeded(held + missing + margin - 1);
       expect((await run(deps)).res).toEqual({ ok: false, error: 'disk_full' });
-      expect(files.writes).toEqual([]);
+      expect(files.paths()).toEqual([]);
+      expect(http.requests).toEqual([]);
     });
   });
   it('a VAD entry succeeds with null', async () => {

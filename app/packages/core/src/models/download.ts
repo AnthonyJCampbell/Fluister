@@ -92,7 +92,7 @@ export async function downloadEntry(
     let missing = total;
     for (const f of entry.files) missing -= Math.min(f.size, (await files.size(partOf(f.name)).catch(() => null)) ?? 0);
     const free = await files.freeSpace().catch(() => null);
-    if (free !== null && free < missing + freeSpaceMargin(total)) return await fail('disk_full', true);
+    if (free !== null && free < missing + freeSpaceMargin(total)) return await fail('disk_full');
 
     // Finished files are replaced only at the very end; a stale final file would block the rename.
     for (const file of entry.files) await files.remove(`${dir}/${file.name}`).catch(() => undefined);
