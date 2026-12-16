@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { FIXTURES_DIR } from '../../test-support/paths';
-import { correlation, findOffset, wavSamples } from './align';
+import { matchFixture, wavSamples } from './align';
 import { launchAppRecorder, type LaunchedApp } from './launch-app';
 
 const RATE = 16_000;
@@ -47,22 +47,13 @@ test('a 48 kHz AudioContext still records: 16 kHz frames of 100 ms, the fixture 
   const recording = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
   expect(recording.length).toBe(lengths.reduce((n, l) => n + l, 0));
 
-  // The same alignment as recorder.e2e.ts: start from the fixture's second second, end ±150 ms around it.
-  const start = findOffset(recording, fixture, 3 * RATE, RATE);
-  expect(correlation(recording, start + RATE, fixture, RATE, RATE)).toBeGreaterThan(0.9);
-  const lastSecond = fixture.length - RATE;
-  let end = start;
-  let best = -Infinity;
-  for (let d = -2400; d <= 2400; d += 2) {
-    const o = start + d + lastSecond;
-    if (o < 0 || o + RATE > recording.length) continue;
-    const c = correlation(recording, o, fixture, lastSecond, RATE);
-    if (c > best) {
-      best = c;
-      end = start + d;
-    }
-  }
-  expect(best).toBeGreaterThan(0.9);
-  expect(Math.abs(end - start)).toBeLessThanOrEqual(RATE / 10);
+  // The same check as recorder.e2e.ts: the fixture found block by block, its length within ±100 ms (#101).
+  const m = matchFixture(recording, fixture, RATE);
+  expect(m.blocks).toBeGreaterThan(100);
+  expect(m.matched).toBeGreaterThanOrEqual(0.95);
+  expect(m.lengthError).toBeLessThanOrEqual(RATE / 10);
+  // One of the first and one of the last three voiced blocks must be found; speech missing past them counts in lengthError.
+  expect(m.firstMatched).toBe(true);
+  expect(m.lastMatched).toBe(true);
   expect(await r.call('pasted')).toBe(1);
 });
