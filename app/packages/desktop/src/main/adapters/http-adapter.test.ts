@@ -52,6 +52,23 @@ beforeAll(async () => {
         })
         .end(rest);
     },
+    '/flaky': (req, res) => {
+      // The first plain request dies after 20 000 bytes; a ranged request is served like /range.
+      const m = /^bytes=(\d+)-$/.exec(String(req.headers.range ?? ''));
+      if (m === null) {
+        res.writeHead(200, { 'content-length': PAYLOAD.length });
+        res.write(PAYLOAD.subarray(0, 20_000));
+        setTimeout(() => res.destroy(), 20);
+        return;
+      }
+      const from = Number(m[1]);
+      res
+        .writeHead(206, {
+          'content-length': PAYLOAD.length - from,
+          'content-range': `bytes ${from}-${PAYLOAD.length - 1}/${PAYLOAD.length}`,
+        })
+        .end(PAYLOAD.subarray(from));
+    },
     '/badrange': (_req, res) => {
       res.writeHead(206, { 'content-length': 10, 'content-range': 'bytes 0-9/50000' }).end(PAYLOAD.subarray(0, 10));
     },
@@ -194,6 +211,39 @@ describe('model store over the real adapter', () => {
     expect((await store.download('good', o())).ok).toBe(true);
     expect(await store.download('bad', o())).toEqual({ ok: false, error: 'hash_mismatch' });
     expect(files.paths()).toEqual(['good/good.bin']);
+  });
+});
+
+describe('resume over the real adapter', () => {
+  it('a connection that drops mid-file is finished with a Range request and passes the whole-file hash', async () => {
+    const { createHash } = await import('node:crypto');
+    const files = new MemoryFileStore();
+    const hasher = {
+      sha256: () => {
+        const h = createHash('sha256');
+        return { update: (c: Uint8Array) => void h.update(c), digest: () => h.digest('hex') };
+      },
+    };
+    const store = createModelStore({
+      catalog: [
+        {
+          id: 'flaky',
+          engine: 'whisper',
+          name: 'flaky',
+          large: false,
+          files: [{ name: 'flaky.bin', url: `${server.url}/flaky`, sha256: SHA, size: PAYLOAD.length }],
+        },
+      ],
+      files,
+      http: http(),
+      hasher,
+    });
+    const o = () => ({ signal: signal(), onProgress: () => undefined });
+    expect(await store.download('flaky', o())).toEqual({ ok: false, error: 'download_failed' });
+    expect(await files.size('flaky/flaky.bin.part')).toBeGreaterThan(0);
+    expect((await store.download('flaky', o())).ok).toBe(true);
+    expect(files.paths()).toEqual(['flaky/flaky.bin']);
+    expect(await files.read('flaky/flaky.bin')).toEqual(new Uint8Array(PAYLOAD));
   });
 });
 
