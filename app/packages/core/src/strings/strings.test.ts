@@ -1,4 +1,5 @@
 // SLICES S3: every MessageCode has a text within the length limits (SPEC §5.7).
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { MessageCode } from '../contracts/errors';
 import { en } from './en';
@@ -16,10 +17,11 @@ const SPEC_TABLE: Record<MessageCode, string> = {
   tap_hint: 'Hold the shortcut while you speak.',
   busy: 'Still writing the last one…',
   cancelled: 'Cancelled.',
-  cap_warning: 'Stops in 0:30',
   long_forecast: 'This will take about {minutes} min.',
   transcribe_timeout: 'That took too long. The recording was deleted – try again or pick a faster model.',
   transcribe_failed: "Couldn't write that down. The recording was deleted.",
+  transcribe_partial: "The last part couldn't be written down.",
+  silence_stop: 'Stopped: nothing heard for 3 minutes.',
   engine_failed: "The speech engine didn't start. The log folder has details.",
   whisper_path_unsupported:
     "Whisper can't run on this PC: the Windows user folder has letters like é or ü. Use a Parakeet model instead.",
@@ -75,7 +77,7 @@ describe('messages (SPEC §5.7)', () => {
   });
 
   it('holds short overlay states to the status limit', () => {
-    for (const code of ['done', 'cancelled', 'busy', 'copied', 'cap_warning', 'tap_hint'] as const) {
+    for (const code of ['done', 'cancelled', 'busy', 'copied', 'silence_stop', 'tap_hint'] as const) {
       expect(messageKinds[code]).toBe('status');
     }
   });
@@ -135,5 +137,32 @@ describe('en', () => {
       for (const v of Object.values(x as object)) walk(v);
     };
     walk(en);
+  });
+});
+
+describe('no length cap (S32, D34)', () => {
+  // Built from parts, so this file does not find itself.
+  const gone = ['cap', 'warning'].join('_');
+
+  it('the cap warning is gone from the messages', () => {
+    expect(Object.keys(messages)).not.toContain(gone);
+    expect(Object.keys(messages)).toEqual(expect.arrayContaining(['silence_stop', 'transcribe_partial']));
+  });
+
+  it('and appears nowhere in the app sources, tests and end-to-end tests', () => {
+    const app = new URL('../../../../', import.meta.url);
+    const found: string[] = [];
+    const walk = (dir: URL): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.')) continue;
+        const url = new URL(entry.name + (entry.isDirectory() ? '/' : ''), dir);
+        if (entry.isDirectory()) walk(url);
+        else if (/\.(ts|tsx|mjs|json|css|html)$/.test(entry.name) && readFileSync(url, 'utf8').includes(gone)) {
+          found.push(url.pathname);
+        }
+      }
+    };
+    for (const dir of ['packages/', 'e2e/', 'scripts/', 'test-support/']) walk(new URL(dir, app));
+    expect(found).toEqual([]);
   });
 });

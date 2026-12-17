@@ -164,6 +164,7 @@ export function createVadWatch(logger: Logger): VadWatch {
           return result;
         },
         abort: () => inner.abort(),
+        lastSpeechAt: () => inner.lastSpeechAt(),
       };
     },
   };

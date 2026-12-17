@@ -13,7 +13,7 @@ type Base =
 const NOTICES: ReadonlySet<Message['code']> = new Set([
   'mic_fallback',
   'mic_lost',
-  'cap_warning',
+  'silence_stop',
   'busy',
   'long_forecast',
 ]);
@@ -105,7 +105,7 @@ export function createOverlayModel(clock: Clock, onChange: (view: OverlayView) =
     idle() {
       if (base === null) return;
       base = null;
-      // A notice with no end time (cap_warning) belonged to the recording that is gone.
+      // A notice with no end time belonged to the dictation that is gone.
       if (cancelTimer === null) message = null;
       changed();
     },

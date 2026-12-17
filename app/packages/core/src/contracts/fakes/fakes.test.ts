@@ -281,10 +281,25 @@ describe('FakeTranscriber', () => {
     const progress: number[] = [];
     expect(await t.finish(signal(), (f) => progress.push(f))).toEqual({
       ok: true,
-      value: { text: 'Hallo daar', language: 'nl' },
+      value: { text: 'Hallo daar', language: 'nl', cutShort: null },
     });
     expect(progress).toEqual([1]);
     expect(t.dictationId).toBeNull();
+  });
+
+  it('scripts a cut-short result and lastSpeechAt; begin forgets the speech time', async () => {
+    const t = new FakeTranscriber();
+    t.begin('d1', opts);
+    expect(t.lastSpeechAt()).toBeNull();
+    t.speechAt = 1234;
+    expect(t.lastSpeechAt()).toBe(1234);
+    t.setResult('First part', 'timeout');
+    expect(await t.finish(signal())).toEqual({
+      ok: true,
+      value: { text: 'First part', language: 'nl', cutShort: 'timeout' },
+    });
+    t.begin('d2', opts);
+    expect(t.lastSpeechAt()).toBeNull();
   });
 
   it('returns scripted errors', async () => {

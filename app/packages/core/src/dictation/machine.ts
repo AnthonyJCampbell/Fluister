@@ -12,19 +12,25 @@ import type { DictationDeps, DictationEvent, DictationMachine, DictationState } 
 
 const SAMPLES_PER_MS = 16;
 
-type StopReason = 'user' | 'cap' | 'mic_lost';
-type CancelReason = 'escape' | 'tap' | 'no_first_frame' | 'mic_lost' | 'suspend' | 'lock';
-type FinishResult = Result<{ text: string; language: string }, 'no_speech' | EngineError>;
+type StopReason = 'user' | 'silence' | 'mic_lost' | 'lock';
+type CancelReason = 'escape' | 'tap' | 'no_first_frame' | 'mic_lost' | 'suspend';
+type FinishResult = Awaited<ReturnType<DictationDeps['transcriber']['finish']>>;
 
 interface Dictation {
   id: string;
   settings: Settings;
   startedAt: number;
   gotFirstFrame: boolean;
+  /** Clock time of the first frame: the silence stop counts from here until something is heard as speech. */
+  firstFrameAt: number | null;
   recordedSamples: number;
-  /** Cancels the first-frame, cap-warning and cap timers. */
+  /** Cancels the first-frame and silence-check timers. */
   timers: (() => void)[];
   firstFrameTimer: (() => void) | null;
+  /** The pending silence check (§4.1 "No length limit"): one at a time, every 5 s from the first frame. */
+  silenceTimer: (() => void) | null;
+  /** A screen lock stopped the recording (D34): delivered by copy, never pasted. */
+  copyOnly: boolean;
   abort: AbortController;
 }
 
@@ -44,8 +50,10 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
   let cur: Dictation | null = null;
   let escRegistered = false;
   let last: string | null = null;
-  /** §4.1 "10:00 elapsed … ignore the next dictate up" (hold mode: the key is still down). */
+  /** §4.1 silence stop and lock: "ignore the next dictate up" (hold mode: the key may still be down). */
   let ignoreNextUp = false;
+  /** Shows `transcribe_partial` once the delivery message of a cut-short dictation has had its time. */
+  let cancelPartialNotice: (() => void) | null = null;
 
   const unsubscribe = [
     recorder.on('firstFrame', onFirstFrame),
@@ -91,6 +99,8 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
     for (const cancel of d.timers) cancel();
     d.timers = [];
     d.firstFrameTimer = null;
+    d.silenceTimer?.();
+    d.silenceTimer = null;
   }
 
   function recordedMs(d: Dictation): number {
@@ -159,14 +169,20 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
   }
 
   function lock(): void {
-    // Lock during transcribing does not cancel: delivery finds the session locked and copies instead.
-    if (state === 'recording') cancelRecording(cur as Dictation, 'lock');
-    else ignore('lock');
+    // D34: a lock never cancels. While recording it stops as a dictate press would, and the dictation is delivered by
+    // copy even if the session is unlocked by then. While transcribing, delivery finds the session locked and copies.
+    if (state !== 'recording') return ignore('lock');
+    const d = cur as Dictation;
+    d.copyOnly = true;
+    if (d.settings.shortcut.mode === 'hold') ignoreNextUp = true;
+    stop(d, 'lock');
   }
 
   // ---- recording ----
 
   function start(): void {
+    cancelPartialNotice?.();
+    cancelPartialNotice = null;
     const settings = deps.settings();
     const id = deps.newId();
     const d: Dictation = {
@@ -174,9 +190,12 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
       settings,
       startedAt: clock.now(),
       gotFirstFrame: false,
+      firstFrameAt: null,
       recordedSamples: 0,
       timers: [],
       firstFrameTimer: null,
+      silenceTimer: null,
+      copyOnly: false,
       abort: new AbortController(),
     };
     cur = d;
@@ -187,11 +206,7 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
       live: settings.speech.liveSegments,
     });
     d.firstFrameTimer = clock.setTimeout(() => onFirstFrameTimeout(id), DICTATION_TIMING.firstFrameTimeoutMs);
-    d.timers.push(
-      d.firstFrameTimer,
-      clock.setTimeout(() => onCapWarning(id), DICTATION_TIMING.capWarningMs),
-      clock.setTimeout(() => onCap(id), DICTATION_TIMING.maxRecordingMs),
-    );
+    d.timers.push(d.firstFrameTimer);
     recorder.start(id, { id: settings.audio.deviceId, label: settings.audio.deviceLabel }).then(
       (r) => onRecorderStarted(d, r),
       (err: unknown) => {
@@ -234,6 +249,8 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
     d.gotFirstFrame = true;
     d.firstFrameTimer?.();
     d.firstFrameTimer = null;
+    d.firstFrameAt = clock.now();
+    scheduleSilenceCheck(d);
     logger.event('recording_first_frame', { dictationId: d.id, ms: clock.now() - d.startedAt });
     deps.emit({ type: 'cue', cue: 'start' });
     deps.emit({ type: 'recording', language: d.settings.speech.language, startedAt: d.startedAt });
@@ -255,16 +272,24 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
     message('mic_not_responding');
   }
 
-  function onCapWarning(id: string): void {
-    if (!isCurrent(id, 'recording')) return ignore('capWarning', true);
-    message('cap_warning', null);
+  function scheduleSilenceCheck(d: Dictation): void {
+    d.silenceTimer = clock.setTimeout(() => onSilenceCheck(d.id), DICTATION_TIMING.silenceCheckMs);
   }
 
-  function onCap(id: string): void {
-    if (!isCurrent(id, 'recording')) return ignore('capReached', true);
+  /**
+   * §4.1 silence stop (D34): every 5 s, read when speech was last heard (counted from the first frame if never);
+   * after 3 minutes without, stop as a dictate press would, so what was said is transcribed and delivered.
+   */
+  function onSilenceCheck(id: string): void {
+    if (!isCurrent(id, 'recording')) return ignore('silenceCheck', true);
     const d = cur as Dictation;
+    d.silenceTimer = null;
+    const heard = transcriber.lastSpeechAt();
+    const since = Math.max(heard ?? -Infinity, d.firstFrameAt ?? d.startedAt);
+    if (clock.now() - since < DICTATION_TIMING.silenceStopMs) return scheduleSilenceCheck(d);
     if (d.settings.shortcut.mode === 'hold') ignoreNextUp = true;
-    stop(d, 'cap');
+    stop(d, 'silence');
+    message('silence_stop', DICTATION_TIMING.errorShowMs);
   }
 
   function onMicLost(): void {
@@ -370,10 +395,24 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
       return;
     }
 
+    // §4.1 "Cut short": the earlier segments' text is delivered as usual; the cause goes to the log (a code only).
+    const cutShort = result.value.cutShort;
+    if (cutShort !== null) logger.error(cutShort);
     const target = await targeting;
     if (!isCurrent(d.id, 'transcribing')) return ignore('targetFound', true);
     enter('delivering');
-    await deliver(d, result.value.text, result.value.language, durationMs, target);
+    const shownMs = await deliver(d, result.value.text, result.value.language, durationMs, target);
+    if (cutShort !== null && shownMs !== null) partialNoticeAfter(shownMs);
+  }
+
+  /** `transcribe_partial` follows the delivery message once that has had its time, unless a dictation started. */
+  function partialNoticeAfter(ms: number): void {
+    cancelPartialNotice?.();
+    cancelPartialNotice = clock.setTimeout(() => {
+      cancelPartialNotice = null;
+      if (state === 'idle') message('transcribe_partial');
+      else ignore('partialNotice', true);
+    }, ms);
   }
 
   // ---- delivering ----
@@ -384,8 +423,10 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
     language: string,
     durationMs: number,
     target: ForegroundTarget | null,
-  ): Promise<void> {
-    const { method, restoreDelayMs } = d.settings.paste;
+  ): Promise<number | null> {
+    const { restoreDelayMs } = d.settings.paste;
+    // D34: after a lock while recording, the text goes to the clipboard and history, never into a window.
+    const method = d.copyOnly ? 'copyOnly' : d.settings.paste.method;
     let delivered: Result<void, PasteError>;
     try {
       delivered = await platform.paste.deliver(text, { method, restoreDelayMs, expectedTarget: target });
@@ -400,12 +441,15 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
       result: delivered.ok ? 'pasted' : 'error',
       error: delivered.ok ? null : delivered.error,
     });
-    if (!isCurrent(d.id, 'delivering')) return ignore('delivered', true);
+    if (!isCurrent(d.id, 'delivering')) {
+      ignore('delivered', true);
+      return null;
+    }
 
     if (delivered.ok) {
       finishDelivery(d, text, language, durationMs, 'pasted');
       message('done', DICTATION_TIMING.doneShowMs);
-      return;
+      return DICTATION_TIMING.doneShowMs;
     }
 
     let copied: Result<void, 'clipboard_busy'>;
@@ -415,13 +459,18 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
       logger.error('internal', err);
       copied = { ok: false, error: 'clipboard_busy' };
     }
-    if (!isCurrent(d.id, 'delivering')) return ignore('copied', true);
-    finishDelivery(d, text, language, durationMs, 'copied');
-    if (copied.ok) message('copied', DICTATION_TIMING.copiedShowMs);
-    else {
-      logger.error('copy_failed');
-      message('copy_failed');
+    if (!isCurrent(d.id, 'delivering')) {
+      ignore('copied', true);
+      return null;
     }
+    finishDelivery(d, text, language, durationMs, 'copied');
+    if (copied.ok) {
+      message('copied', DICTATION_TIMING.copiedShowMs);
+      return DICTATION_TIMING.copiedShowMs;
+    }
+    logger.error('copy_failed');
+    message('copy_failed');
+    return DICTATION_TIMING.errorShowMs;
   }
 
   /** History add; keep as last dictation; back to idle. */
@@ -462,6 +511,8 @@ export function createDictationMachine(deps: DictationDeps): DictationMachine {
     lock,
     dispose() {
       for (const off of unsubscribe) off();
+      cancelPartialNotice?.();
+      cancelPartialNotice = null;
     },
   };
 }
