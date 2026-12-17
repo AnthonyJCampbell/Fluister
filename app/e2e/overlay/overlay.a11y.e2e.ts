@@ -6,13 +6,13 @@ import { axeViolations } from '../gallery/axe';
 import { launchOverlay, type LaunchedOverlay } from './launch';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-// In the machine's order: the fallback message comes before `recording` and stays under it as a notice, and
-// cap_warning replaces it there.
+// In the machine's order: the fallback message comes before `recording` and stays under it as a notice; after a
+// silence stop, silence_stop sits under writing as a notice.
 const VIEWS: OverlayRequest[] = [
   { kind: 'message', code: 'mic_fallback', params: { name: 'USB mic' } },
   { kind: 'recording', elapsedMs: 0, language: 'nl' },
-  { kind: 'message', code: 'cap_warning' },
   { kind: 'writing', percent: 40 },
+  { kind: 'message', code: 'silence_stop' },
   { kind: 'message', code: 'copied' },
   { kind: 'message', code: 'engine_failed' },
 ];
@@ -38,9 +38,9 @@ for (const [theme, media] of [
     for (const view of VIEWS) {
       // A time limit, as the machine gives it: only a notice that is still timed survives the first `recording`.
       await overlay.call('show', view, view.kind === 'message' && view.code === 'mic_fallback' ? 60_000 : null);
-      const notice = view.kind === 'message' && view.code === 'cap_warning';
-      await expect(overlay.page.locator(`[data-kind="${notice ? 'recording' : view.kind}"]`)).toBeVisible();
-      if (notice) await expect(overlay.page.getByText('Stops in 0:30')).toBeVisible();
+      const notice = view.kind === 'message' && view.code === 'silence_stop';
+      await expect(overlay.page.locator(`[data-kind="${notice ? 'writing' : view.kind}"]`)).toBeVisible();
+      if (notice) await expect(overlay.page.getByText('Stopped: nothing heard for 3 minutes.')).toBeVisible();
       if (view.kind === 'recording') await expect(overlay.page.getByText(/disconnected/)).toBeVisible();
       expect(await axeViolations(overlay.page, TAGS), JSON.stringify(view)).toEqual([]);
     }

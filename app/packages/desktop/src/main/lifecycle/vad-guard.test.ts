@@ -175,9 +175,10 @@ function vadUsingTranscriber(vad: Vad): Transcriber {
     async finish() {
       const s = await stream;
       s?.flush();
-      return { ok: true, value: { text: 'hello', language: 'en' } };
+      return { ok: true, value: { text: 'hello', language: 'en', cutShort: null } };
     },
     abort() {},
+    lastSpeechAt: () => null,
   };
 }
 
@@ -209,7 +210,7 @@ describe('createVadWatch: VAD exceptions end the dictation with crashed (→ tra
     t.begin('d2', { language: 'en', quality: 'fast', live: true });
     expect(await t.finish(new AbortController().signal)).toEqual({
       ok: true,
-      value: { text: 'hello', language: 'en' },
+      value: { text: 'hello', language: 'en', cutShort: null },
     });
   });
 
@@ -229,7 +230,7 @@ describe('createVadWatch: VAD exceptions end the dictation with crashed (→ tra
     t.begin('d1', { language: 'en', quality: 'fast', live: false });
     expect(await t.finish(new AbortController().signal)).toEqual({
       ok: true,
-      value: { text: 'Hello from the fake.', language: 'en' },
+      value: { text: 'Hello from the fake.', language: 'en', cutShort: null },
     });
   });
 });

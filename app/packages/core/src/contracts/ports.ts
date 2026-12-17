@@ -34,8 +34,10 @@ export interface Transcriber {
   finish(
     signal: AbortSignal,
     onProgress?: (fraction: number) => void,
-  ): Promise<Result<{ text: string; language: string }, 'no_speech' | EngineError>>;
+  ): Promise<Result<{ text: string; language: string; cutShort: EngineError | null }, 'no_speech' | EngineError>>;
   abort(): void;
+  /** Clock time of the last frame heard as speech; null before any (§4.1). */
+  lastSpeechAt(): number | null;
 }
 export interface Clock {
   now(): number;

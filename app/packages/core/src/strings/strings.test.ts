@@ -16,10 +16,11 @@ const SPEC_TABLE: Record<MessageCode, string> = {
   tap_hint: 'Hold the shortcut while you speak.',
   busy: 'Still writing the last one…',
   cancelled: 'Cancelled.',
-  cap_warning: 'Stops in 0:30',
   long_forecast: 'This will take about {minutes} min.',
   transcribe_timeout: 'That took too long. The recording was deleted – try again or pick a faster model.',
   transcribe_failed: "Couldn't write that down. The recording was deleted.",
+  transcribe_partial: "The last part couldn't be written down.",
+  silence_stop: 'Stopped: nothing heard for 3 minutes.',
   engine_failed: "The speech engine didn't start. The log folder has details.",
   whisper_path_unsupported:
     "Whisper can't run on this PC: the Windows user folder has letters like é or ü. Use a Parakeet model instead.",
@@ -75,7 +76,7 @@ describe('messages (SPEC §5.7)', () => {
   });
 
   it('holds short overlay states to the status limit', () => {
-    for (const code of ['done', 'cancelled', 'busy', 'copied', 'cap_warning', 'tap_hint'] as const) {
+    for (const code of ['done', 'cancelled', 'busy', 'copied', 'silence_stop', 'tap_hint'] as const) {
       expect(messageKinds[code]).toBe('status');
     }
   });

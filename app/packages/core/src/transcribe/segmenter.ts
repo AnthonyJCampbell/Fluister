@@ -91,6 +91,13 @@ export class Segmenter {
     return out;
   }
 
+  /** Where the last speech heard ends (an open region: the current position); null before any speech. */
+  lastSpeechEnd(): number | null {
+    if (this.openStart !== null) return this.position;
+    const last = this.closed[this.closed.length - 1];
+    return last === undefined ? null : last.end;
+  }
+
   /** Samples of (unpadded) speech inside `[from, to)`. */
   speechIn(from: number, to: number): number {
     return overlap(this.regions(), from, to);

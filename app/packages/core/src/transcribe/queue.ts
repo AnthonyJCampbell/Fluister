@@ -47,6 +47,16 @@ export class SerialQueue<T> {
     return this.results.length;
   }
 
+  /** The results of the tasks finished well so far, in order (also after an error: §4.1 "Cut short"). */
+  get finished(): readonly T[] {
+    return [...this.results];
+  }
+
+  /** The error that stopped the queue (`cancelled` after abort), or null. */
+  get error(): EngineError | null {
+    return this.failed;
+  }
+
   /** Queues a task; it starts as soon as every earlier one has finished. Ignored after an error, abort or close. */
   add(task: QueueTask<T>): void {
     if (this.failed !== null || this.closed) return;

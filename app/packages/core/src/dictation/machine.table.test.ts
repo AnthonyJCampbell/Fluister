@@ -56,7 +56,7 @@ describe('§4.1 table: idle', () => {
     expect(h.transcriber.options).toEqual({ language: 'nl', quality: 'fast', live: true });
     expect(h.recorder.calls[0]).toEqual({ method: 'start', dictationId: 'd1', device: { id: 'mic-7', label: null } });
     expect(escRegistered(h)).toBe(true);
-    expect(h.clock.pending()).toBe(3); // first frame, cap warning, cap
+    expect(h.clock.pending()).toBe(1); // the first-frame timer; no length cap (D34)
   });
 });
 
@@ -204,35 +204,124 @@ describe('§4.1 table: recording', () => {
     expect(h.take()).toContainEqual({ type: 'ignored', state: 'recording', event: 'dictateDown', stale: false });
   });
 
-  it('9:30 elapsed: overlay cap_warning, still recording', async () => {
-    const h = setup();
-    await recording(h);
-    h.clock.advance(DICTATION_TIMING.capWarningMs - 1);
-    expect(h.messages()).toEqual([]);
-    h.clock.advance(1);
-    expect(h.m.state()).toBe('recording');
-    expect(h.take()).toContainEqual({ type: 'message', code: 'cap_warning', showMs: null });
-  });
+  // §4.1 "No length limit" (D34): silence stop after 3 minutes without speech, read every 5 s from the first frame.
+  describe('silence stop', () => {
+    const MIN = 60_000;
 
-  it('10:00 elapsed: stop → transcribing; the next dictate up is ignored', async () => {
-    const h = holdSetup();
-    h.transcriber.hold();
-    await recording(h);
-    h.clock.advance(DICTATION_TIMING.maxRecordingMs);
-    expect(h.m.state()).toBe('transcribing');
-    expect(recorderCalls(h)).toEqual(['start', 'stop']);
-    h.transcriber.release();
-    await flush();
-    expect(h.m.state()).toBe('idle');
-    // The user lets go of the key only now: that release belongs to the capped dictation.
-    h.take();
-    h.m.dictateUp();
-    expect(h.take()).toEqual([{ type: 'ignored', state: 'idle', event: 'dictateUp', stale: false }]);
-    // Only the next one.
-    await recording(h);
-    h.clock.advance(1000);
-    h.m.dictateUp();
-    expect(h.m.state()).toBe('transcribing');
+    it('stops at 3:00 without speech, not at 2:59: transcribing, notice silence_stop, the text is delivered', async () => {
+      const h = setup();
+      h.transcriber.hold();
+      await recording(h); // the first frame at 1_000_000
+      h.clock.advance(3 * MIN - 1000);
+      expect(h.m.state()).toBe('recording');
+      expect(h.messages()).toEqual([]);
+      h.take();
+      h.clock.advance(1000);
+      expect(h.m.state()).toBe('transcribing');
+      expect(h.take()).toEqual([
+        { type: 'state', state: 'transcribing', dictationId: 'd1' },
+        { type: 'cue', cue: 'stop' },
+        { type: 'writing', progress: null },
+        { type: 'message', code: 'silence_stop', showMs: DICTATION_TIMING.errorShowMs },
+      ]);
+      expect(recorderCalls(h)).toEqual(['start', 'stop']);
+      h.transcriber.release();
+      await flush();
+      expect(h.platform.control.pasted).toEqual([{ text: 'Hello from the fake.', method: 'clipboard' }]);
+      expect(h.logger.events('recording_stopped')[0]?.fields).toMatchObject({ reason: 'silence' });
+      expect(h.clock.pending()).toBe(0);
+    });
+
+    it('counts from the last speech: speech at 2:59 restarts the count', async () => {
+      const h = setup();
+      await recording(h);
+      const firstFrame = h.clock.now();
+      h.clock.advance(3 * MIN - 1000);
+      h.transcriber.speechAt = h.clock.now(); // heard at 2:59
+      h.clock.advance(1000);
+      expect(h.m.state()).toBe('recording');
+      h.clock.advance(3 * MIN - 1000 - 1); // 5:59 − 1 ms: still not 3 minutes since 2:59
+      expect(h.m.state()).toBe('recording');
+      // The next check (every 5 s from the first frame) after 2:59 + 3:00 stops it.
+      h.clock.advance(5000);
+      expect(h.m.state()).not.toBe('recording');
+      expect(h.clock.now() - firstFrame).toBeLessThanOrEqual(6 * MIN - 1000 + DICTATION_TIMING.silenceCheckMs);
+      expect(h.messages()).toEqual(['silence_stop']);
+    });
+
+    it('60 minutes of steady speech never stops; the dictation ends only when the user stops it', async () => {
+      const h = setup();
+      h.transcriber.hold();
+      await recording(h);
+      for (let t = 0; t < 60 * MIN; t += 1000) {
+        h.transcriber.speechAt = h.clock.now();
+        h.clock.advance(1000);
+      }
+      expect(h.m.state()).toBe('recording');
+      expect(h.messages()).toEqual([]);
+      // One pending silence check, never a pile of them.
+      expect(h.clock.pending()).toBe(1);
+      h.m.dictateDown();
+      expect(h.m.state()).toBe('transcribing');
+      expect(h.logger.events('recording_stopped')).toEqual([]); // logged once stop() resolves
+      h.transcriber.release();
+      await flush();
+      expect(h.logger.events('recording_stopped')[0]?.fields).toMatchObject({ reason: 'user' });
+    });
+
+    it('speech heard before the first frame (never, but the clock says so) does not shorten the count', async () => {
+      const h = setup();
+      await recording(h);
+      h.transcriber.speechAt = h.clock.now() - 10 * MIN;
+      h.clock.advance(3 * MIN - 1000);
+      expect(h.m.state()).toBe('recording');
+    });
+
+    it('hold mode: the next dictate up is ignored, only that one', async () => {
+      const h = holdSetup();
+      h.transcriber.hold();
+      await recording(h);
+      h.clock.advance(3 * MIN);
+      expect(h.m.state()).toBe('transcribing');
+      h.transcriber.release();
+      await flush();
+      expect(h.m.state()).toBe('idle');
+      // The user lets go of the key only now: that release belongs to the stopped dictation.
+      h.take();
+      h.m.dictateUp();
+      expect(h.take()).toEqual([{ type: 'ignored', state: 'idle', event: 'dictateUp', stale: false }]);
+      await recording(h);
+      h.clock.advance(1000);
+      h.m.dictateUp();
+      expect(h.m.state()).toBe('transcribing');
+    });
+
+    it('no silence check before the first frame, and none left after Esc', async () => {
+      const h = setup();
+      h.m.dictateDown();
+      await flush();
+      expect(h.clock.pending()).toBe(1); // the first-frame timer only
+      h.recorder.feed(frame());
+      expect(h.clock.pending()).toBe(1); // the silence check only
+      h.esc();
+      expect(h.clock.pending()).toBe(0);
+    });
+
+    it('a silence check of an older dictation is ignored as stale', async () => {
+      const h = setup();
+      await recording(h);
+      let check: (() => void) | null = null;
+      const real = h.clock.setTimeout.bind(h.clock);
+      h.clock.setTimeout = (fn, ms) => {
+        check = fn;
+        return real(fn, ms);
+      };
+      h.clock.advance(DICTATION_TIMING.silenceCheckMs); // the next check is scheduled, captured
+      h.esc();
+      h.take();
+      check!();
+      expect(h.take()).toEqual([{ type: 'ignored', state: 'idle', event: 'silenceCheck', stale: true }]);
+    });
   });
 
   it('Esc: recorder.cancel, message cancelled, idle', async () => {
@@ -267,15 +356,55 @@ describe('§4.1 table: recording', () => {
     expect(h.messages()).toEqual(['mic_lost']);
   });
 
-  it.each(['suspend', 'lock'] as const)('%s: recorder.cancel, idle', async (event) => {
+  it('suspend: recorder.cancel, idle', async () => {
     const h = setup();
     await recording(h);
-    h.m[event]();
+    h.m.suspend();
     expect(h.m.state()).toBe('idle');
     expect(recorderCalls(h)).toEqual(['start', 'cancel']);
     expect(h.transcriber.calls).toContain('abort');
     expect(h.messages()).toEqual([]);
     expect(escRegistered(h)).toBe(false);
+  });
+
+  it('lock (D34): stop → transcribing, then delivered with copyOnly even though the session is unlocked again', async () => {
+    const h = setup();
+    h.transcriber.hold();
+    await recording(h, 2 * 60_000);
+    h.clock.advance(2 * 60_000);
+    h.platform.control.setLocked(true);
+    h.m.lock();
+    expect(h.m.state()).toBe('transcribing');
+    expect(recorderCalls(h)).toEqual(['start', 'stop']);
+    expect(escRegistered(h)).toBe(true);
+    h.platform.control.setLocked(false); // unlocked before the text is ready
+    h.transcriber.release();
+    await flush();
+    expect(h.m.state()).toBe('idle');
+    expect(h.platform.control.pasted).toEqual([]);
+    expect(h.platform.control.clipboardWrites.map((w) => w.reason)).toEqual(['copy']);
+    expect(h.messages()).toEqual(['copied']);
+    expect(h.history.map((e) => e.outcome)).toEqual(['copied']);
+    expect(h.m.lastDictation()).toBe('Hello from the fake.');
+    expect(h.logger.events('recording_stopped')[0]?.fields).toMatchObject({ reason: 'lock' });
+    expect(h.logger.events('delivery')[0]?.fields).toMatchObject({ method: 'copyOnly', result: 'error' });
+  });
+
+  it('lock (hold mode): the next dictate up is ignored; the next dictation pastes again', async () => {
+    const h = holdSetup();
+    await recording(h, 1000);
+    h.clock.advance(1000);
+    h.m.lock();
+    await flush();
+    expect(h.m.state()).toBe('idle');
+    h.take();
+    h.m.dictateUp();
+    expect(h.take()).toEqual([{ type: 'ignored', state: 'idle', event: 'dictateUp', stale: false }]);
+    await recording(h, 1000);
+    h.clock.advance(1000);
+    h.m.dictateUp();
+    await flush();
+    expect(h.platform.control.pasted).toHaveLength(1);
   });
 
   it('every frame goes to transcriber.push while recording', async () => {
@@ -402,6 +531,46 @@ describe('§4.1 table: transcribing', () => {
     const h = setup();
     await dictate(h);
     expect(h.effects).toContainEqual({ type: 'writing', progress: 1 });
+  });
+
+  it('text ready, cutShort: delivered as usual, then transcribe_partial after the delivery message', async () => {
+    const h = setup();
+    h.transcriber.setResult('First two segments.', 'timeout');
+    await dictate(h);
+    expect(h.m.state()).toBe('idle');
+    expect(h.platform.control.pasted).toEqual([{ text: 'First two segments.', method: 'clipboard' }]);
+    expect(h.history.map((e) => e.text)).toEqual(['First two segments.']);
+    expect(h.messages()).toEqual(['done']);
+    expect(h.logger.errors()).toEqual(['timeout']);
+    h.clock.advance(DICTATION_TIMING.doneShowMs - 1);
+    expect(h.messages()).toEqual(['done']);
+    h.clock.advance(1);
+    expect(h.messages()).toEqual(['done', 'transcribe_partial']);
+    expect(h.effects.at(-1)).toEqual({
+      type: 'message',
+      code: 'transcribe_partial',
+      showMs: DICTATION_TIMING.errorShowMs,
+    });
+  });
+
+  it('cutShort after a copy: transcribe_partial waits for the copied message (6 s)', async () => {
+    const h = setup((s) => (s.paste.method = 'copyOnly'));
+    h.transcriber.setResult('First part.', 'crashed');
+    await dictate(h);
+    h.clock.advance(DICTATION_TIMING.copiedShowMs - 1);
+    expect(h.messages()).toEqual(['copied']);
+    h.clock.advance(1);
+    expect(h.messages()).toEqual(['copied', 'transcribe_partial']);
+  });
+
+  it('cutShort: a dictation started before the notice is due drops it', async () => {
+    const h = setup();
+    h.transcriber.setResult('First part.', 'no_progress');
+    await dictate(h);
+    h.transcriber.setResult('Next.');
+    h.m.dictateDown();
+    h.clock.advance(DICTATION_TIMING.doneShowMs * 10);
+    expect(h.messages()).not.toContain('transcribe_partial');
   });
 
   it('lock does not cancel: delivery finds the session locked and copies instead', async () => {
