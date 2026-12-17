@@ -33,6 +33,45 @@ beforeAll(async () => {
     '/wrong': (_req, res) => {
       res.writeHead(200).end(Buffer.from('y'.repeat(PAYLOAD.length)));
     },
+    '/range': (req, res) => {
+      const m = /^bytes=(\d+)-$/.exec(String(req.headers.range ?? ''));
+      if (m === null) {
+        res.writeHead(200, { 'content-length': PAYLOAD.length }).end(PAYLOAD);
+        return;
+      }
+      const from = Number(m[1]);
+      if (from >= PAYLOAD.length) {
+        res.writeHead(416, { 'content-range': `bytes */${PAYLOAD.length}` }).end();
+        return;
+      }
+      const rest = PAYLOAD.subarray(from);
+      res
+        .writeHead(206, {
+          'content-length': rest.length,
+          'content-range': `bytes ${from}-${PAYLOAD.length - 1}/${PAYLOAD.length}`,
+        })
+        .end(rest);
+    },
+    '/flaky': (req, res) => {
+      // The first plain request dies after 20 000 bytes; a ranged request is served like /range.
+      const m = /^bytes=(\d+)-$/.exec(String(req.headers.range ?? ''));
+      if (m === null) {
+        res.writeHead(200, { 'content-length': PAYLOAD.length });
+        res.write(PAYLOAD.subarray(0, 20_000));
+        setTimeout(() => res.destroy(), 20);
+        return;
+      }
+      const from = Number(m[1]);
+      res
+        .writeHead(206, {
+          'content-length': PAYLOAD.length - from,
+          'content-range': `bytes ${from}-${PAYLOAD.length - 1}/${PAYLOAD.length}`,
+        })
+        .end(PAYLOAD.subarray(from));
+    },
+    '/badrange': (_req, res) => {
+      res.writeHead(206, { 'content-length': 10, 'content-range': 'bytes 0-9/50000' }).end(PAYLOAD.subarray(0, 10));
+    },
     '/http-redirect': (_req, res) => {
       res.writeHead(302, { location: `${server.url}/ok` }).end();
     },
@@ -68,6 +107,40 @@ describe('http adapter', () => {
     await readAll(res.value);
     expect(seen.length).toBeGreaterThan(1);
     for (let i = 1; i < seen.length; i++) expect(seen[i]!).toBeGreaterThan(seen[i - 1]!);
+  });
+  it('from: sends a Range header and reports 206 with only the rest', async () => {
+    const seen: [number, number | null][] = [];
+    const res = await http().get(`${server.url}/range`, {
+      signal: signal(),
+      from: 30_000,
+      onBytes: (n, t) => seen.push([n, t]),
+    });
+    if (!res.ok) throw new Error('expected ok');
+    expect(res.value.status).toBe(206);
+    expect(await readAll(res.value)).toEqual(PAYLOAD.subarray(30_000));
+    expect(seen.at(-1)).toEqual([20_000, 20_000]);
+  });
+  it('from on a server that ignores Range: status 200 with the whole file', async () => {
+    const res = await http().get(`${server.url}/ok`, { signal: signal(), from: 30_000, onBytes: () => undefined });
+    if (!res.ok) throw new Error('expected ok');
+    expect(res.value.status).toBe(200);
+    expect(await readAll(res.value)).toEqual(PAYLOAD);
+  });
+  it('from at the end → 416 → http_status; a 206 that starts elsewhere is refused', async () => {
+    const at = await http().get(`${server.url}/range`, {
+      signal: signal(),
+      from: PAYLOAD.length,
+      onBytes: () => undefined,
+    });
+    expect(at).toEqual({ ok: false, error: 'http_status' });
+    const bad = await http().get(`${server.url}/badrange`, { signal: signal(), from: 100, onBytes: () => undefined });
+    expect(bad).toEqual({ ok: false, error: 'http_status' });
+  });
+  it('without from there is no Range header and the status is 200', async () => {
+    const res = await http().get(`${server.url}/range`, { signal: signal(), onBytes: () => undefined });
+    if (!res.ok) throw new Error('expected ok');
+    expect(res.value.status).toBe(200);
+    expect(await readAll(res.value)).toEqual(PAYLOAD);
   });
   it('drop: the body stream throws', async () => {
     const res = await http().get(`${server.url}/drop`, { signal: signal(), onBytes: () => undefined });
@@ -138,6 +211,39 @@ describe('model store over the real adapter', () => {
     expect((await store.download('good', o())).ok).toBe(true);
     expect(await store.download('bad', o())).toEqual({ ok: false, error: 'hash_mismatch' });
     expect(files.paths()).toEqual(['good/good.bin']);
+  });
+});
+
+describe('resume over the real adapter', () => {
+  it('a connection that drops mid-file is finished with a Range request and passes the whole-file hash', async () => {
+    const { createHash } = await import('node:crypto');
+    const files = new MemoryFileStore();
+    const hasher = {
+      sha256: () => {
+        const h = createHash('sha256');
+        return { update: (c: Uint8Array) => void h.update(c), digest: () => h.digest('hex') };
+      },
+    };
+    const store = createModelStore({
+      catalog: [
+        {
+          id: 'flaky',
+          engine: 'whisper',
+          name: 'flaky',
+          large: false,
+          files: [{ name: 'flaky.bin', url: `${server.url}/flaky`, sha256: SHA, size: PAYLOAD.length }],
+        },
+      ],
+      files,
+      http: http(),
+      hasher,
+    });
+    const o = () => ({ signal: signal(), onProgress: () => undefined });
+    expect(await store.download('flaky', o())).toEqual({ ok: false, error: 'download_failed' });
+    expect(await files.size('flaky/flaky.bin.part')).toBeGreaterThan(0);
+    expect((await store.download('flaky', o())).ok).toBe(true);
+    expect(files.paths()).toEqual(['flaky/flaky.bin']);
+    expect(await files.read('flaky/flaky.bin')).toEqual(new Uint8Array(PAYLOAD));
   });
 });
 
