@@ -27,6 +27,8 @@
     "test:e2e": "node scripts/test-e2e.mjs",
     "test:packaged": "node scripts/test-packaged.mjs",
     "test:local": "node scripts/test-local.mjs",
+    "test:visual": "node scripts/build.mjs && playwright test --config playwright.visual.config.ts",
+    "visual:accept": "node scripts/visual-accept.mjs",
     "build": "node scripts/build.mjs",
     "build:dir": "node scripts/build-dir.mjs",
     "dist": "node scripts/dist.mjs",
