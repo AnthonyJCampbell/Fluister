@@ -1,4 +1,5 @@
 // SLICES S3: every MessageCode has a text within the length limits (SPEC §5.7).
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { MessageCode } from '../contracts/errors';
 import { en } from './en';
@@ -136,5 +137,32 @@ describe('en', () => {
       for (const v of Object.values(x as object)) walk(v);
     };
     walk(en);
+  });
+});
+
+describe('no length cap (S32, D34)', () => {
+  // Built from parts, so this file does not find itself.
+  const gone = ['cap', 'warning'].join('_');
+
+  it('the cap warning is gone from the messages', () => {
+    expect(Object.keys(messages)).not.toContain(gone);
+    expect(Object.keys(messages)).toEqual(expect.arrayContaining(['silence_stop', 'transcribe_partial']));
+  });
+
+  it('and appears nowhere in the app sources, tests and end-to-end tests', () => {
+    const app = new URL('../../../../', import.meta.url);
+    const found: string[] = [];
+    const walk = (dir: URL): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.')) continue;
+        const url = new URL(entry.name + (entry.isDirectory() ? '/' : ''), dir);
+        if (entry.isDirectory()) walk(url);
+        else if (/\.(ts|tsx|mjs|json|css|html)$/.test(entry.name) && readFileSync(url, 'utf8').includes(gone)) {
+          found.push(url.pathname);
+        }
+      }
+    };
+    for (const dir of ['packages/', 'e2e/', 'scripts/', 'test-support/']) walk(new URL(dir, app));
+    expect(found).toEqual([]);
   });
 });
