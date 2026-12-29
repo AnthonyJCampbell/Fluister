@@ -161,3 +161,16 @@ Agents append only for a TBD they own (AGENTS.md §5).
   fetch whole files. The only caller is the model download, so the change stays small: the port, its fake, the
   desktop adapter and their tests. Cost: one more branch in the download code; the integrity rule is unchanged
   (the whole file is hashed). (SPEC §3.3, §4.9; slice S26)
+- D39 (2026-12-29, Anthony: "Execute on all four"; the values below are proposed): cleaner dictation text. (1) A tidy
+  join takes out fillers and repeats and repairs capitals and full stops at cuts. (2) Segments need 6 s of speech
+  instead of 3 s, and silences inside them are shortened to 1 s. (3) A personal word list, which §1 had ruled out.
+  (4) Numbers as digits, and paragraphs after long pauses. Why: Anthony's own dictations read "far from great".
+  People who think aloud pause for seconds in the middle of a sentence; the engine hears each segment on its own and
+  gives it a capital and often a full stop. Measured (`spikes/d39`, 585 words: Anthony's read-aloud fixtures and
+  FLEURS Dutch with pauses of 1.5–4 s inserted, and synthetic speech), with the tidy join on: 3 s as before gives 44
+  word errors, 10 dropped words, 16 wrong full stops; 6 s with silences kept 64, 31, 12; 6 s with 1 s silences 33, 3,
+  7. 10 s was rejected: it dropped 16 of 200 Dutch words. The estimated wait after release stayed about the same (at
+  most 1.5 s on these clips, 1.3 s before). Limits: few clips, inserted pauses instead of real ones, and Dutch still
+  has about 15 % word errors here. Rejected: rewriting by a language model (too slow on this laptop, or against rule
+  4), and Parakeet's own word hints (they worked on one of two mentions in a quick try). Cost: three more switches and a
+  list on the Text page, and a built-in list of common words. (SPEC §1, §4.4.2, §4.5, §4.6a, §4.6b, §4.10, §5.4)
