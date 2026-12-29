@@ -64,3 +64,23 @@ test('tab order: navigation first, then the page top to bottom', async () => {
   expect(labels[0]).toBe(t.general.change);
   expect(labels.length).toBe(4);
 });
+
+test('the word list with words and an open box: zero axe violations in every mode', async () => {
+  const w = t.text.words;
+  await s.page.getByRole('navigation').getByRole('button', { name: t.pages.text, exact: true }).click();
+  for (const word of ['Fluister', 'US']) {
+    await s.page.getByLabel(w.word).fill(word);
+    await s.page.getByLabel(w.word).press('Enter');
+    await expect(s.page.getByRole('listitem').filter({ hasText: word })).toBeVisible();
+  }
+  await s.page.getByRole('button', { name: w.wrongLabel.replace('{write}', 'Fluister') }).click();
+  for (const mode of modes) {
+    await s.page.emulateMedia(mode.media);
+    const found = await axeViolations(s.page, TAGS);
+    expect(found.map((v) => `${mode.name}: ${v.id}: ${v.targets.join(' | ')}`)).toEqual([]);
+  }
+  for (const word of ['Fluister', 'US']) {
+    await s.page.getByRole('button', { name: w.removeLabel.replace('{write}', word) }).click();
+  }
+  await expect(s.page.getByRole('region', { name: w.title }).getByRole('listitem')).toHaveCount(0);
+});

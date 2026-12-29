@@ -653,10 +653,11 @@ anything that can be read in more than one way ("three sixty", "twenty five hund
 
 #### 4.6b Word list (`core/src/text/words`, `text.words`, D39)
 
-Runs last. Each entry says what Fluister writes now (`heard`, may be empty) and what it should be (`write`). Whole words
-only, whatever their capitals, with a space or hyphen between parts; never inside an address, file name or path. The
-word itself is also corrected in other capitals or spacing ("git hub" → GitHub), unless it is shorter than four letters
-or an ordinary word. One pass, longest first: a result is never replaced again. At most 200 entries of 64 characters,
+Runs last. An ordinary list of words: a word on it (`write`) is corrected in other capitals or spacing ("git hub" →
+GitHub), unless it is shorter than three letters or an ordinary word; the page says so. A word that comes out as a
+different word also needs what Fluister wrote instead (`heard`, otherwise empty), one entry per wrong spelling; the
+page asks for it per word. Whole words only, whatever their capitals, with a space or hyphen between parts; never
+inside an address, file name or path. One pass, longest first: a result is never replaced again. At most 200 entries of 64 characters,
 no control characters. The list is stored in `settings.json`, which is not encrypted, and is never logged (§2 rule 1).
 
 ### 4.7 Delivering text (`platform/src/windows/paste`)

@@ -1,1 +1,1 @@
-export { applyWords } from './words';
+export { applyWords, fixesItself } from './words';

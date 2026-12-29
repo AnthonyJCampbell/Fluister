@@ -10,6 +10,15 @@ const END = '(?![\\p{L}\\p{N}@/\\\\_]|[-.][\\p{L}\\p{N}])';
 /** "GitHub" → Git, Hub; "Visual Studio" → Visual, Studio. */
 const parts = (s: string): string[] => s.split(/[\s-]+|(?<=\p{Ll})(?=\p{Lu})/u).filter((p) => p !== '');
 
+/**
+ * Whether a word is also corrected in other capitals and spacing without a `heard`. Not "US" or "Will": every "us" and
+ * "will" would become a name.
+ */
+export function fixesItself(write: string): boolean {
+  const letters = write.replace(/[^\p{L}\p{N}]/gu, '');
+  return letters.length >= 3 && !COMMON_WORDS.has(write.trim().toLowerCase());
+}
+
 /** How an entry can turn up in the text: what was heard, and the word itself in other capitals or spacing. */
 function patterns(entry: WordEntry): string[] {
   const out: string[] = [];
@@ -21,11 +30,7 @@ function patterns(entry: WordEntry): string[] {
         .map(escapeRe)
         .join('[ -]+'),
     );
-  // "US" or "Will" must not turn every "us" and "will" into a name.
-  const letters = entry.write.replace(/[^\p{L}\p{N}]/gu, '');
-  if (letters.length >= 4 && !COMMON_WORDS.has(entry.write.trim().toLowerCase())) {
-    out.push(parts(entry.write).map(escapeRe).join('[ -]?'));
-  }
+  if (fixesItself(entry.write)) out.push(parts(entry.write).map(escapeRe).join('[ -]?'));
   return out;
 }
 

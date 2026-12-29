@@ -1,6 +1,6 @@
 // SPEC §4.6b (D39): the personal word list.
 import { describe, expect, it } from 'vitest';
-import { applyWords } from './index';
+import { applyWords, fixesItself } from './index';
 
 const w = (heard: string, write: string) => ({ heard, write });
 
@@ -11,6 +11,7 @@ describe('applyWords', () => {
     ['a hyphen for a space', 'my flow-ster', [w('flow ster', 'Fluister')], 'my Fluister'],
     ['the word itself, other spacing', 'push it to Git Hub.', [w('', 'GitHub')], 'push it to GitHub.'],
     ['the word itself, other capitals', 'open visual studio', [w('', 'Visual Studio')], 'open Visual Studio'],
+    ['a word of three letters', 'fly klm today', [w('', 'KLM')], 'fly KLM today'],
     ['before an apostrophe', "github's page", [w('', 'GitHub')], "GitHub's page"],
     ['accents', 'bij café olé', [w('cafe ole', 'x'), w('café olé', 'Café Olé')], 'bij Café Olé'],
     ['the longest first', 'the big red dog', [w('red', 'R'), w('big red dog', 'Clifford')], 'the Clifford'],
@@ -25,4 +26,9 @@ describe('applyWords', () => {
     ['an ordinary word', 'the table', [w('', 'Table')]],
     ['no list', 'github', []],
   ])('leaves %s', (_name, text, words) => expect(applyWords(text, words)).toBe(text));
+});
+
+describe('fixesItself', () => {
+  it.each(['GitHub', 'KLM', 'Fluister', 'Visual Studio'])('%s: yes', (s) => expect(fixesItself(s)).toBe(true));
+  it.each(['US', 'IT', 'Table', 'New', 'C++'])('%s: no', (s) => expect(fixesItself(s)).toBe(false));
 });
