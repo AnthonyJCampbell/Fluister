@@ -58,6 +58,10 @@ describe('settings schema (SPEC §4.10)', () => {
       spokenCommands: true,
       trailingSpace: true,
       spokenPunctuation: false,
+      tidy: true,
+      paragraphs: true,
+      numbers: true,
+      words: [],
     });
     expect(defaultSettings.audio).toEqual({ deviceId: null, deviceLabel: null, vad: true });
     expect(defaultSettings.paste).toEqual({ method: 'clipboard', restoreDelayMs: 500, clipboardHistory: true });
@@ -94,6 +98,33 @@ describe('settings schema (SPEC §4.10)', () => {
     ['paste method ctrlV', { paste: { ...defaultSettings.paste, method: 'ctrlV' } }],
   ])('rejects %s', (_name, change) => {
     expect(settingsSchema.safeParse({ ...defaultSettings, ...change }).success).toBe(false);
+  });
+
+  it('reads a file from before D39: the new text settings get their defaults', () => {
+    const { tidy, paragraphs, numbers, words, ...old } = defaultSettings.text;
+    expect([tidy, paragraphs, numbers, words]).toEqual([true, true, true, []]);
+    expect(settingsSchema.parse({ ...defaultSettings, text: old })).toEqual(defaultSettings);
+  });
+
+  it.each([
+    ['a line break', { heard: 'a\nb', write: 'c' }],
+    ['a word over 64 letters', { heard: 'a', write: 'b'.repeat(65) }],
+    ['nothing to write', { heard: 'a', write: ' ' }],
+    ['an unknown key', { heard: 'a', write: 'b', extra: 1 }],
+  ])('rejects a word list entry with %s', (_name, entry) => {
+    expect(
+      settingsSchema.safeParse({ ...defaultSettings, text: { ...defaultSettings.text, words: [entry] } }).success,
+    ).toBe(false);
+  });
+
+  it('a change to one text switch never resets the word list', () => {
+    const words = [{ heard: 'flow ster', write: 'Fluister' }];
+    const withWords = applySettingsPatch(defaultSettings, { text: { words } })!;
+    expect(applySettingsPatch(withWords, { text: { tidy: false } })?.text).toEqual({
+      ...defaultSettings.text,
+      tidy: false,
+      words,
+    });
   });
 
   it('accepts the edges of every range', () => {

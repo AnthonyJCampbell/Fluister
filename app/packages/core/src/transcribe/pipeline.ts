@@ -10,6 +10,7 @@ import type { Clock, Logger, Transcriber, Vad, VadStream } from '../contracts/po
 import type { Language, Result } from '../contracts/types';
 import { PIPELINE } from '../settings/defaults';
 import { msToSamples, peakDbfs, SampleBuffer, samplesToMs, quietestCut } from './audio';
+import { pauseBefore, shortenPauses } from './pauses';
 import { SerialQueue, type QueueEvents, type QueueTask } from './queue';
 import { Segmenter } from './segmenter';
 import { VadGain } from './vad-gain';
@@ -23,6 +24,11 @@ export interface FilterInput {
   speechMs: number | null;
   /** Length of the recording. */
   audioMs: number;
+  /**
+   * One per segment (D39): the silence before it (ms) when it starts at one of our cuts, 0 for a cut inside speech and
+   * for the first; null when the engine itself split here. Absent: unknown.
+   */
+  pausesMs?: (number | null)[];
 }
 export interface FilterOutput {
   /** Joined, trimmed text; empty → `no_speech`. */
@@ -83,6 +89,8 @@ interface Job {
   length: number;
   /** The segment's own copy of its audio; null once released (transcript final, or never to be sent). */
   samples: Int16Array | null;
+  /** Silence before the segment (ms). */
+  pauseMs: number;
 }
 
 const QUIET_STEP_MS = 10;
@@ -318,7 +326,8 @@ class Pipeline implements PipelineTranscriber {
 
     // Join, filter, formatter (step 5).
     const segments = results.flatMap((r) => r.transcript.segments);
-    const filtered = (this.deps.filter ?? defaultFilter)({ segments, speechMs, audioMs });
+    const pausesMs = this.pauses(s, results);
+    const filtered = (this.deps.filter ?? defaultFilter)({ segments, speechMs, audioMs, pausesMs });
     const text = filtered.text.trim() === '' ? '' : (this.deps.format ?? identity)(filtered.text);
     const detected = this.detected(s.options.language, results);
     const engineMs = results.reduce((n, r) => n + r.engineMs, 0);
@@ -336,6 +345,18 @@ class Pipeline implements PipelineTranscriber {
     // Cut short with nothing left after the filter: the failure is what the user needs to hear about.
     if (text.trim() === '') return { ok: false, error: cutShort ?? 'no_speech' };
     return { ok: true, value: { text, language: detected.language, cutShort } };
+  }
+
+  /** The silence before each engine segment (see FilterInput). A job without text passes its pause on. */
+  private pauses(s: Session, results: readonly SegmentResult[]): (number | null)[] {
+    const out: (number | null)[] = [];
+    let carried = 0;
+    results.forEach((r, i) => {
+      carried += s.jobs[i]?.pauseMs ?? 0;
+      r.transcript.segments.forEach((_seg, k) => out.push(k === 0 ? Math.round(carried) : null));
+      if (r.transcript.segments.length > 0) carried = 0;
+    });
+    return out;
   }
 
   /** Runs pushed audio through the VAD and queues any live cuts. */
@@ -398,18 +419,25 @@ class Pipeline implements PipelineTranscriber {
   /** Queues `[from, to)` as a segment unless it holds no speech (silence makes engines invent text). */
   private enqueue(s: Session, from: number, to: number, useVad = true, tail = false): void {
     if (to <= from || (useVad && s.segmenter.speechIn(from, to) === 0)) return;
-    if (useVad && tail) {
+    if (!useVad) {
+      this.addJob(s, s.buffer.slice(from, to), 0);
+      return;
+    }
+    const all = s.segmenter.regions();
+    const pauseMs = samplesToMs(pauseBefore(from, to, all));
+    if (tail) {
       // The recording's last segment: a pause that runs on until release does not ride along (#113). Only its end
       // moves, to 500 ms after the last speech; where any segment starts is never changed.
-      const regions = s.segmenter.regions().filter((r) => r.end > from && r.start < to);
+      const regions = all.filter((r) => r.end > from && r.start < to);
       to = Math.min(to, regions[regions.length - 1]!.end + msToSamples(this.p.livePauseMs));
     }
-    this.addJob(s, s.buffer.slice(from, to));
+    // D39: long silences inside the segment are shortened; every sample of speech goes to the engine unchanged.
+    this.addJob(s, shortenPauses(s.buffer.view(from, to), from, to, all, msToSamples(this.p.maxSilenceMs)), pauseMs);
   }
 
-  private addJob(s: Session, samples: Int16Array): void {
+  private addJob(s: Session, samples: Int16Array, pauseMs: number): void {
     const index = s.jobs.length;
-    const job: Job = { index, length: samples.length, samples };
+    const job: Job = { index, length: samples.length, samples, pauseMs };
     s.jobs.push(job);
     s.jobProgress[index] = 0;
     if (s.queue.error !== null) {

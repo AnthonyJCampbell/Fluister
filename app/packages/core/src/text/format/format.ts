@@ -1,7 +1,11 @@
 // SPEC §4.6: pure text formatter. `format(text, settings.text)`; it never knows whether a paste follows.
 import type { Settings } from '../../contracts/settings';
 
-export type FormatSettings = Settings['text'];
+/** The switches the formatter reads. */
+export type FormatSettings = Pick<
+  Settings['text'],
+  'format' | 'spokenCommands' | 'trailingSpace' | 'spokenPunctuation'
+>;
 
 const OPEN = '';
 const CLOSE = '';

@@ -22,7 +22,16 @@ export const defaultSettings: Settings = {
     // trailing silence in that recording; a prompt release gives about 2.0-2.4 s (open point, REPORT §0a).
     liveSegments: true,
   },
-  text: { format: true, spokenCommands: true, trailingSpace: true, spokenPunctuation: false },
+  text: {
+    format: true,
+    spokenCommands: true,
+    trailingSpace: true,
+    spokenPunctuation: false,
+    tidy: true,
+    paragraphs: true,
+    numbers: true,
+    words: [],
+  },
   paste: { method: 'clipboard', restoreDelayMs: 500, clipboardHistory: true },
   history: { limit: 100 },
   overlay: { position: 'bottomCenter' },
@@ -58,17 +67,17 @@ export const DICTATION_TIMING = {
 export const PIPELINE = {
   /** Speech regions are padded by this much on each side. */
   vadPaddingMs: 200,
-  /** Live segmentation: cut when a pause of at least this length… TBD(S1a) */
+  /** Live segmentation: cut when a pause of at least this length… */
   livePauseMs: 500,
-  /** …follows at least this much speech. TBD(S1a) */
-  liveMinSpeechMs: 3000,
+  /** …follows at least this much speech. D39: 3 s cut people who think aloud in the middle of a sentence. */
+  liveMinSpeechMs: 6000,
   /** A segment never exceeds this. */
   maxSegmentMs: 28_000,
   /** With no pause by the cap, cut at the quietest window of this length… */
   quietWindowMs: 100,
   /** …within the last this-many ms of the segment. */
   quietSearchMs: 3000,
-  /** With live segmentation off, silences longer than this are shortened to it. */
+  /** Silences inside a segment longer than this are shortened to it before the engine hears them (D39). */
   maxSilenceMs: 1000,
   /** Pre-check: peak below this for the whole recording → `no_speech`. */
   silencePeakDbfs: -50,

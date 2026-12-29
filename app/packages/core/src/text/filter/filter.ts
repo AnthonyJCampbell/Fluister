@@ -87,27 +87,44 @@ function sameGroup(norm: string[], a: number, b: number, n: number): boolean {
   return true;
 }
 
+/** A segment that rules 1–3 kept, with its place in the transcript. */
+export interface KeptSegment {
+  text: string;
+  index: number;
+}
+/** Rule 6: how the kept segments become one text. */
+export type JoinKept = (kept: readonly KeptSegment[]) => string;
+
+const joinWithSpaces: JoinKept = (kept) =>
+  kept
+    .map((k) => k.text)
+    .join(' ')
+    .replace(/\s+/g, ' ');
+
 /**
  * Filters an engine transcript. Returns the cleaned text; '' means no speech (`no_speech`).
  * `audioMs` is the recording length, used by rule 4 only when `transcript.speechMs` is unknown.
  */
-export function filterTranscript(transcript: Transcript, audioMs?: number): string {
-  const kept: string[] = [];
-  for (const seg of transcript.segments) {
-    if (isNoSpeech(seg)) continue;
+export function filterTranscript(transcript: Transcript, audioMs?: number, join: JoinKept = joinWithSpaces): string {
+  const kept: KeptSegment[] = [];
+  transcript.segments.forEach((seg, index) => {
+    if (isNoSpeech(seg)) return;
     const text = stripMarkup(seg.text);
-    if (text === '') continue;
-    if (isCreditLine(text)) continue;
-    kept.push(text);
-  }
+    if (text === '' || isCreditLine(text)) return;
+    kept.push({ text, index });
+  });
 
-  let joined = kept.join(' ').replace(/\s+/g, ' ').trim();
+  const joined = join(kept).trim();
 
   const speechMs = transcript.speechMs ?? audioMs;
   if (speechMs !== undefined && speechMs !== null && speechMs < STOCK_PHRASE_MAX_SPEECH_MS) {
     if (STOCK_PHRASES.has(phraseKey(joined))) return '';
   }
 
-  joined = collapseRepeats(joined);
-  return joined.trim();
+  // Per paragraph: the collapse works on words and would take the break away.
+  return joined
+    .split('\n\n')
+    .map(collapseRepeats)
+    .filter((p) => p !== '')
+    .join('\n\n');
 }

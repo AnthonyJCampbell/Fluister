@@ -1,0 +1,1 @@
+export { applyWords } from './words';

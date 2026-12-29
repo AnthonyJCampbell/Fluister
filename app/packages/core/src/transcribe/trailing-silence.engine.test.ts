@@ -44,6 +44,7 @@ describe('speech followed by room tone until release (real Silero, through the p
       logger: new FakeLogger(),
       model: () => ({ id: 'test-model', rtf: 0.1 }),
       autoFallback: () => 'en',
+      params: { liveMinSpeechMs: 3000 }, // the clip has 4 s of speech; the default is 6 s since D39
     });
     t.begin('d1', { language: 'en', quality: 'fast', live: true });
     await tick();
@@ -61,11 +62,11 @@ describe('speech followed by room tone until release (real Silero, through the p
     // last click.
     expect(before).toBe(1);
     const sent = engine.calls.map((c) => c.samples.length / 16);
-    // Boundaries are as without the trim: the first segment is 6304 ms (4 s of jfk and the first click), the tail runs
-    // from there to 500 ms after the last click (measured 7724 ms). Bounds: the speech is not cut short, and the last
-    // 2 s of the 16 s recording (room tone after the last click) is not sent.
+    // The first segment is 4 s of jfk and the first click; the tail is the last click with 500 ms of room tone on each
+    // side (measured 1562 ms; before D39 it also held the 6 s of room tone in front of the click). Bounds: the speech
+    // and the click are not cut short, and hardly any of the 12 s of room tone is sent.
     expect(sent[0]!).toBeGreaterThanOrEqual(3800);
-    expect(sent[sent.length - 1]!).toBeGreaterThanOrEqual(7000);
-    expect(sent.reduce((n, x) => n + x, 0)).toBeLessThanOrEqual(14_100);
+    expect(sent[sent.length - 1]!).toBeGreaterThanOrEqual(1500);
+    expect(sent.reduce((n, x) => n + x, 0)).toBeLessThanOrEqual(8500);
   });
 });
