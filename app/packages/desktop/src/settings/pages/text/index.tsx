@@ -1,10 +1,12 @@
-// Text page (SPEC §5.4): formatting, spoken commands, spoken punctuation, trailing space, clipboard history.
+// Text page (SPEC §5.4): formatting, spoken commands, spoken punctuation, tidying, paragraphs, numbers (D39), trailing
+// space, clipboard history, the word list.
 // Paste method and delay (S23) are below the switches.
 import { Select, Slider, Switch } from '@fluentui/react-components';
 import { settings as t } from '@fluister/core/strings/settings';
 import { PageHeader, SettingRow, StatusBanner } from '../../../ui';
 import { DELAY_MAX, DELAY_MIN, DELAY_STEP, PASTE_METHODS, showsDelay, type SettableMethod } from './paste-options';
 import type { PageProps } from '../types';
+import { WordList } from './word-list';
 
 export function TextPage({ state, headingRef }: PageProps) {
   const p = t.text.paste;
@@ -30,6 +32,24 @@ export function TextPage({ state, headingRef }: PageProps) {
       patch: (v: boolean) => ({ text: { spokenPunctuation: v } }),
     },
     {
+      label: t.text.tidy,
+      help: t.text.tidyHelp,
+      on: settings.text.tidy,
+      patch: (v: boolean) => ({ text: { tidy: v } }),
+    },
+    {
+      label: t.text.paragraphs,
+      help: t.text.paragraphsHelp,
+      on: settings.text.paragraphs,
+      patch: (v: boolean) => ({ text: { paragraphs: v } }),
+    },
+    {
+      label: t.text.numbers,
+      help: t.text.numbersHelp,
+      on: settings.text.numbers,
+      patch: (v: boolean) => ({ text: { numbers: v } }),
+    },
+    {
       label: t.text.trailingSpace,
       help: undefined,
       on: settings.text.trailingSpace,
@@ -53,6 +73,7 @@ export function TextPage({ state, headingRef }: PageProps) {
           )}
         </SettingRow>
       ))}
+      <WordList words={settings.text.words} save={(words) => void update({ text: { words } })} />
       <SettingRow label={p.method} description={p.methodHelp}>
         {({ labelId }) => (
           <Select

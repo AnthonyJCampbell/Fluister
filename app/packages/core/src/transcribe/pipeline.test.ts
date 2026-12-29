@@ -108,6 +108,15 @@ describe('Transcriber: continuing silence after speech', () => {
   });
 });
 
+describe('Transcriber: pauses (D39)', () => {
+  it('tells the filter how long the silence before each segment was', async () => {
+    const seen: unknown[] = [];
+    const pieces: Piece[] = [...words(amps(10, 2)), [1500, 0], ...words(amps(10, 3)), [700, 0], ...words(amps(2, 5))];
+    await dictate(pieces, { deps: { filter: (i) => (seen.push(i.pausesMs), defaultFilter(i)) } });
+    expect(seen).toEqual([[0, 1500, 700]]);
+  });
+});
+
 describe('Transcriber: silence at the edges of a segment is not sent', () => {
   it('a click in the room tone: the tail ends 500 ms after the click, the room tone after it is not sent', async () => {
     const parts = [audio(words(amps(10, 2))), roomTone(6000, 20), audio([[300, 3000]]), roomTone(3000, 20)];

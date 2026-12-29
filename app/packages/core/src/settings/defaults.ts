@@ -22,7 +22,16 @@ export const defaultSettings: Settings = {
     // trailing silence in that recording; a prompt release gives about 2.0-2.4 s (open point, REPORT §0a).
     liveSegments: true,
   },
-  text: { format: true, spokenCommands: true, trailingSpace: true, spokenPunctuation: false },
+  text: {
+    format: true,
+    spokenCommands: true,
+    trailingSpace: true,
+    spokenPunctuation: false,
+    tidy: true,
+    paragraphs: true,
+    numbers: true,
+    words: [],
+  },
   paste: { method: 'clipboard', restoreDelayMs: 500, clipboardHistory: true },
   history: { limit: 100 },
   overlay: { position: 'bottomCenter' },

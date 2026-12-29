@@ -163,6 +163,9 @@ test('Text: every switch is stored', async () => {
     [t.text.format, (x) => x.text.format],
     [t.text.spokenCommands, (x) => x.text.spokenCommands],
     [t.text.spokenPunctuation, (x) => x.text.spokenPunctuation],
+    [t.text.tidy, (x) => x.text.tidy],
+    [t.text.paragraphs, (x) => x.text.paragraphs],
+    [t.text.numbers, (x) => x.text.numbers],
     [t.text.trailingSpace, (x) => x.text.trailingSpace],
     [t.text.clipboardHistory, (x) => x.paste.clipboardHistory],
   ];
@@ -171,6 +174,45 @@ test('Text: every switch is stored', async () => {
     await s.page.getByRole('switch', { name }).click();
     await expect.poll(async () => read(await stored())).toBe(!before);
   }
+});
+
+test('Text: a word is added with Enter, given a wrong spelling, and removed', async () => {
+  await go(t.pages.text);
+  const w = t.text.words;
+  const words = async () => (await stored()).text.words;
+  const box = s.page.getByLabel(w.word);
+  await expect(s.page.getByRole('button', { name: w.add, exact: true })).toBeDisabled();
+  await box.fill('Fluister');
+  await box.press('Enter');
+  await expect.poll(words).toEqual([{ heard: '', write: 'Fluister' }]);
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue('');
+
+  await s.page.getByRole('button', { name: w.wrongLabel.replace('{write}', 'Fluister') }).click();
+  const heard = s.page.getByLabel(w.heard.replace('{write}', 'Fluister'));
+  await expect(heard).toBeFocused();
+  const save = s.page.getByRole('button', { name: w.save, exact: true });
+  await expect(save).toBeDisabled();
+  await heard.fill('flow ster');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(words).toEqual([{ heard: 'flow ster', write: 'Fluister' }]);
+  await expect(s.page.getByRole('region', { name: w.title }).getByRole('listitem')).toContainText(
+    w.alsoFixes.replace('{heard}', 'flow ster'),
+  );
+  await expect(heard).toHaveCount(0);
+
+  await s.page.getByRole('button', { name: w.removeLabel.replace('{write}', 'Fluister') }).click();
+  await expect.poll(words).toEqual([]);
+  await expect(box).toBeFocused();
+});
+
+test('Text: a word that is too ordinary to fix by itself says so', async () => {
+  await go(t.pages.text);
+  await s.page.getByLabel(t.text.words.word).fill('US');
+  await s.page.getByLabel(t.text.words.word).press('Enter');
+  const list = s.page.getByRole('region', { name: t.text.words.title });
+  await expect(list.getByRole('listitem')).toContainText(t.text.words.needsHeard);
 });
 
 test('About shows version and build and opens the log folder', async () => {

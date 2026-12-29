@@ -28,7 +28,7 @@ Speech recognition runs on the user's own machine. English and Dutch are first-c
 - **Demo machine:** Windows 11 Pro x64, Intel i7-10510U (4 cores / 8 threads, no dedicated GPU), 16 GB RAM.
   All performance targets (§7) refer to this machine, plugged in, power mode "Best performance".
 - **Not in scope:** accounts, sync, mobile, teams, speaker separation, cloud transcription, AI clean-up,
-  custom dictionary, snippets, per-app tone, voice editing, auto-update, translations of the UI.
+  snippets, per-app tone, voice editing, auto-update, translations of the UI.
 
 **Glossary (use these words in UI text and code names).**
 *Dictation*: one recording turned into text. *Shortcut*: the key combination (UI never says "hotkey").
@@ -518,7 +518,8 @@ works offline.
    28 s rule, at the quietest 100 ms of each segment's last 3 s, measured on the raw audio level.
 4. **Pre-checks:** peak below −50 dBFS for the whole recording, or less than 250 ms of speech → `no_speech`,
    engine not run.
-5. **Join:** segment transcripts in order, one space apart, then the filter (§4.5) and the formatter (§4.6).
+5. **Join:** the filter (§4.5) joins the segment transcripts in order; it is told how long the silence before each
+   segment was. Then numbers (§4.6a), the formatter (§4.6) and the word list (§4.6b).
 6. **Auto language:** if the engine detects a language other than en or nl, that segment is run again, forced to
    whichever of en/nl scored higher if the engine reports probabilities (whisper-server does: `verbose_json`
    `language_probabilities`, keyed by code such as `nl`, while its `language` field is a full name such as
@@ -605,7 +606,29 @@ Applied to the engine's segments, in this order. Every rule has its own test tab
    `thank you for watching`, `you`, `bedankt`, `bedankt voor het kijken`, `dank je wel`, `dank u wel`,
    and speech (or audio, if speech is unknown) was under 1.5 s → empty.
 5. Collapse a group of 1–6 words repeated more than 3 times in a row to one occurrence.
-6. Join segments with single spaces and trim. Empty → `no_speech`.
+6. Join the segments and trim. Empty → `no_speech`. The join runs before rules 4 and 5.
+
+**The join** (`core/src/text/tidy`, D39). With `text.tidy` off it is a single space between segments. On, it repairs
+what the cuts and the speaker leave behind. It only leaves words out; it never adds, changes or reorders one
+(property test). When it cannot tell, it changes nothing: a stray capital is a smaller fault than a changed word.
+- **Fillers** go: um, uh, uhm, erm, ehm, eh, euh, with the punctuation that belonged to them. Kept: "uh-huh", "eh?",
+  "UM", "er" (a Dutch word), "oh", "mm".
+- **Repeats** of a function word go ("and and", "I I've"), and a cut-off start of one or two consonants before the word
+  it starts ("w weighed"). Words people double on purpose stay ("that that", "very very", "had had").
+- **A capital right after a cut** becomes lower case when the text before it did not end a sentence and there is
+  evidence that the word is ordinary: the dictation also has it in lower case, it is in the built-in list of common
+  English and Dutch words, or it has an ending names rarely have. Kept: "I", acronyms, inner capitals, single letters,
+  two capitals in a row, and any word the dictation has with a capital in the middle of a sentence.
+- **A full stop goes** after a word that never ends a sentence (the, and, because, de, en), and at a cut also after a
+  modal verb before a base verb ("I can. Find") after is/are/was/were behind a noun, and after a
+  conjunction with only its subject ("because I", "dus ik"). Not after "to", "of" or "for":
+  sentences end on those. Three dots at a cut go too. And a full stop at a cut goes when the next segment starts with a
+  small letter: there the engine itself heard that the sentence was not finished.
+- **A full stop is added** in one case: inside a segment, a filler with a capital between two words, followed by an
+  ordinary word with a capital ("eight PM Uh This is" → "eight PM. This is").
+- **Paragraphs** (`text.paragraphs`): a blank line at a cut with at least 2.5 s of silence, after a finished sentence, when
+  the paragraph so far has at least 50 words. Never when `paste.method` is `type`: a line break is sent as Enter there.
+- Where the engine itself split (whisper.cpp), nothing is repaired: it heard both sides.
 
 ### 4.6 Text formatting (`core/src/text/format`, on by default)
 
@@ -622,6 +645,22 @@ Applied to the engine's segments, in this order. Every rule has its own test tab
 - **Trailing space** (on): add one space at the end unless the text ends with a line break.
 - Properties (fast-check): formatting is idempotent; URLs, emails and versions in the input appear unchanged.
 - The formatter never sees whether a paste will happen; it is a pure function `format(text, settings.text)`.
+
+#### 4.6a Numbers (`core/src/text/numbers`, `text.numbers`, D39)
+
+Runs before the formatter. Spoken numbers from 13 up become digits, in English and Dutch: 40, 5210, 26th, 26e. Years
+("twenty twenty seven" → 2027), times after a preposition ("at sixteen thirty six" → 16:36; 19 and 20 only after "at",
+because "by twenty twenty seven" is a year), times with AM or PM ("eight twenty three PM" → 8:23 PM) and percentages of any size (5%). One to twelve stay words, and so does
+anything that can be read in more than one way ("three sixty", "twenty five hundred", "de jaren tachtig").
+
+#### 4.6b Word list (`core/src/text/words`, `text.words`, D39)
+
+Runs last. An ordinary list of words: a word on it (`write`) is corrected in other capitals or spacing ("git hub" →
+GitHub), unless it is shorter than three letters or an ordinary word; the page says so. A word that comes out as a
+different word also needs what Fluister wrote instead (`heard`, otherwise empty), one entry per wrong spelling; the
+page asks for it per word. Whole words only, whatever their capitals, with a space or hyphen between parts; never
+inside an address, file name or path. One pass, longest first: a result is never replaced again. At most 200 entries of 64 characters,
+no control characters. The list is stored in `settings.json`, which is not encrypted, and is never logged (§2 rule 1).
 
 ### 4.7 Delivering text (`platform/src/windows/paste`)
 
@@ -702,6 +741,8 @@ shown once. A file from a newer version is never overwritten: the app runs on de
 | `speech.liveSegments` | true (S1a) | transcribe while speaking (§4.4.2); off still segments, at release |
 | `text.format`, `text.spokenCommands`, `text.trailingSpace` | true | |
 | `text.spokenPunctuation` | false | |
+| `text.tidy`, `text.paragraphs`, `text.numbers` | true | §4.5, §4.6a (D39) |
+| `text.words` | [] | up to 200 entries `{ heard, write }` (§4.6b, D39) |
 | `paste.method` | `clipboard` | clipboard, shiftInsert, type, copyOnly |
 | `paste.restoreDelayMs` | 500 | 100–2000 |
 | `paste.clipboardHistory` | true | keep dictations in the local Windows clipboard history (Win+V); never the cloud |
@@ -800,7 +841,7 @@ moves to it on navigation.
 | General | shortcut (keycaps + Change), mode, tap threshold (hold only), launch at sign-in, sounds, overlay position | capturing, `hotkey_in_use` inline, `hotkey_invalid` inline |
 | Speech | language, auto fallback, quality (whisper only), transcribe while speaking, current model (link to Models) | |
 | Microphone | device list, live level meter, silence filtering (VAD) | no microphone, permission denied (button to privacy settings) |
-| Text | formatting, spoken commands, spoken punctuation, trailing space, keep in clipboard history; paste method and delay from S23 | |
+| Text | formatting, spoken commands, spoken punctuation, tidying, paragraphs, numbers, word list (D39), trailing space, keep in clipboard history; paste method and delay from S23 | |
 | Models (S20) | catalogue with size, labels, Download / Cancel / Delete / Use | not downloaded, downloading (% + MB + Cancel), verifying, ready, active, failed + Retry, disk full |
 | History (S22) | search, list, copy, delete, Clear all | empty ("No dictations yet. Press {shortcut} and speak."), no results, turned off, unavailable |
 | About | version + commit, licences, open log folder | |

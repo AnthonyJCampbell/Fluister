@@ -54,11 +54,28 @@ const speech = z.strictObject({
   quality: z.enum(['fast', 'accurate']),
   liveSegments: z.boolean(),
 });
-const text = z.strictObject({
+/** One line of text, so a word list entry can never put a line break into a paste. */
+const wordText = z
+  .string()
+  .max(64)
+  .regex(/^\P{Cc}*$/u);
+const textFields = {
   format: z.boolean(),
   spokenCommands: z.boolean(),
   trailingSpace: z.boolean(),
   spokenPunctuation: z.boolean(),
+  tidy: z.boolean(),
+  paragraphs: z.boolean(),
+  numbers: z.boolean(),
+  words: z.array(z.strictObject({ heard: wordText, write: wordText.refine((s) => s.trim() !== '') })).max(200),
+};
+// The last four came after settings version 1 (D39), like `paste.clipboardHistory` below.
+const text = z.strictObject({
+  ...textFields,
+  tidy: textFields.tidy.default(defaultSettings.text.tidy),
+  paragraphs: textFields.paragraphs.default(defaultSettings.text.paragraphs),
+  numbers: textFields.numbers.default(defaultSettings.text.numbers),
+  words: textFields.words.default(() => []),
 });
 const pasteFields = {
   method: z.enum(['clipboard', 'shiftInsert', 'type', 'copyOnly']),
@@ -93,7 +110,7 @@ export const settingsPatchSchema: z.ZodType<SettingsPatch> = z.strictObject({
   shortcut: shortcut.partial().optional(),
   audio: audio.partial().optional(),
   speech: speech.partial().optional(),
-  text: text.partial().optional(),
+  text: z.strictObject(textFields).partial().optional(),
   paste: z.strictObject(pasteFields).partial().optional(),
   history: history.partial().optional(),
   overlay: overlay.partial().optional(),

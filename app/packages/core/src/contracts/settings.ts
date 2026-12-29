@@ -2,6 +2,13 @@
 // settings/schema.ts. This type is frozen after S3.
 import type { KeyCombo, Language, PasteMethod } from './types';
 
+/** One line of the personal word list: when Fluister hears `heard`, it writes `write`. */
+export interface WordEntry {
+  /** May be empty: then only the capitals and spacing of `write` are fixed. */
+  heard: string;
+  write: string;
+}
+
 export interface Settings {
   shortcut: {
     combo: KeyCombo;
@@ -34,6 +41,14 @@ export interface Settings {
     spokenCommands: boolean;
     trailingSpace: boolean;
     spokenPunctuation: boolean;
+    /** Leave out fillers and repeated words, and repair the text around cuts (D39). */
+    tidy: boolean;
+    /** A new paragraph after a long pause (D39). */
+    paragraphs: boolean;
+    /** Spoken numbers as digits (D39). */
+    numbers: boolean;
+    /** The personal word list (D39). */
+    words: WordEntry[];
   };
   paste: {
     method: PasteMethod;
