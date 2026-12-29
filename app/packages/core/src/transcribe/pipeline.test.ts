@@ -34,7 +34,6 @@ function setup(o: Opts = {}) {
     model: () => ({ id: 'test-model', rtf: o.rtf === undefined ? 0.1 : o.rtf }),
     autoFallback: () => 'nl',
     onLongForecast: (m) => forecasts.push(m),
-    params: { liveMinSpeechMs: 3000 }, // the recordings here are written for 3 s; the default is 6 s since D39
     ...o.deps,
   });
   const begin = () => t.begin('d1', { language: o.language ?? 'en', quality: 'fast', live: o.live ?? true });
@@ -110,18 +109,6 @@ describe('Transcriber: continuing silence after speech', () => {
 });
 
 describe('Transcriber: pauses (D39)', () => {
-  it('by default a pause cuts only after 6 s of speech; a long silence inside a segment is shortened to 1 s', async () => {
-    const pieces: Piece[] = [...words(amps(10, 2)), [4000, 0], ...words(amps(10, 3)), [900, 0], ...words(amps(2, 5))];
-    const r = await dictate(pieces, { deps: { params: {} } });
-    const ms = r.engine.calls.map((c) => c.samples.length / SPM);
-    // 3.9 s of speech, 1 s of the 4 s pause, 3.9 s of speech and 200 ms up to the cut; then the tail.
-    expect(ms).toEqual([3900 + 1000 + 3900 + 200, 500 + 700]);
-    expect(r.result).toMatchObject({
-      ok: true,
-      value: { text: [...amps(10, 2), ...amps(10, 3), ...amps(2, 5)].map(word).join(' ') },
-    });
-  });
-
   it('tells the filter how long the silence before each segment was', async () => {
     const seen: unknown[] = [];
     const pieces: Piece[] = [...words(amps(10, 2)), [1500, 0], ...words(amps(10, 3)), [700, 0], ...words(amps(2, 5))];
@@ -147,10 +134,10 @@ describe('Transcriber: silence at the edges of a segment is not sent', () => {
     const result = await s.finish();
     expect(result.ok).toBe(true);
     expect(s.engine.calls.length).toBe(2);
-    // The tail starts at the last cut (4100 ms). Of the room tone before the click only the last 500 ms is sent (D39), and
-    // it ends 500 ms after the click (9900–10 200 ms): not shorter (no speech lost), not longer.
+    // The tail starts at the last cut (4100 ms: 3900 ms of speech + 200 ms), as without the trim, and ends 500 ms after
+    // the click (10 200 ms): not shorter (no speech lost), not longer (the 2.5 s of room tone after it is not sent).
     const ms = (a: number, b: number) => input.slice(a * SPM, b * SPM);
-    expect(s.engine.calls.map((c) => c.samples)).toEqual([ms(0, 4100), ms(9400, 10_700)]);
+    expect(s.engine.calls.map((c) => c.samples)).toEqual([ms(0, 4100), ms(4100, 10_700)]);
   });
 });
 
@@ -707,10 +694,10 @@ describe('Transcriber: the VAD hears a gained copy (D30)', () => {
     expect(r.result.ok).toBe(true);
     expect(r.engine.calls.length).toBe(2);
     // Speech 0..4700 ms, a pause, speech 5600..8700 ms, 200 ms of silence. The pause cut sits 200 ms after the first
-    // speech end (4900). Of the 700 ms of silence between that and the next speech the last 500 ms is sent (D39);
-    // the tail would only lose silence beyond 500 ms after the last speech (there is only 200 ms).
+    // speech end (4900), so the segments are [0, 4900) and [4900, end). No boundary moves; the tail would only lose
+    // silence beyond 500 ms after the last speech (there is only 200 ms).
     const ms = (a: number, b: number) => input.slice(a * SPM, b * SPM);
-    expect(r.engine.calls.map((c) => c.samples)).toEqual([ms(0, 4900), ms(5100, 8900)]);
+    expect(r.engine.calls.map((c) => c.samples)).toEqual([ms(0, 4900), ms(4900, 8900)]);
   });
 
   it('logs speechMs, rmsDbfs and vadGainDb', async () => {

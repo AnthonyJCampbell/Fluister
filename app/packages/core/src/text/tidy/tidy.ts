@@ -6,6 +6,7 @@
 import {
   BASE_VERBS,
   BE,
+  CLAUSE_STARTS,
   COMMON_ENDING,
   COMMON_WORDS,
   MODALS,
@@ -13,6 +14,7 @@ import {
   PRONOUNS,
   QUESTION_WORDS,
   REPEATABLE,
+  SUBJECTS,
 } from './common';
 
 export interface Piece {
@@ -29,7 +31,7 @@ export interface JoinOptions {
 }
 
 /** A pause at least this long may start a paragraph… */
-export const PARAGRAPH_PAUSE_MS = 3000;
+export const PARAGRAPH_PAUSE_MS = 2500;
 /** …when the paragraph so far has at least this many words. */
 export const PARAGRAPH_MIN_WORDS = 50;
 
@@ -44,6 +46,7 @@ const FILLER = /^(?:u+m+|u+h+m*|erm+|e+hm+|eh|euh+m*)$/i;
 const SENTENCE_END = /[.!?…]["'”’)]*$/u;
 const ELLIPSIS = /(?:\.{3,}|…)$/u;
 const TRAILING = /[^\p{L}\p{N}]+$/u;
+const ABBREVIATION = /^(?:etc|enz|vs|bijv|dr|mr|mrs|ms)\.$/i;
 const PLAIN_LOWER = /^\p{Ll}[\p{L}'’]*[,;:.!?]*$/u;
 
 const core = (word: string): string => word.replace(/^[^\p{L}\p{N}]+/u, '').replace(TRAILING, '');
@@ -109,11 +112,33 @@ export function joinPieces(pieces: readonly Piece[], options: JoinOptions): stri
   }
   if (options.tidy) {
     const evidence = gatherEvidence(tokens);
+    dropStopsBeforeSmallLetters(tokens);
     tokens = removeFillers(tokens);
     tokens = removeRepeats(tokens);
     repairCuts(tokens, evidence);
   }
   return render(tokens, options.paragraphs);
+}
+
+/**
+ * A piece that starts with a small letter: the engine heard that the sentence was not finished, so the full stop it
+ * put before the cut is wrong. Before the fillers go: in "truth. Uh ¦ lot of" the small letter follows the "Uh".
+ */
+function dropStopsBeforeSmallLetters(tokens: Token[]): void {
+  for (let i = 1; i < tokens.length; i++) {
+    const prev = tokens[i - 1]!;
+    const t = tokens[i]!;
+    if (t.cut === null || !PLAIN_LOWER.test(t.text) || !/[^.]\.$/.test(prev.text)) continue;
+    if (/\.\p{L}+\.$/u.test(prev.text) || ABBREVIATION.test(prev.text)) continue; // "p.m.", "etc."
+    prev.text = prev.text.slice(0, -1);
+  }
+}
+
+/** "at eight PM Uh This is": inside a piece, a capital filler and then an ordinary word with a capital start a sentence. */
+function startsSentence(filler: Token, next: Token | undefined): boolean {
+  if (filler.cut !== null || next === undefined || next.cut !== null) return false;
+  if (!/^\p{Lu}/u.test(filler.text) || !/^\p{Lu}\p{Ll}/u.test(next.text)) return false;
+  return COMMON_WORDS.has(lower(next.text));
 }
 
 /** Two cuts next to each other (a piece was only a filler) are one, with their pauses added. */
@@ -123,18 +148,19 @@ function removeFillers(tokens: readonly Token[]): Token[] {
   const out: Token[] = [];
   let cut: number | null = null;
   let removed = false;
-  for (const t of tokens) {
+  tokens.forEach((t, i) => {
     if (isFiller(t.text)) {
       const p = trailing(t.text);
       const prev = out[out.length - 1];
       if (prev !== undefined && !SENTENCE_END.test(prev.text)) {
         // "I think um. Then": the sentence still ends. "whether, uh, the": the comma was only there for the "uh".
         if (SENTENCE_END.test(p)) prev.text = withoutTrailing(prev.text) + p;
+        else if (startsSentence(t, tokens[i + 1])) prev.text = `${withoutTrailing(prev.text)}.`;
         else if (prev.text.endsWith(',') && REPEATABLE_OR_LINK(lower(prev.text))) prev.text = prev.text.slice(0, -1);
       }
       cut = addCuts(cut, t.cut);
       removed = true;
-      continue;
+      return;
     }
     const next: Token = { text: t.text, cut: addCuts(cut, t.cut) };
     const prev = out[out.length - 1];
@@ -143,7 +169,7 @@ function removeFillers(tokens: readonly Token[]): Token[] {
     out.push(next);
     cut = null;
     removed = false;
-  }
+  });
   return out;
 }
 
@@ -201,6 +227,7 @@ function stopIsFromTheCut(tokens: readonly Token[], sentenceStart: number, i: nu
   if (tokens[i]!.cut === null) return false;
   const before = i - 2 >= sentenceStart ? lower(tokens[i - 2]!.text) : '';
   if (before === '') return false;
+  if (CLAUSE_STARTS.has(before) && SUBJECTS.has(last.toLowerCase())) return true;
   const asks = tokens.slice(sentenceStart, i - 1).some((t) => QUESTION_WORDS.has(lower(t.text)));
   if (MODALS.has(last)) return BASE_VERBS.has(lower(tokens[i]!.text));
   // Not "to", "of" or "for": sentences end on those ("the place I want to go to.").

@@ -83,6 +83,10 @@ const TIME = re(
     `(thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty(?:${GAP}(?:one|two|three))?) ` +
     `((?:twenty|thirty|forty|fifty)(?:${GAP}${any(EN_UNITS)})?|${any(EN_TEENS)})`,
 );
+const HOUR_12 = any([...EN_UNITS, 'ten', 'eleven', 'twelve']);
+const CLOCK = re(
+  `(${HOUR_12})(?: ((?:twenty|thirty|forty|fifty)(?:${GAP}${any(EN_UNITS)})?|${any(EN_TEENS)}|oh ${any(EN_UNITS)}))? ([ap]\\.?m\\.?)`,
+);
 const YEAR = re(`(nineteen|twenty) (${EN_TWO}|oh ${any(EN_UNITS)})`);
 const BIG = re(`(?:${EN_BIG}|${NL_BIG})`);
 const ORDINAL = re(`(?:(${any(EN_TENS)})${GAP}(${any(EN_ORD_UNITS)})|(${any([...EN_ORD_TEENS, ...EN_ORD_TENS])}))`);
@@ -118,6 +122,13 @@ export function writeNumbers(text: string): string {
     .replace(PERCENT, (m, n: string) => {
       const v = value(n);
       return v === null ? m : `${v}%`;
+    })
+    .replace(CLOCK, (m, hour: string, minute: string | undefined, half: string, at: number, whole: string) => {
+      // "which one am I": a bare small "am" is the verb.
+      if ((half === 'am' && minute === undefined) || NUMBER_BEFORE.test(whole.slice(0, at))) return m;
+      const min =
+        minute === undefined ? '' : `:${String(value(minute.toLowerCase().replace(/^oh /, ''))!).padStart(2, '0')}`;
+      return `${value(hour)!}${min} ${half}`;
     })
     .replace(TIME, (m, lead: string, hour: string, minute: string, at: number, whole: string) => {
       const h = value(hour)!;

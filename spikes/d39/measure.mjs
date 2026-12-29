@@ -1,4 +1,4 @@
-// See README.md. Usage: node spikes/d39/measure.mjs <syn|en|nl|think> <minSpeechMs> <maxSilenceMs>
+// See README.md. Usage: node spikes/d39/measure.mjs <syn|en|nl|think> <minSpeechMs>
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -14,7 +14,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = join(HERE, '..', '..', 'app');
 const MODELS = process.env.FLUISTER_MODELS ?? join(process.env.LOCALAPPDATA, 'Programs', 'Fluister', 'resources', 'models');
 const WORK = join(tmpdir(), 'fluister-d39');
-const [set = 'syn', minSpeech = '6000', maxSilence = '1000'] = process.argv.slice(2);
+const [set = 'syn', minSpeech = '3000'] = process.argv.slice(2);
 mkdirSync(WORK, { recursive: true });
 
 // ---- the app's own code, bundled ----
@@ -26,6 +26,7 @@ writeFileSync(
 export { filterTranscript } from ${src('core/src/text/filter/index')};
 export { format } from ${src('core/src/text/format/index')};
 export { joinPieces } from ${src('core/src/text/tidy/index')};
+export { writeNumbers } from ${src('core/src/text/numbers/index')};
 export { SherpaVad } from ${src('engines/src/vad/sherpa-vad')};
 `,
 );
@@ -194,6 +195,7 @@ const waits = [];
 for (const clip of clips) {
   let pushed = 0;
   let text = '';
+  let pieces = '';
   const jobs = [];
   const engine = {
     id: 'parakeet',
@@ -216,8 +218,12 @@ for (const clip of clips) {
     logger: { event() {}, error: (_code, err) => console.error(err) },
     model: () => ({ id: 'parakeet', rtf: 0.13 }),
     autoFallback: () => 'en',
-    params: { liveMinSpeechMs: Number(minSpeech), maxSilenceMs: Number(maxSilence) },
+    params: { liveMinSpeechMs: Number(minSpeech) },
     filter: (input) => {
+      // What the engine wrote, with the pause (s) at each cut.
+      pieces = input.segments
+        .map((seg, i) => (i === 0 ? seg.text : `¦${((input.pausesMs[i] ?? 0) / 1000).toFixed(1)}¦ ${seg.text}`))
+        .join(' ');
       text = app.filterTranscript({ language: '', speechMs: input.speechMs, segments: input.segments }, input.audioMs, (kept) =>
         app.joinPieces(
           kept.map((k) => ({ text: k.text, pauseMs: input.pausesMs[k.index] })),
@@ -238,11 +244,12 @@ for (const clip of clips) {
   let clock = 0;
   for (const j of jobs) clock = Math.max(clock, j.at) + j.ms;
   waits.push(Math.max(0, Math.round(clock - clip.samples.length / 16)));
-  const written = app.format(text, textSettings);
+  const written = app.format(app.writeNumbers(text), textSettings);
+  if (clip.text === null) console.log(`[${clip.id}] engine, ${Math.round(clip.samples.length / 16000)} s of audio\n${pieces}\n`);
   console.log(`[${clip.id}] ${jobs.length} segments\n${written}\n`);
   if (clip.text !== null)
     for (const [k, v] of Object.entries(score(clip.text, written))) totals[k] = (totals[k] ?? 0) + v;
 }
-console.log(`${set}, min speech ${minSpeech} ms, max silence ${maxSilence} ms; wait after release (estimate) ${waits.join(' / ')} ms`);
+console.log(`${set}, min speech ${minSpeech} ms; wait after release (estimate) ${waits.join(' / ')} ms`);
 console.log(JSON.stringify(totals));
 process.exit(0); // sherpa keeps the process alive

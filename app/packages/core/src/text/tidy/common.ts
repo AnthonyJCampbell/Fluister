@@ -106,6 +106,9 @@ export const PRONOUNS = set(
   'i you he she it we they there here this that these those who ik jij hij zij het we dit dat er',
 );
 export const BE = set('is are was were');
+/** "because I." and "dus ik." are only the start of a clause. */
+export const CLAUSE_STARTS = set('because so but although omdat dus want maar hoewel terwijl');
+export const SUBJECTS = set('i he she we they ik hij we');
 export const MODALS = set('can could would should must cannot');
 export const BASE_VERBS = set(`
 accept act add ask avoid be become begin believe bring build buy call change check choose clean come consider continue

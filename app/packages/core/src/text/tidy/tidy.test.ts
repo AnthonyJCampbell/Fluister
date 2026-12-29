@@ -22,6 +22,27 @@ describe('tidy: the text around a cut', () => {
     ['the same without a cut', 'I moved it to the. Second page.', 'I moved it to the second page.'],
     ['is, after a noun', 'The current version is. | A little too long.', 'The current version is a little too long.'],
     ['can, before a verb', 'I hope that I can. | Find a better way.', 'I hope that I can find a better way.'],
+    [
+      'a full stop when the next piece starts small',
+      'I made a recording. | to test it.',
+      'I made a recording to test it.',
+    ],
+    [
+      'the same with a small filler',
+      'It is on GitHub. | um where it is hosted.',
+      'It is on GitHub where it is hosted.',
+    ],
+    ['the same after a filler with a full stop', 'I think um. | that it works.', 'I think that it works.'],
+    [
+      'the start of a clause',
+      'Het is te laat, dus ik. | Moet het maar doen.',
+      'Het is te laat, dus ik moet het maar doen.',
+    ],
+    [
+      'the start of a clause in English',
+      'It is late because we. | Started late.',
+      'It is late because we started late.',
+    ],
     ['three dots at a cut', 'Dat moet... | Inzetten op kwaliteit.', 'Dat moet Inzetten op kwaliteit.'],
     ['three dots before a common word', 'De bewegingen van... | De bestuurders.', 'De bewegingen van de bestuurders.'],
     ['Dutch', 'We moeten het | Morgen doen.', 'We moeten het morgen doen.'],
@@ -54,6 +75,9 @@ describe('tidy: the text around a cut', () => {
     ['a real end on "of"', 'I have a basic understanding of. | Like I said, it is new.'],
     ['a question', 'Is it done? | The rest is fine.'],
     ['a full stop that may be right', 'We can build it here. | To save time we start now.'],
+    ['an abbreviation before a small letter', 'Apples, pears etc. | and more at 8 p.m. | or later.'],
+    ['a small letter without a cut', 'He works at example. inc.'],
+    ['a pronoun that does end the sentence', 'Dat ben ik. | Het is goed.'],
     ['vitamin A', 'I take vitamin A. | Then I eat.'],
   ])('leaves %s alone', (_name, input) => expect(tidy(input)).toBe(input.replace(/ \| /g, ' ')));
 
@@ -79,6 +103,13 @@ describe('tidy: fillers', () => {
       'I wonder whether the bill was paid.',
     ],
     ['a filler that ends the sentence', 'I am not sure um. Then again, yes.', 'I am not sure. Then again, yes.'],
+    ['a filler that starts a sentence', 'It is eight PM Uh This is new.', 'It is eight PM. This is new.'],
+    ['a filler before a name', 'It was Uh Marie again.', 'It was Marie again.'],
+    [
+      'a filler between a full stop and a cut',
+      'That is the truth. Uh | lot of work.',
+      'That is the truth. Lot of work.',
+    ],
     ['two in a row', 'Say uh Uh. Weather and news.', 'Say. Weather and news.'],
     ['Dutch', 'Er zijn, eh, twee opties en euh drie vragen.', 'Er zijn twee opties en drie vragen.'],
     ['nothing else', 'Um. Uh.', ''],

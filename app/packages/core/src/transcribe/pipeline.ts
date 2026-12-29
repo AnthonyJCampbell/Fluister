@@ -10,7 +10,7 @@ import type { Clock, Logger, Transcriber, Vad, VadStream } from '../contracts/po
 import type { Language, Result } from '../contracts/types';
 import { PIPELINE } from '../settings/defaults';
 import { msToSamples, peakDbfs, SampleBuffer, samplesToMs, quietestCut } from './audio';
-import { pauseBefore, shortenPauses } from './pauses';
+import { pauseBefore } from './pauses';
 import { SerialQueue, type QueueEvents, type QueueTask } from './queue';
 import { Segmenter } from './segmenter';
 import { VadGain } from './vad-gain';
@@ -431,8 +431,7 @@ class Pipeline implements PipelineTranscriber {
       const regions = all.filter((r) => r.end > from && r.start < to);
       to = Math.min(to, regions[regions.length - 1]!.end + msToSamples(this.p.livePauseMs));
     }
-    // D39: long silences inside the segment are shortened; every sample of speech goes to the engine unchanged.
-    this.addJob(s, shortenPauses(s.buffer.view(from, to), from, to, all, msToSamples(this.p.maxSilenceMs)), pauseMs);
+    this.addJob(s, s.buffer.slice(from, to), pauseMs);
   }
 
   private addJob(s: Session, samples: Int16Array, pauseMs: number): void {

@@ -161,16 +161,16 @@ Agents append only for a TBD they own (AGENTS.md §5).
   fetch whole files. The only caller is the model download, so the change stays small: the port, its fake, the
   desktop adapter and their tests. Cost: one more branch in the download code; the integrity rule is unchanged
   (the whole file is hashed). (SPEC §3.3, §4.9; slice S26)
-- D39 (2026-12-29, Anthony: "Execute on all four"; the values below are proposed): cleaner dictation text. (1) A tidy
-  join takes out fillers and repeats and repairs capitals and full stops at cuts. (2) Segments need 6 s of speech
-  instead of 3 s, and silences inside them are shortened to 1 s. (3) A personal word list, which §1 had ruled out.
-  (4) Numbers as digits, and paragraphs after long pauses. Why: Anthony's own dictations read "far from great".
-  People who think aloud pause for seconds in the middle of a sentence; the engine hears each segment on its own and
-  gives it a capital and often a full stop. Measured (`spikes/d39`, 585 words: Anthony's read-aloud fixtures and
-  FLEURS Dutch with pauses of 1.5–4 s inserted, and synthetic speech), with the tidy join on: 3 s as before gives 44
-  word errors, 10 dropped words, 16 wrong full stops; 6 s with silences kept 64, 31, 12; 6 s with 1 s silences 33, 3,
-  7. 10 s was rejected: it dropped 16 of 200 Dutch words. The estimated wait after release stayed about the same (at
-  most 1.5 s on these clips, 1.3 s before). Limits: few clips, inserted pauses instead of real ones, and Dutch still
-  has about 15 % word errors here. Rejected: rewriting by a language model (too slow on this laptop, or against rule
-  4), and Parakeet's own word hints (they worked on one of two mentions in a quick try). Cost: three more switches and a
-  list on the Text page, and a built-in list of common words. (SPEC §1, §4.4.2, §4.5, §4.6a, §4.6b, §4.10, §5.4)
+- D39 (2026-12-29, Anthony: "Execute on all four"; the details below are proposed): cleaner dictation text. (1) A tidy
+  join takes out fillers and repeats and repairs capitals and full stops at cuts. (2) A personal word list, which §1 had
+  ruled out. (3) Numbers as digits, and paragraphs after long pauses. Why: people who think aloud pause in the middle of
+  a sentence; the engine hears each segment on its own and gives it a capital and often a full stop. Rejected after
+  measuring: the fourth part, longer segments (6 s of speech instead of 3 s) with long silences shortened. On speech with
+  inserted pauses (585 words: read-aloud fixtures, FLEURS Dutch, synthetic) it looked better, 33–36 word errors and 6–7
+  wrong full stops against 44 and 15. On two real recordings of Anthony thinking aloud (about 2 minutes each, English
+  and Dutch, counted against a transcript written from context) it was worse, 28–29 word errors, 6 dropped words and 6
+  wrong full stops against 19, 3 and 4, so the cuts stay as they were. Seven settings were compared, all with the tidy
+  join on; the code that shortens silences is in commit 08cc0e7. A new attempt needs more real recordings first
+  (`spikes/d39`). Also rejected: rewriting by a language model (too slow on this laptop, or against rule 4), and
+  Parakeet's own word hints (they worked on one of two mentions in a quick try). Cost: three more switches and a list on
+  the Text page, and a built-in list of common words. (SPEC §1, §4.4.2 step 5, §4.5, §4.6a, §4.6b, §4.10, §5.4)

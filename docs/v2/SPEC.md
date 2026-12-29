@@ -501,10 +501,8 @@ works offline.
    at a −40 dBFS peak (S1d), and built-in microphones speak at −30 to −45 dBFS (#68). Only the VAD's input is
    normalised: the engine, the pre-checks (step 4) and the raw-level cut (step 3) use the original audio.
 3. **Segmentation, always.** Every recording reaches the engine in segments, never in one piece: each time a pause
-   of at least 500 ms follows at least 6 s of speech (D39; it was 3 s, which cut people who think aloud in the middle
-   of a sentence), the speech since the last cut becomes a segment. Silences inside a segment longer than 1 s are
-   shortened to 1 s before the engine hears it (D39), 500 ms kept on each side; speech reaches it unchanged. The two
-   belong together: 6 s segments with their silences kept made Parakeet drop words. A segment never exceeds 28 s: with no pause by then, cut at the quietest 100 ms of its last 3 s.
+   of at least 500 ms follows at least 3 s of speech (both kept by S1a; other values were not measured), the speech since the last cut becomes a
+   segment. A segment never exceeds 28 s: with no pause by then, cut at the quietest 100 ms of its last 3 s.
    Why: S1d found Parakeet silently dropping a whole sentence from a 47 s recording decoded in one piece
    (WER 0.196), while the same audio in pause-separated segments came out at WER 0.01 (D22).
    **Live segmentation** (setting `speech.liveSegments`, default on: S1a measured Parakeet at 1.6 s after release
@@ -622,9 +620,13 @@ what the cuts and the speaker leave behind. It only leaves words out; it never a
   English and Dutch words, or it has an ending names rarely have. Kept: "I", acronyms, inner capitals, single letters,
   two capitals in a row, and any word the dictation has with a capital in the middle of a sentence.
 - **A full stop goes** after a word that never ends a sentence (the, and, because, de, en), and at a cut also after a
-  modal verb before a base verb ("I can. Find") and after is/are/was/were behind a noun. Not after "to", "of" or "for":
-  sentences end on those. Three dots at a cut go too.
-- **Paragraphs** (`text.paragraphs`): a blank line at a cut with at least 3 s of silence, after a finished sentence, when
+  modal verb before a base verb ("I can. Find") after is/are/was/were behind a noun, and after a
+  conjunction with only its subject ("because I", "dus ik"). Not after "to", "of" or "for":
+  sentences end on those. Three dots at a cut go too. And a full stop at a cut goes when the next segment starts with a
+  small letter: there the engine itself heard that the sentence was not finished.
+- **A full stop is added** in one case: inside a segment, a filler with a capital between two words, followed by an
+  ordinary word with a capital ("eight PM Uh This is" → "eight PM. This is").
+- **Paragraphs** (`text.paragraphs`): a blank line at a cut with at least 2.5 s of silence, after a finished sentence, when
   the paragraph so far has at least 50 words. Never when `paste.method` is `type`: a line break is sent as Enter there.
 - Where the engine itself split (whisper.cpp), nothing is repaired: it heard both sides.
 
@@ -648,7 +650,7 @@ what the cuts and the speaker leave behind. It only leaves words out; it never a
 
 Runs before the formatter. Spoken numbers from 13 up become digits, in English and Dutch: 40, 5210, 26th, 26e. Years
 ("twenty twenty seven" → 2027), times after a preposition ("at sixteen thirty six" → 16:36; 19 and 20 only after "at",
-because "by twenty twenty seven" is a year) and percentages of any size (5%). One to twelve stay words, and so does
+because "by twenty twenty seven" is a year), times with AM or PM ("eight twenty three PM" → 8:23 PM) and percentages of any size (5%). One to twelve stay words, and so does
 anything that can be read in more than one way ("three sixty", "twenty five hundred", "de jaren tachtig").
 
 #### 4.6b Word list (`core/src/text/words`, `text.words`, D39)
