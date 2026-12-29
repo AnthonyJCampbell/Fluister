@@ -67,8 +67,8 @@ class GateEngine extends ToneEngine {
   }
 }
 
-// One cycle: 12 words (about 4.7 s of speech), then a 1.3 s pause, so every cycle is cut live into one segment.
-const CYCLE_WORDS = Array.from({ length: 12 }, (_, i) => (2 + (i % 9)) * 1000);
+// One cycle: 16 words (about 6.3 s of speech, over the 6 s minimum of D39), then a 1.3 s pause, so every cycle is cut live into one segment.
+const CYCLE_WORDS = Array.from({ length: 16 }, (_, i) => (2 + (i % 9)) * 1000);
 const CYCLE: Piece[] = [...words(CYCLE_WORDS), [1300, 0]];
 const CYCLE_TEXT = CYCLE_WORDS.map(word).join(' ');
 
