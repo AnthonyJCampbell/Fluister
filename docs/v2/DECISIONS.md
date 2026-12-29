@@ -174,3 +174,12 @@ Agents append only for a TBD they own (AGENTS.md §5).
   (`spikes/d39`). Also rejected: rewriting by a language model (too slow on this laptop, or against rule 4), and
   Parakeet's own word hints (they worked on one of two mentions in a quick try). Cost: three more switches and a list on
   the Text page, and a built-in list of common words. (SPEC §1, §4.4.2 step 5, §4.5, §4.6a, §4.6b, §4.10, §5.4)
+- D40 (2026-12-29, Anthony: "Build both fixes"; the details below are proposed): the word list also fixes names that sound
+  like a listed word, and "at 1630" becomes 16:30. Why: in the first real dictations after D39 the engine wrote
+  "Fluister" in a new way each time (Flouster, Flauster, Flasser), so a list of wrong spellings never ends. The guard
+  against changing real words is the engine's own capital in the middle of a sentence. Measured: over 60 stored dictations
+  (10,341 words) with "Fluister" on the list it changed two words, both right; with each of the 81 names in them on the
+  list in turn, no name was changed into another. Of 20,301 pairs of 202 common names and look-alikes 29 count as alike,
+  mostly spellings of one name (Steven, Stephen). Cost: someone who knows a Foster and lists only Forster gets Forster
+  twice; adding both keeps both. Rejected: matching on spelling alone (it needs a dictionary to protect ordinary words)
+  and matching at the start of a sentence, where every word has a capital. (SPEC §4.6a, §4.6b)

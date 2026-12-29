@@ -650,7 +650,8 @@ what the cuts and the speaker leave behind. It only leaves words out; it never a
 
 Runs before the formatter. Spoken numbers from 13 up become digits, in English and Dutch: 40, 5210, 26th, 26e. Years
 ("twenty twenty seven" → 2027), times after a preposition ("at sixteen thirty six" → 16:36; 19 and 20 only after "at",
-because "by twenty twenty seven" is a year), times with AM or PM ("eight twenty three PM" → 8:23 PM) and percentages of any size (5%). One to twelve stay words, and so does
+because "by twenty twenty seven" is a year), times with AM or PM ("eight twenty three PM" → 8:23 PM), a time the engine wrote as one number ("at 1630 tomorrow" →
+16:30; only after "at" or "om", from 13:00 on, and not when something is counted: "at 1650 euros") and percentages of any size (5%). One to twelve stay words, and so does
 anything that can be read in more than one way ("three sixty", "twenty five hundred", "de jaren tachtig").
 
 #### 4.6b Word list (`core/src/text/words`, `text.words`, D39)
@@ -658,7 +659,14 @@ anything that can be read in more than one way ("three sixty", "twenty five hund
 Runs last. An ordinary list of words: a word on it (`write`) is corrected in other capitals or spacing ("git hub" →
 GitHub), unless it is shorter than three letters or an ordinary word; the page says so. A word that comes out as a
 different word also needs what Fluister wrote instead (`heard`, otherwise empty), one entry per wrong spelling; the
-page asks for it per word. Whole words only, whatever their capitals, with a space or hyphen between parts; never
+page asks for it per word.
+**Names that sound alike (D40)** need no `heard`: a word with a capital in the middle of a sentence, where the engine
+itself heard a name, becomes the listed word when the two sound the same (groups of vowels count as one sound, easily
+confused consonants as one letter: "Flouster" and "Thlauster" are both Fluister), or differ by one consonant in a word of
+at least seven sounds whose letters are also close ("Flasser"). Never changed: ordinary words, days and months, a word
+that is on the list itself, a word next to another name ("Peter Flasser"), a different vowel at the end ("Isabelle" is not
+"Isabella"), a word that sounds like two listed words, and listed words of fewer than five sounds or more than one word.
+Whole words only, whatever their capitals, with a space or hyphen between parts; never
 inside an address, file name or path. One pass, longest first: a result is never replaced again. At most 200 entries of 64 characters,
 no control characters. The list is stored in `settings.json`, which is not encrypted, and is never logged (§2 rule 1).
 

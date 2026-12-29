@@ -1,6 +1,7 @@
 // SPEC §4.6b: the personal word list. Pure. Runs last, so the formatter cannot change what it wrote.
 import type { WordEntry } from '../../contracts/settings';
 import { COMMON_WORDS } from '../tidy/common';
+import { applySoundAlikes } from './sounds';
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Not inside a longer word, an address, a file name or a path. */
@@ -34,7 +35,10 @@ function patterns(entry: WordEntry): string[] {
   return out;
 }
 
-/** Writes the listed words as the person wants them. One pass, longest first, so a result is never replaced again. */
+/**
+ * Writes the listed words as the person wants them. One pass, longest first, so a result is never replaced again; then
+ * the names that only sound like a listed word (D40), which leaves the listed words themselves alone.
+ */
 export function applyWords(text: string, words: readonly WordEntry[]): string {
   const rules = words
     .filter((w) => w.write.trim() !== '')
@@ -42,8 +46,9 @@ export function applyWords(text: string, words: readonly WordEntry[]): string {
     .sort((a, b) => b.source.length - a.source.length);
   if (rules.length === 0) return text;
   const re = new RegExp(`${START}(?:${rules.map((r) => `(${r.source})`).join('|')})${END}`, 'giu');
-  return text.replace(re, (match: string, ...groups: unknown[]) => {
+  const exact = text.replace(re, (match: string, ...groups: unknown[]) => {
     const i = groups.slice(0, rules.length).findIndex((g) => g !== undefined);
     return rules[i]?.write ?? match;
   });
+  return applySoundAlikes(exact, words.map((w) => w.write.trim()).filter(fixesItself));
 }
