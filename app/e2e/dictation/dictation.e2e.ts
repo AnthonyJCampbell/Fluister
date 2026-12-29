@@ -164,7 +164,7 @@ test('live segments: a pause while recording sends a segment to the engine befor
   const { app } = launched;
   await hook(app, 'setTranscript', `${MARKER} part.`);
   await hook(app, 'setMicSpeaking', true);
-  await record(3600); // more than 3 s of speech…
+  await record(6600); // more than 6 s of speech (D39)…
   await hook(app, 'setMicSpeaking', false);
   await hook(app, 'advanceClock', 1000); // …then a pause of more than 500 ms
   await hook(app, 'setMicSpeaking', true);
