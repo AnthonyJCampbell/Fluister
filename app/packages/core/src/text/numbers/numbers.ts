@@ -102,6 +102,15 @@ const DATE_BEFORE = /(?:the|january|february|march|april|may|june|july|august|se
 /** "de jaren tachtig" is a decade. */
 const DECADE_BEFORE = /\bjaren $/iu;
 
+/** "at 1630": the engine wrote the time as one number. After "in" it is a year, so only "at" and "om" count. */
+const DIGIT_TIME = /(?<![\p{L}\p{N}])(at|om) (1[3-9]|2[0-3])([0-5]\d)(?![\p{L}\p{N}%]|[.,:/-]\d)/giu;
+/** What can follow a time. Anything else may be what the number counts ("at 1650 euros"). */
+const AFTER_TIME =
+  /^(?:[.,;!?)]|$| (?:tomorrow|today|tonight|sharp|on|i|i'm|i've|i'll|we|we're|you|he|she|they|it|there|the|my|our|and|or|then|for|in|to|until|till|with|morgen|vandaag|vanavond|precies|uur|op|ik|wij|je|jij|hij|zij|ze|er|de|het|mijn|onze|en|of|dan|voor|met|moet|ga|gaan|heb|hebben|ben|is|komt|komen)(?![\p{L}\p{N}]))/iu;
+/** A whole hour can also be a price or an amount, so it needs a word that is about time. */
+const ABOUT_TIME =
+  /^ (?:tomorrow|today|tonight|sharp|on \p{Lu}\p{Ll}+day|morgen|vandaag|vanavond|precies|uur|op \p{Ll}+dag)(?![\p{L}\p{N}])/u;
+
 function suffix(n: number): string {
   if (n % 100 >= 11 && n % 100 <= 13) return 'th';
   return ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
@@ -129,6 +138,10 @@ export function writeNumbers(text: string): string {
       const min =
         minute === undefined ? '' : `:${String(value(minute.toLowerCase().replace(/^oh /, ''))!).padStart(2, '0')}`;
       return `${value(hour)!}${min} ${half}`;
+    })
+    .replace(DIGIT_TIME, (m, lead: string, hour: string, minute: string, at: number, whole: string) => {
+      const after = whole.slice(at + m.length);
+      return (minute === '00' ? ABOUT_TIME : AFTER_TIME).test(after) ? `${lead} ${hour}:${minute}` : m;
     })
     .replace(TIME, (m, lead: string, hour: string, minute: string, at: number, whole: string) => {
       const h = value(hour)!;

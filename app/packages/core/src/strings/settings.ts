@@ -96,7 +96,7 @@ export const settings = {
     numbersHelp: 'From 13 up, and years, times and percentages. "Two ideas" stays as it is.',
     words: {
       title: 'Your words',
-      help: 'Names and terms to spell exactly like this. Add "GitHub" and "git hub" is fixed too.',
+      help: 'Names and terms to spell exactly like this. "git hub" becomes "GitHub", and names that sound almost the same are fixed too.',
       word: 'Word or name',
       add: 'Add',
       wrong: 'Comes out wrong?',
