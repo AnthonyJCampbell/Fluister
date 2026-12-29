@@ -19,13 +19,22 @@ import type { SherpaVadModule } from '@fluister/engines/vad/index';
 import { isPathSupported, packagedEngineDir, WhisperEngine } from '@fluister/engines/whisper/index';
 import { createWindowsPlatform } from '@fluister/platform/windows/index';
 import { electronClipboard, win32Keys } from '@fluister/platform/windows/paste/system';
-import { app, globalShortcut, Notification, powerMonitor, safeStorage, systemPreferences } from 'electron';
+import {
+  app,
+  globalShortcut,
+  Notification,
+  powerMonitor,
+  powerSaveBlocker,
+  safeStorage,
+  systemPreferences,
+} from 'electron';
 import measuredJson from '../../../../../models/measured.json';
 import catalogJson from '../../../../../models/catalog.json';
 import enginePin from '../../../../../engine/binary.json';
 import { createAudioFolder } from '../adapters/audio-folder';
 import { systemClock } from '../adapters/clock';
 import { SafeStorageCrypto } from '../adapters/crypto';
+import { createKeepAwake } from '../adapters/keep-awake';
 import { NodeFileStore } from '../adapters/fs';
 import { NodeHasher } from '../adapters/hasher';
 import { createHttp } from '../adapters/http';
@@ -191,6 +200,7 @@ export async function startRealApp(opts: RealAppOptions): Promise<RunningApp> {
       opts.onStatus(status);
     },
     openSettings: opts.openSettings,
+    keepAwake: createKeepAwake(powerSaveBlocker, logger),
   });
 
   // Settings window parts (S18). The dictate shortcut keeps S16's handlers; Settings only moves it to another combo.

@@ -166,18 +166,34 @@ describe('overlay: a base view under a timed message', () => {
     await t.app.quit();
   });
 
-  it('hides cap_warning when a locked session cancels the recording', async () => {
+  it('a lock while recording stops it and copies the text (D34): copied, nothing pasted', async () => {
     const t = await start();
     await t.press();
     await t.advance(1000);
-    // No more frames, and one jump to 9:31: minutes of audio would make the test take seconds.
-    t.recorder.micFrames = false;
-    t.clock.advance(9 * 60_000 + 30_000);
-    expect(t.names().at(-1)).toBe('cap_warning');
-    t.app.machine.lock();
-    await t.advance(10_000);
+    t.app.power('lock-screen');
+    expect(t.app.machine.state()).toBe('transcribing');
+    await t.advance(2000);
     expect(t.app.machine.state()).toBe('idle');
-    expect(t.views.at(-1)).toEqual({ kind: 'hidden' });
+    expect(t.platform.control.pasted).toEqual([]);
+    expect(t.names().at(-1)).toBe('copied');
+    await t.app.quit();
+  });
+
+  it('3 minutes with nothing heard: silence_stop on the writing view, then the text is delivered (D34)', async () => {
+    const t = await start();
+    await t.press();
+    await t.advance(1000);
+    // No more frames, and one jump: minutes of audio would make the test take seconds.
+    t.recorder.micFrames = false;
+    t.clock.advance(3 * 60_000 - 10_000);
+    await settle();
+    expect(t.app.machine.state()).toBe('recording');
+    t.clock.advance(15_000);
+    expect(t.app.machine.state()).not.toBe('recording');
+    expect(t.views.at(-1)).toMatchObject({ kind: 'writing', notice: { code: 'silence_stop' } });
+    await t.advance(2000);
+    expect(t.app.machine.state()).toBe('idle');
+    expect(t.platform.control.pasted).toHaveLength(1);
     await t.app.quit();
   });
 

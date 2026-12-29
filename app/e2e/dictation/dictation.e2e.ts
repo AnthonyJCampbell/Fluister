@@ -143,20 +143,21 @@ test('Esc while recording cancels: nothing pasted, Cancelled shows, Esc is relea
   expect(log.text).not.toContain(MARKER);
 });
 
-test('10-minute cap: Stops in 0:30 at 9:30, then the recording stops by itself and is delivered', async () => {
+test('no length cap (D34): 3 minutes with nothing heard stops the recording by itself and delivers it', async () => {
   const { app } = launched;
   await hook(app, 'setTranscript', `${MARKER} long.`);
   await record(1500);
-  // No more frames, so ten minutes of fake time do not mean ten minutes of audio in memory.
+  // No more frames, so minutes of fake time do not mean minutes of audio: nothing is heard as speech from here.
   await hook(app, 'setMicFrames', false);
-  await hook(app, 'advanceClock', 9 * 60_000 + 30_000 - 1500);
+  await hook(app, 'advanceClock', 3 * 60_000 - 10_000);
   expect(await hook(app, 'state')).toBe('recording');
-  expect(await messages(app)).toContain('cap_warning');
-  await hook(app, 'advanceClock', 30_000);
+  expect(await messages(app)).toEqual([]);
+  await hook(app, 'advanceClock', 15_000); // the next 5 s check after 3 minutes without speech
   await settleToIdle();
+  expect(await messages(app)).toContain('silence_stop');
   expect(await hook(app, 'pastedTexts')).toHaveLength(1);
   const log = await readLog(launched);
-  expect(log.records.find((r) => r.event === 'recording_stopped')?.['reason']).toBe('cap');
+  expect(log.records.find((r) => r.event === 'recording_stopped')?.['reason']).toBe('silence');
 });
 
 test('live segments: a pause while recording sends a segment to the engine before the key is pressed again', async () => {

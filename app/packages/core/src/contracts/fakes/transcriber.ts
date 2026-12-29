@@ -1,10 +1,11 @@
 // Transcriber fake for the state machine tests (S6) and the walking skeleton (S16a). The result is scripted with
 // setResult; `hold()` keeps finish() pending until release(), so tests can act while it is "transcribing".
+// `speechAt` is what lastSpeechAt() returns (S32: the machine's silence stop reads it).
 import type { EngineError } from '../engine';
 import type { Transcriber } from '../ports';
 import type { Language, Result } from '../types';
 
-type FinishResult = Result<{ text: string; language: string }, 'no_speech' | EngineError>;
+type FinishResult = Result<{ text: string; language: string; cutShort: EngineError | null }, 'no_speech' | EngineError>;
 
 export class FakeTranscriber implements Transcriber {
   /** The current dictation, or null. */
@@ -13,15 +14,20 @@ export class FakeTranscriber implements Transcriber {
   /** Samples pushed for the current dictation. */
   pushedSamples = 0;
   readonly calls: ('begin' | 'push' | 'finish' | 'abort')[] = [];
+  /** What lastSpeechAt() returns; tests set it. begin() resets it to null. */
+  speechAt: number | null = null;
 
-  private result: { text: string } | 'no_speech' | EngineError = { text: 'Hello from the fake.' };
+  private result: { text: string; cutShort: EngineError | null } | 'no_speech' | EngineError = {
+    text: 'Hello from the fake.',
+    cutShort: null,
+  };
   private gate: Promise<void> | null = null;
   private openGate: (() => void) | null = null;
   private aborted = false;
 
-  /** Text, `no_speech` or an engine error for the next finish(). */
-  setResult(result: string | 'no_speech' | EngineError): void {
-    this.result = isError(result) ? result : { text: result };
+  /** Text, `no_speech` or an engine error for the next finish(); with text, `cutShort` (§4.1 "Cut short"). */
+  setResult(result: string | 'no_speech' | EngineError, cutShort: EngineError | null = null): void {
+    this.result = isError(result) ? result : { text: result, cutShort };
   }
 
   /** finish() waits until release() is called. */
@@ -42,6 +48,7 @@ export class FakeTranscriber implements Transcriber {
     this.dictationId = dictationId;
     this.options = { ...options };
     this.pushedSamples = 0;
+    this.speechAt = null;
     this.aborted = false;
   }
 
@@ -58,13 +65,17 @@ export class FakeTranscriber implements Transcriber {
     onProgress?.(1);
     const r = this.result;
     if (r === 'no_speech' || typeof r === 'string') return this.done({ ok: false, error: r });
-    return this.done({ ok: true, value: { text: r.text, language } });
+    return this.done({ ok: true, value: { text: r.text, language, cutShort: r.cutShort } });
   }
 
   abort(): void {
     this.calls.push('abort');
     this.aborted = true;
     this.release();
+  }
+
+  lastSpeechAt(): number | null {
+    return this.speechAt;
   }
 
   private done(r: FinishResult): FinishResult {

@@ -6,6 +6,8 @@ import { launchOverlay, type LaunchedOverlay } from './launch';
 
 const STATES: [string, OverlayRequest, RegExp[]][] = [
   ['recording', { kind: 'recording', elapsedMs: 12_000, language: 'nl' }, [/Recording 0:1\d/, /NL/]],
+  // S32 (D34): no length cap, so the clock goes past an hour.
+  ['recording an hour', { kind: 'recording', elapsedMs: 3_600_000, language: 'en' }, [/Recording 1:00:0\d/, /EN/]],
   ['writing', { kind: 'writing', percent: null }, [/^Writing…$/]],
   ['writing with percent', { kind: 'writing', percent: 42.4 }, [/^Writing… 42%$/]],
   ['done', { kind: 'message', code: 'done' }, [/^Done$/]],

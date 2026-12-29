@@ -136,7 +136,7 @@ describe('Transcriber: live segmentation on and off', () => {
   it('gives the same text for the same audio', async () => {
     const live = await dictate(LONG, { live: true });
     const off = await dictate(LONG, { live: false });
-    expect(live.result).toEqual({ ok: true, value: { text: LONG_TEXT, language: 'en' } });
+    expect(live.result).toEqual({ ok: true, value: { text: LONG_TEXT, language: 'en', cutShort: null } });
     expect(off.result).toEqual(live.result);
     expect(live.engine.calls.length).toBeGreaterThan(1);
     expect(off.engine.calls.length).toBe(live.engine.calls.length);
@@ -192,13 +192,13 @@ describe('Transcriber: live segmentation on and off', () => {
     const r = await dictate(pieces, { live: true, vad: null });
     expect(r.engine.calls.length).toBe(1);
     expect(r.engine.calls[0]!.samples.length).toBe(audio(pieces).length);
-    expect(r.result).toEqual({ ok: true, value: { text: 'w2 w3 w4', language: 'en' } });
+    expect(r.result).toEqual({ ok: true, value: { text: 'w2 w3 w4', language: 'en', cutShort: null } });
   });
 
   it('a VAD that fails to start: logged, and the recording is transcribed without it', async () => {
     const vad: Vad = { createStream: () => Promise.reject(new Error('no vad')) };
     const r = await dictate(words([2000, 3000]), { vad });
-    expect(r.result).toEqual({ ok: true, value: { text: 'w2 w3', language: 'en' } });
+    expect(r.result).toEqual({ ok: true, value: { text: 'w2 w3', language: 'en', cutShort: null } });
     expect(r.logger.errors()).toEqual(['internal']);
   });
 });
@@ -242,7 +242,7 @@ describe('Transcriber: pre-checks (step 4)', () => {
       ).result,
     ).toEqual({
       ok: true,
-      value: { text: 'w3', language: 'en' },
+      value: { text: 'w3', language: 'en', cutShort: null },
     });
   });
 
@@ -284,7 +284,7 @@ describe('Transcriber: auto language (step 6)', () => {
     engine.detect = ['de'];
     const r = await dictate(words([2000, 3000]), { language: 'auto', engine });
     expect(engine.calls.map((c) => c.options.language)).toEqual(['auto', 'nl']);
-    expect(r.result).toEqual({ ok: true, value: { text: 'w2 w3', language: 'nl' } });
+    expect(r.result).toEqual({ ok: true, value: { text: 'w2 w3', language: 'nl', cutShort: null } });
   });
 
   it('keeps en or nl as detected', async () => {
@@ -292,7 +292,7 @@ describe('Transcriber: auto language (step 6)', () => {
     engine.detect = ['nl'];
     const r = await dictate(words([2000]), { language: 'auto', engine });
     expect(engine.calls.length).toBe(1);
-    expect(r.result).toEqual({ ok: true, value: { text: 'w2', language: 'nl' } });
+    expect(r.result).toEqual({ ok: true, value: { text: 'w2', language: 'nl', cutShort: null } });
   });
 
   it('an engine that cannot force a language (Parakeet) skips the rerun and reports what it detected', async () => {
@@ -300,7 +300,7 @@ describe('Transcriber: auto language (step 6)', () => {
     engine.detect = ['de'];
     const r = await dictate(words([2000]), { language: 'auto', engine });
     expect(engine.calls.length).toBe(1);
-    expect(r.result).toEqual({ ok: true, value: { text: 'w2', language: 'de' } });
+    expect(r.result).toEqual({ ok: true, value: { text: 'w2', language: 'de', cutShort: null } });
   });
 
   it('reruns per segment, only the segments that need it', async () => {
@@ -366,12 +366,23 @@ describe('Transcriber: timeouts (step 7)', () => {
 });
 
 describe('Transcriber: errors and abort', () => {
-  it('an engine error mid-queue ends the dictation with that error', async () => {
+  it('an engine error mid-queue cuts the dictation short: the earlier text, with cutShort (S32, D34)', async () => {
     const engine = new ToneEngine();
     engine.failAt.set(1, 'crashed');
     const r = await dictate(LONG, { engine, live: true });
-    expect(r.result).toEqual({ ok: false, error: 'crashed' });
+    expect(r.result).toEqual({
+      ok: true,
+      value: { text: amps(10, 2).map(word).join(' '), language: 'en', cutShort: 'crashed' },
+    });
     expect(engine.calls.length).toBe(2);
+  });
+
+  it('an engine error on the first segment ends the dictation with that error', async () => {
+    const engine = new ToneEngine();
+    engine.failAt.set(0, 'crashed');
+    const r = await dictate(LONG, { engine, live: true });
+    expect(r.result).toEqual({ ok: false, error: 'crashed' });
+    expect(engine.calls.length).toBe(1);
   });
 
   it('abort() while finishing cancels the running segment', async () => {
@@ -441,7 +452,7 @@ describe('Transcriber: errors and abort', () => {
     expect(vad.streams.length).toBe(2);
     expect(vad.streams[0]!.disposed).toBe(true);
     await s.record(audio(words([2000])));
-    expect(await s.finish()).toEqual({ ok: true, value: { text: 'w2', language: 'en' } });
+    expect(await s.finish()).toEqual({ ok: true, value: { text: 'w2', language: 'en', cutShort: null } });
     expect(vad.streams[1]!.disposed).toBe(true);
   });
 
@@ -462,7 +473,7 @@ describe('Transcriber: join, filter, formatter, progress and logging', () => {
         format: (text) => text.toUpperCase(),
       },
     });
-    expect(r.result).toEqual({ ok: true, value: { text: LONG_TEXT.toUpperCase(), language: 'en' } });
+    expect(r.result).toEqual({ ok: true, value: { text: LONG_TEXT.toUpperCase(), language: 'en', cutShort: null } });
     const input = seen[0] as { segments: { text: string }[]; speechMs: number; audioMs: number };
     expect(input.segments.map((x) => x.text.trim()).join(' ')).toBe(LONG_TEXT);
     expect(input.audioMs).toBe(audio(LONG).length / SPM);
@@ -618,7 +629,7 @@ describe('Transcriber: the stop (S30c, #70)', () => {
       const r = await dictate([[300, 0], ...SPEECH_4S, [stopAfterMs, 0]], { vad: new HoldingVad() });
       expect(r.result, `stop ${stopAfterMs} ms after the speech`).toEqual({
         ok: true,
-        value: { text: amps(10, 2).map(word).join(' '), language: 'en' },
+        value: { text: amps(10, 2).map(word).join(' '), language: 'en', cutShort: null },
       });
     }
   });
@@ -629,7 +640,7 @@ describe('Transcriber: the stop (S30c, #70)', () => {
     const r = await dictate([[300, 0], ...SPEECH_4S, [520, 0], [200, 4000], [50, 0]], { vad: new DelayedStartVad() });
     expect(r.result).toEqual({
       ok: true,
-      value: { text: [...amps(10, 2), 4000].map(word).join(' '), language: 'en' },
+      value: { text: [...amps(10, 2), 4000].map(word).join(' '), language: 'en', cutShort: null },
     });
   });
 

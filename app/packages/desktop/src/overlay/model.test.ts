@@ -30,7 +30,7 @@ function setup() {
 
 const rec: OverlayView = { kind: 'recording', elapsedMs: 0, language: 'nl' };
 const writing: OverlayView = { kind: 'writing', percent: null };
-const msg = (code: 'done' | 'busy' | 'cap_warning' | 'mic_lost' | 'cancelled'): OverlayView => ({
+const msg = (code: 'done' | 'busy' | 'silence_stop' | 'mic_lost' | 'cancelled'): OverlayView => ({
   kind: 'message',
   code,
 });
@@ -115,8 +115,8 @@ describe('overlay model', () => {
 
   it('idle drops recording and its open-ended notice, but not a message that is on its way out', () => {
     const { model } = setup();
-    model.show(rec);
-    model.show(msg('cap_warning'), null);
+    model.show(writing);
+    model.show(msg('busy'), null);
     model.idle();
     expect(model.current()).toEqual({ kind: 'hidden' });
     model.show(msg('done'), 1500);

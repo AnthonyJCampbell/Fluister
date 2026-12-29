@@ -10,9 +10,7 @@ describe('overlay layout (SPEC §5.2)', () => {
     expect(sizeFor({ kind: 'writing', percent: 10 })).toEqual(size);
     expect(sizeFor({ kind: 'message', code: 'done' })).toEqual(size);
     expect(sizeFor({ kind: 'message', code: 'no_speech' }).width).toBe(360);
-    expect(sizeFor({ kind: 'recording', elapsedMs: 0, language: 'en', notice: { code: 'cap_warning' } }).width).toBe(
-      360,
-    );
+    expect(sizeFor({ kind: 'recording', elapsedMs: 0, language: 'en', notice: { code: 'busy' } }).width).toBe(360);
   });
 
   it('bottom centre: 16 DIP above the bottom of the work area, whatever the pointer does', () => {

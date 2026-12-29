@@ -41,10 +41,10 @@ export const DICTATION_TIMING = {
   bounceMs: 250,
   /** No audio frame within this time after start → `mic_not_responding`. */
   firstFrameTimeoutMs: 2000,
-  /** Overlay `cap_warning`. */
-  capWarningMs: 9 * 60_000 + 30_000,
-  /** Recording stops by itself. */
-  maxRecordingMs: 10 * 60_000,
+  /** Silence stop (D34): recording stops by itself once nothing has been heard as speech for this long. */
+  silenceStopMs: 3 * 60_000,
+  /** How often the machine reads `transcriber.lastSpeechAt()` for the silence stop. */
+  silenceCheckMs: 5000,
   /** Key-up polling while recording in hold mode (Windows). */
   keyUpPollMs: 30,
   /** Overlay display times (§4.1, §5.2). */

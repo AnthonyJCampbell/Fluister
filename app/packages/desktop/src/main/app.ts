@@ -20,6 +20,7 @@ import { filterTranscript } from '@fluister/core/text/filter/index';
 import { format } from '@fluister/core/text/format/index';
 import { createTranscriber, type FilterInput, type FilterOutput } from '@fluister/core/transcribe/index';
 import type { OverlayRequest } from '../overlay/model';
+import { keepAwakeMode, type KeepAwake } from './adapters/keep-awake';
 import { vadAfterFirstFrame } from './adapters/recorder';
 import { createVadWatch } from './lifecycle/vad-guard';
 
@@ -89,6 +90,8 @@ export interface AppDeps {
   onBattery?(): boolean;
   /** An error that needs a setting opens the matching page (§5.4); the Settings window is S18's. */
   openSettings?(page: 'models' | 'general'): void;
+  /** §4.1 "Staying awake" (D34): a power blocker held exactly while the machine is not idle (adapters/keep-awake). */
+  keepAwake?: KeepAwake;
 }
 
 export interface FluisterApp {
@@ -324,6 +327,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
         message(effect.code, effect.showMs, effect.params);
         return;
       case 'state':
+        deps.keepAwake?.hold(keepAwakeMode(effect.state));
         if (effect.state === 'recording') {
           overlay.begin?.();
           setStatus('recording');
@@ -493,6 +497,7 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
         stopLevels();
         stopSettings();
         running.dispose();
+        deps.keepAwake?.hold(null);
         cancelErrorStatus?.();
         await engine.dispose();
         await logger.flush();

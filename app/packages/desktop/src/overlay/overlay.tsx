@@ -9,6 +9,7 @@ import type { OverlayView } from '../shared/ipc/overlay';
 import { createAdoptedStyleRenderer } from '../ui/renderer';
 import { applyTheme, themes, useSystemThemeMode } from '../ui/theme';
 import { fontSize, radius, spacing } from '../ui/tokens';
+import { formatElapsed } from './elapsed';
 
 interface Bridge {
   onView(listener: (view: OverlayView) => void): void;
@@ -65,11 +66,6 @@ const text = (m: { code: MessageCodeKey; params?: Record<string, string | number
   // The IPC schema carries params as a plain record; messageText fills the placeholders it knows.
   (messageText as (code: MessageCodeKey, params?: object) => string)(m.code, m.params);
 
-const clock = (ms: number): string => {
-  const seconds = Math.floor(ms / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-};
-
 /** Counts on from the elapsed time main sent. */
 function useElapsed(view: OverlayView): number {
   const [elapsed, setElapsed] = useState(0);
@@ -108,7 +104,7 @@ function Content({ view, levels }: { view: Exclude<OverlayView, { kind: 'hidden'
       {view.kind === 'recording' ? (
         <div className={s.row}>
           <span>
-            {strings.recording} <span className={s.time}>{clock(elapsed)}</span>
+            {strings.recording} <span className={s.time}>{formatElapsed(elapsed)}</span>
           </span>
           <Waveform levels={levels} />
           <span className={s.badge}>{strings.language[view.language]}</span>

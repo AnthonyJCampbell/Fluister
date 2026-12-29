@@ -2,6 +2,9 @@
 // begin → push (VAD, live cuts, in-order engine queue while recording) → finish (VAD flush, pre-checks, the tail,
 // long forecast, wait for the queue, auto-language rerun per segment, join, filter, formatter) or abort.
 // Audio lives in memory only and is dropped on every outcome (rule §2.3). No transcript text is ever logged (§2.1).
+// D34 (S32): memory stays flat however long the dictation: audio before the last cut is released as soon as the cut
+// is made (the segment has its own copy), and a segment's copy once its transcript is final. A segment that fails
+// after earlier ones finished cuts the dictation short: their text is returned with `cutShort`.
 import type { EngineError, Segment, SpeechEngine, Transcript } from '../contracts/engine';
 import type { Clock, Logger, Transcriber, Vad, VadStream } from '../contracts/ports';
 import type { Language, Result } from '../contracts/types';
@@ -50,7 +53,23 @@ export interface TranscriberDeps {
 }
 
 type BeginOptions = Parameters<Transcriber['begin']>[1];
-type FinishResult = Result<{ text: string; language: string }, 'no_speech' | EngineError>;
+type FinishResult = Awaited<ReturnType<Transcriber['finish']>>;
+
+/** What the pipeline holds in memory now, in samples (S32's memory test). */
+export interface HeldAudio {
+  /** The open segment: everything since the last cut. */
+  open: number;
+  /** Segments cut but not yet transcribed (queued, running, or held back until the pre-checks pass). */
+  queued: number;
+}
+
+/** The pipeline, with a look at the audio it holds (tests). */
+export interface PipelineTranscriber extends Transcriber {
+  heldAudio(): HeldAudio;
+}
+
+/** §4.1 "Cut short": a segment failing with one of these after earlier segments finished still delivers their text. */
+const CUT_SHORT: ReadonlySet<EngineError> = new Set<EngineError>(['timeout', 'no_progress', 'crashed']);
 
 interface SegmentResult {
   transcript: Transcript;
@@ -60,7 +79,10 @@ interface SegmentResult {
 
 interface Job {
   index: number;
-  samples: Int16Array;
+  /** The segment's length; kept after its audio is released. */
+  length: number;
+  /** The segment's own copy of its audio; null once released (transcript final, or never to be sent). */
+  samples: Int16Array | null;
 }
 
 const QUIET_STEP_MS = 10;
@@ -73,7 +95,7 @@ export function defaultFilter(input: FilterInput): FilterOutput {
   return { text, segmentsDropped: 0 };
 }
 
-export function createTranscriber(deps: TranscriberDeps): Transcriber {
+export function createTranscriber(deps: TranscriberDeps): PipelineTranscriber {
   return new Pipeline(deps);
 }
 
@@ -101,6 +123,10 @@ class Session {
   onProgress: ((fraction: number) => void) | null = null;
   /** Last fraction reported; -1 before the first. */
   lastProgress = -1;
+  /** Clock time of the last frame heard as speech (§4.1 silence stop); null before any. */
+  lastSpeechAt: number | null = null;
+  /** The segmenter's last speech end (samples) when `lastSpeechAt` was last set. */
+  lastSpeechEnd: number | null = null;
 
   constructor(
     readonly id: string,
@@ -112,12 +138,15 @@ class Session {
   ) {
     const window = msToSamples(params.quietWindowMs);
     const step = msToSamples(QUIET_STEP_MS);
-    this.segmenter = new Segmenter(params, (from, to) => quietestCut(this.buffer.view(0, to), from, to, window, step));
+    this.segmenter = new Segmenter(
+      params,
+      (from, to) => from + quietestCut(this.buffer.view(from, to), 0, to - from, window, step),
+    );
     this.queue = new SerialQueue<SegmentResult>(clock, params.noProgressTimeoutMs, events);
   }
 }
 
-class Pipeline implements Transcriber {
+class Pipeline implements PipelineTranscriber {
   private readonly p: PipelineParams;
   private session: Session | null = null;
 
@@ -135,7 +164,7 @@ class Pipeline implements Transcriber {
         this.deps.logger.event('segment_transcribed', {
           dictationId,
           index,
-          audioMs: Math.round(samplesToMs(s.jobs[index]?.samples.length ?? 0)),
+          audioMs: Math.round(samplesToMs(s.jobs[index]?.length ?? 0)),
           ms,
           queueLength: waiting,
         });
@@ -173,9 +202,30 @@ class Pipeline implements Transcriber {
     const s = this.session;
     if (s === null || samples.length === 0) return;
     s.buffer.append(samples);
-    for (const x of samples) s.sumSquares += x * x;
+    let peak = 0;
+    for (const x of samples) {
+      s.sumSquares += x * x;
+      const a = x < 0 ? -x : x;
+      if (a > peak) peak = a;
+    }
+    // Without a VAD (silence filtering off, or the VAD failed), speech is a frame peaking at or above −50 dBFS (§4.1).
+    if ((this.deps.vad === null || s.vadFailed) && peakDbfs(peak) >= this.p.silencePeakDbfs) {
+      s.lastSpeechAt = this.deps.clock.now();
+    }
     if (s.stream !== null) this.feedVad(s);
     else if (this.deps.vad === null) this.cutWithoutVad(s);
+  }
+
+  lastSpeechAt(): number | null {
+    return this.session?.lastSpeechAt ?? null;
+  }
+
+  heldAudio(): HeldAudio {
+    const s = this.session;
+    if (s === null) return { open: 0, queued: 0 };
+    let queued = 0;
+    for (const job of s.jobs) queued += job.samples?.length ?? 0;
+    return { open: s.buffer.held, queued };
   }
 
   async finish(signal: AbortSignal, onProgress?: (fraction: number) => void): Promise<FinishResult> {
@@ -249,18 +299,24 @@ class Pipeline implements Transcriber {
     // Forecast (step 7).
     const rtf = this.rtf();
     let remaining = 0;
-    for (const job of s.jobs.slice(s.queue.done)) remaining += samplesToMs(job.samples.length);
+    for (const job of s.jobs.slice(s.queue.done)) remaining += samplesToMs(job.length);
     const forecastMs = remaining * rtf;
     if (forecastMs > this.p.longForecastMs) this.deps.onLongForecast?.(Math.ceil(forecastMs / 60_000));
 
     s.onProgress = onProgress ?? null;
     this.progress(s, -1, 0);
     const outcome = await s.queue.close();
-    if (!outcome.ok) return outcome;
     if (s.cancel.signal.aborted) return { ok: false, error: 'cancelled' };
+    // §4.1 "Cut short": a later segment failed after earlier ones finished. Their text goes on; the rest is dropped.
+    let cutShort: EngineError | null = null;
+    let results: SegmentResult[];
+    if (outcome.ok) results = outcome.value;
+    else if (CUT_SHORT.has(outcome.error) && s.queue.done > 0) {
+      results = [...s.queue.finished];
+      cutShort = outcome.error;
+    } else return outcome;
 
     // Join, filter, formatter (step 5).
-    const results = outcome.value;
     const segments = results.flatMap((r) => r.transcript.segments);
     const filtered = (this.deps.filter ?? defaultFilter)({ segments, speechMs, audioMs });
     const text = filtered.text.trim() === '' ? '' : (this.deps.format ?? identity)(filtered.text);
@@ -277,8 +333,9 @@ class Pipeline implements Transcriber {
       languageProbability: detected.probability,
       ...levels,
     });
-    if (text.trim() === '') return { ok: false, error: 'no_speech' };
-    return { ok: true, value: { text, language: detected.language } };
+    // Cut short with nothing left after the filter: the failure is what the user needs to hear about.
+    if (text.trim() === '') return { ok: false, error: cutShort ?? 'no_speech' };
+    return { ok: true, value: { text, language: detected.language, cutShort } };
   }
 
   /** Runs pushed audio through the VAD and queues any live cuts. */
@@ -289,7 +346,19 @@ class Pipeline implements Transcriber {
     s.vadPos = total;
     const before = s.segmenter.lastCut;
     this.enqueueCuts(s, before, s.segmenter.advance(events, total));
+    this.noteSpeech(s, total);
     if (s.live && !s.released && this.passesPreChecks(s)) this.release(s);
+  }
+
+  /**
+   * §4.1 silence stop: the Clock time of the last speech the VAD heard, from how far behind the newest frame it ends.
+   * While speech is open it runs with the newest frame; once the VAD ends it, it moves back to where speech ended.
+   */
+  private noteSpeech(s: Session, total: number): void {
+    const end = s.segmenter.lastSpeechEnd();
+    if (end === null || end === s.lastSpeechEnd) return;
+    s.lastSpeechEnd = end;
+    s.lastSpeechAt = this.deps.clock.now() - samplesToMs(Math.max(0, total - end));
   }
 
   /** No VAD: nothing but the 28 s rule cuts (at the quietest 100 ms of raw level); every segment holds audio. */
@@ -305,6 +374,8 @@ class Pipeline implements Transcriber {
       this.enqueue(s, from, cut, useVad);
       from = cut;
     }
+    // Every segment before the last cut has its own copy (or held no speech): the buffer lets that audio go (D34).
+    s.buffer.dropBefore(s.segmenter.lastCut);
   }
 
   /**
@@ -338,20 +409,28 @@ class Pipeline implements Transcriber {
 
   private addJob(s: Session, samples: Int16Array): void {
     const index = s.jobs.length;
-    s.jobs.push({ index, samples });
+    const job: Job = { index, length: samples.length, samples };
+    s.jobs.push(job);
     s.jobProgress[index] = 0;
-    const timeoutMs = this.timeoutFor(samples.length);
+    if (s.queue.error !== null) {
+      // A segment failed while recording (cut short): nothing after it is sent, so its audio goes at once.
+      release(job);
+      return;
+    }
+    const timeoutMs = this.timeoutFor(job.length);
     const task: QueueTask<SegmentResult> = {
       timeoutMs,
       run: async (signal, progress) => {
         const t0 = this.deps.clock.now();
-        const r = await this.transcribeSegment(s, samples, timeoutMs, signal, progress);
-        // Drop the segment's audio once the engine is done with it.
-        samples.fill(0);
+        const audio = job.samples;
+        if (audio === null) return { ok: false, error: 'cancelled' };
+        const r = await this.transcribeSegment(s, audio, timeoutMs, signal, progress);
+        // The transcript is final (any language re-run is done): the segment's audio goes (D34).
+        release(job);
         if (!r.ok) return r;
         return {
           ok: true,
-          value: { transcript: r.value, audioSamples: samples.length, engineMs: this.deps.clock.now() - t0 },
+          value: { transcript: r.value, audioSamples: job.length, engineMs: this.deps.clock.now() - t0 },
         };
       },
     };
@@ -415,8 +494,8 @@ class Pipeline implements Transcriber {
     let total = 0;
     let done = 0;
     s.jobs.forEach((job, i) => {
-      total += job.samples.length;
-      done += (s.jobProgress[i] ?? 0) * job.samples.length;
+      total += job.length;
+      done += (s.jobProgress[i] ?? 0) * job.length;
     });
     const f = total === 0 ? 0 : done / total;
     if (s.lastProgress < 0 || f > s.lastProgress) {
@@ -432,8 +511,16 @@ class Pipeline implements Transcriber {
     s.stream?.dispose();
     s.stream = null;
     s.buffer.clear();
+    for (const job of s.jobs) release(job);
+    s.held.length = 0;
     if (this.session === s) this.session = null;
   }
+}
+
+/** Zeroes and lets go of a segment's audio. */
+function release(job: Job): void {
+  job.samples?.fill(0);
+  job.samples = null;
 }
 
 function isEnNl(language: string): boolean {

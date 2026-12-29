@@ -158,8 +158,11 @@ describe('fixed parameters', () => {
   it('match SPEC §4.1, §4.2 and §4.4.2', () => {
     expect(DICTATION_TIMING.bounceMs).toBe(250);
     expect(DICTATION_TIMING.firstFrameTimeoutMs).toBe(2000);
-    expect(DICTATION_TIMING.capWarningMs).toBe(570_000);
-    expect(DICTATION_TIMING.maxRecordingMs).toBe(600_000);
+    // D34: no maximum length; silence stop after 3 minutes, checked every 5 s.
+    expect(DICTATION_TIMING).not.toHaveProperty('maxRecordingMs');
+    expect(DICTATION_TIMING).not.toHaveProperty('capWarningMs');
+    expect(DICTATION_TIMING.silenceStopMs).toBe(180_000);
+    expect(DICTATION_TIMING.silenceCheckMs).toBe(5000);
     expect(DICTATION_TIMING.keyUpPollMs).toBe(30);
     expect(PIPELINE.maxSegmentMs).toBe(28_000);
     expect(PIPELINE.vadPaddingMs).toBe(200);

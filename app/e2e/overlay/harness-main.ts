@@ -29,8 +29,8 @@ let position: Settings['overlay']['position'] = 'bottomCenter';
 
 const DEMO: [OverlayRequest, number | null][] = [
   [{ kind: 'recording', elapsedMs: 0, language: 'en' }, null],
-  [{ kind: 'message', code: 'cap_warning' }, null],
   [{ kind: 'writing', percent: 40 }, null],
+  [{ kind: 'message', code: 'silence_stop' }, null],
   [{ kind: 'message', code: 'done' }, 1500],
   [{ kind: 'message', code: 'copied' }, 6000],
   [{ kind: 'message', code: 'no_speech' }, 6000],
@@ -84,7 +84,7 @@ void app.whenReady().then(() => {
     const next = () => {
       const [view, showMs] = DEMO[step++ % DEMO.length]!;
       if (view.kind === 'recording') overlay.begin();
-      if (view.kind === 'message' && view.code !== 'cap_warning') overlay.idle();
+      if (view.kind === 'message' && view.code !== 'silence_stop') overlay.idle();
       overlay.show(view, showMs);
     };
     next();
