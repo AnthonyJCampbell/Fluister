@@ -7,6 +7,7 @@
 // choice from the tray, engine reload on a model change, power events (§4.1, §4.2, §4.11), the VAD watch (§4.4.4, D29)
 // and the quit order (§4.11).
 import type { InstalledModel, SpeechEngine } from '@fluister/core/contracts/engine';
+import type { Settings } from '@fluister/core/contracts/settings';
 import type { MessageCode } from '@fluister/core/contracts/errors';
 import type { Platform } from '@fluister/core/contracts/platform';
 import type { Clock, Recorder, Transcriber, Vad } from '@fluister/core/contracts/ports';
@@ -18,6 +19,9 @@ import type { FlushableLogger } from '@fluister/core/log/index';
 import { CANCEL_COMBO, DICTATION_TIMING } from '@fluister/core/settings/defaults';
 import { filterTranscript } from '@fluister/core/text/filter/index';
 import { format } from '@fluister/core/text/format/index';
+import { writeNumbers } from '@fluister/core/text/numbers/index';
+import { joinPieces, type JoinOptions } from '@fluister/core/text/tidy/index';
+import { applyWords } from '@fluister/core/text/words/index';
 import { createTranscriber, type FilterInput, type FilterOutput } from '@fluister/core/transcribe/index';
 import type { OverlayRequest } from '../overlay/model';
 import { keepAwakeMode, type KeepAwake } from './adapters/keep-awake';
@@ -122,14 +126,33 @@ export interface FluisterApp {
   quit(): Promise<void>;
 }
 
-/** §4.5 on the pipeline's filter port: S8's filter over the joined segments. */
-export function pipelineFilter(input: FilterInput): FilterOutput {
+/** §4.5 on the pipeline's filter port: S8's filter, joined by the tidy step (D39) when `join` asks for it. */
+export function pipelineFilter(
+  input: FilterInput,
+  join: JoinOptions = { tidy: false, paragraphs: false },
+): FilterOutput {
   const transcript = { language: '', speechMs: input.speechMs, segments: input.segments };
-  const text = filterTranscript(transcript, input.audioMs);
+  const text = filterTranscript(transcript, input.audioMs, (kept) =>
+    joinPieces(
+      kept.map((k) => ({ text: k.text, pauseMs: input.pausesMs?.[k.index] ?? null })),
+      join,
+    ),
+  );
   const segmentsDropped = input.segments.filter(
     (s) => filterTranscript({ language: '', speechMs: input.speechMs, segments: [s] }, input.audioMs) === '',
   ).length;
   return { text, segmentsDropped };
+}
+
+/** Typing sends a line break as Enter, which can send a message, so paragraphs are never added there (D39). */
+export function joinOptions(settings: Settings): JoinOptions {
+  return { tidy: settings.text.tidy, paragraphs: settings.text.paragraphs && settings.paste.method !== 'type' };
+}
+
+/** Numbers (§4.6a), the formatter (§4.6), then the word list (§4.6b), which has the last word. */
+export function formatDictation(text: string, t: Settings['text']): string {
+  const numbered = t.numbers ? writeNumbers(text) : text;
+  return applyWords(t.format ? format(numbered, t) : numbered, t.words);
 }
 
 /** Messages that end a dictation badly: error cue, error tray icon, notification in accessibility mode. */
@@ -269,11 +292,8 @@ export async function createApp(deps: AppDeps): Promise<FluisterApp> {
     logger,
     model: () => ({ id: modelId, rtf: deps.measuredRtf(modelId) }),
     autoFallback: () => deps.settings.get().speech.autoFallback,
-    filter: pipelineFilter,
-    format: (text) => {
-      const t = deps.settings.get().text;
-      return t.format ? format(text, t) : text;
-    },
+    filter: (input) => pipelineFilter(input, joinOptions(deps.settings.get())),
+    format: (text) => formatDictation(text, deps.settings.get().text),
     onLongForecast: (minutes) =>
       message('long_forecast', DICTATION_TIMING.errorShowMs, { minutes: String(minutes) }, { cue: false }),
     // Read per segment from the active engine (the pipeline's default rule): not for Parakeet.

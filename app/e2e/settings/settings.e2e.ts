@@ -163,6 +163,9 @@ test('Text: every switch is stored', async () => {
     [t.text.format, (x) => x.text.format],
     [t.text.spokenCommands, (x) => x.text.spokenCommands],
     [t.text.spokenPunctuation, (x) => x.text.spokenPunctuation],
+    [t.text.tidy, (x) => x.text.tidy],
+    [t.text.paragraphs, (x) => x.text.paragraphs],
+    [t.text.numbers, (x) => x.text.numbers],
     [t.text.trailingSpace, (x) => x.text.trailingSpace],
     [t.text.clipboardHistory, (x) => x.paste.clipboardHistory],
   ];
@@ -171,6 +174,21 @@ test('Text: every switch is stored', async () => {
     await s.page.getByRole('switch', { name }).click();
     await expect.poll(async () => read(await stored())).toBe(!before);
   }
+});
+
+test('Text: a word is added with Enter, stored, and removed', async () => {
+  await go(t.pages.text);
+  const w = t.text.words;
+  const add = s.page.getByRole('button', { name: w.add, exact: true });
+  await expect(add).toBeDisabled();
+  await s.page.getByLabel(w.heard).fill('flow ster');
+  await s.page.getByLabel(w.write).fill('Fluister');
+  await s.page.getByLabel(w.write).press('Enter');
+  await expect.poll(async () => (await stored()).text.words).toEqual([{ heard: 'flow ster', write: 'Fluister' }]);
+  await expect(s.page.getByLabel(w.heard)).toBeFocused();
+  await expect(s.page.getByRole('listitem').filter({ hasText: 'flow ster → Fluister' })).toBeVisible();
+  await s.page.getByRole('button', { name: w.removeLabel.replace('{write}', 'Fluister') }).click();
+  await expect.poll(async () => (await stored()).text.words).toEqual([]);
 });
 
 test('About shows version and build and opens the log folder', async () => {
